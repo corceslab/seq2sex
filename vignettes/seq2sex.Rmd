@@ -1,0 +1,214 @@
+---
+title: "seq2sex"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{seq2sex}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+collapse = TRUE,
+comment = "#>"
+)
+```
+
+# Installation
+
+------
+
+seq2sex is designed to be run on Unix-based operating systems such as macOS and linux, since the ATAC and WGS extractors shell out to command-line bioinformatics tools.
+
+seq2sex installation currently requires `remotes` for installing from GitHub, and `BiocManager` for the one Bioconductor dependency (`edgeR`, used by the RNA-seq extractor). Run the following commands to install seq2sex and its dependencies:
+
+First, install remotes (for installing GitHub packages) if it isn't already installed:
+```{r, eval = FALSE}
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+```
+
+Then, install BiocManager (for installing Bioconductor packages) if it isn't already installed:
+```{r, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+```
+
+Then, install seq2sex:
+```{r, eval = FALSE}
+remotes::install_github("corceslab/seq2sex", ref = "main", repos = BiocManager::repositories(), upgrade = "never")
+```
+
+seq2sex also depends on external command-line tools for two of its three modalities: `bedtools` and `tabix` for ATAC, `samtools` for WGS. These are not installed by the R package -- see [External tool requirements](#external-tool-requirements) below.
+
+## External tool requirements
+
+* ATAC: `bedtools`, `tabix` on `PATH`
+* WGS: `samtools` on `PATH`
+* RNA-seq: no external binaries; `edgeR` (Bioconductor) required, `Seurat` required only for `data_format = "Seurat"`
+
+`checkDependencies("atac")` / `checkDependencies("wgs")` report what's missing and how to install it (conda/mamba or environment modules).
+
+------
+
+# Introduction
+
+------
+
+This tutorial provides a basic example of how to run seq2sex, an R package intended to predict a sample's sex from sequencing data, regardless of assay.
+
+seq2sex is applicable to ATAC-seq fragment files, bulk or single-nucleus RNA-seq expression data, and whole-genome sequencing alignments (see [Input object types](#input-object-types) for details on supported formats per modality). Detailed parameter definitions are available under the Functions/reference tab once documentation is built (`devtools::document()`).
+
+Sex prediction is susceptible to noisy or low-depth samples producing an unreliable ratio, so seq2sex is built around one core idea: every modality reduces to a **Y-linked signal** and an **X-linked signal** (fragment counts, gene expression, or read depth, depending on modality), and one shared classifier turns that ratio into a call, while modality-specific evidence gates suppress calls made from too little data rather than reporting them as confident.
+
+seq2sex proceeds in two conceptual steps, both wrapped into a single function for convenience. First, `predict_sex()` extracts Y/X signal using the modality-appropriate method (`extract_signal_atac()`, `extract_signal_rnaseq()`, or `extract_signal_wgs()`, if you want to call them separately). Second, that signal is passed to `classify_sex()`, which applies the ratio-and-threshold logic and returns the call.
+
+You'll need the following packages installed to run this tutorial:
+```{r, message = FALSE, warning = FALSE, eval = FALSE}
+library(seq2sex)
+```
+
+> **A note on the examples below:** unlike a typical vignette, this one has no bundled example dataset (no ATAC fragment file, BAM, or expression matrix ships with the package), and none of the code chunks here have been executed against real data. Every chunk is `eval = FALSE` and illustrates the intended call shape -- treat this as a syntax reference to adapt with your own file paths and objects, not as a verified walkthrough yet.
+
+------
+
+# Running seq2sex
+
+------
+
+## Predicting sex from ATAC data
+
+ATAC counting requires `bedtools` and `tabix` on `PATH` -- check this first:
+
+```{r, eval = FALSE}
+check_dependencies("atac")
+```
+
+Then get the reference marker regions for your species/genome build, and run `predict_sex()` on a single fragment file:
+
+```{r, eval = FALSE}
+markers <- get_sex_markers(species = "human", assay = "atac", genome_build = "hg38")
+
+predict_sex(
+  input = "sample1.frag.tsv.gz",
+  modality = "atac",
+  species = "human",
+  genome_build = "hg38"
+)
+```
+
+The fragment file should be bgzipped; a `.tbi` tabix index alongside it (optional but recommended) lets `predict_sex()` subset to just the marker regions instead of streaming the whole file.
+
+The output is a one-row tibble containing:
+
+* `y_signal`, `x_signal` -- summed fragment counts in the chrY/chrX marker regions
+* `total_signal`, `n_x_regions_detected`, `n_y_regions_detected` -- evidence-gate diagnostics
+* `ratio`, `sex`, `evidence_ok` -- the classification itself
+
+```{r, eval = FALSE}
+# Batch processing over a manifest of fragment files, parallelized locally
+predict_sex_batch(
+  files = frag_files,
+  modality = "atac",
+  species = "human",
+  genome_build = "hg38",
+  apply_fun = parallel::mclapply
+)
+```
+
+`predict_sex_batch()` has no knowledge of any job scheduler -- it's a plain `lapply`-style loop by default. If you want cluster-level (SGE/SLURM) parallelism instead of local, submit one job per file/chunk yourself, with each job calling `predict_sex()`.
+
+## Predicting sex from RNA-seq data
+
+The RNA-seq extractor has no external tool dependencies, but does require `edgeR` (installed above via BiocManager) for CPM normalization.
+
+For a bulk or pre-generated pseudobulk matrix (genes x samples, raw counts):
+
+```{r, eval = FALSE}
+markers <- get_sex_markers(species = "human", assay = "rnaseq")
+
+predict_sex(
+  input = count_matrix,
+  modality = "rnaseq",
+  species = "human",
+  data_format = "bulk_matrix"
+)
+```
+
+For a Seurat object, provide `replicate_col` -- either a metadata column name or a vector giving each cell's pseudobulk replicate (e.g. donor ID):
+
+```{r, eval = FALSE}
+predict_sex(
+  input = seurat_obj,
+  modality = "rnaseq",
+  species = "human",
+  data_format = "Seurat",
+  replicate_col = "donor_id"
+)
+```
+
+A cell x feature matrix works the same way, with `data_format = "cell_matrix"`, and the same `replicate_col` requirement.
+
+## Predicting sex from WGS data
+
+```{r, eval = FALSE}
+markers <- get_sex_markers(species = "human", assay = "wgs", genome_build = "hg38")
+
+predict_sex(
+  input = "sample1.bam",
+  modality = "wgs",
+  species = "human",
+  genome_build = "hg38"
+)
+```
+
+The BAM/CRAM must already be indexed (`.bai`/`.crai`). Requires `samtools` on `PATH` -- check via `check_dependencies("wgs")`.
+
+------
+
+# Advanced Options
+
+------
+
+## Input object types
+
+`predict_sex(modality = "rnaseq", ...)` accepts several input object types via the `data_format` parameter:
+
+### bulk_matrix
+
+A numeric matrix, genes (rownames) x samples (colnames), raw counts. Columns are treated as the biological replicates directly -- no `replicate_col` needed.
+
+### cell_matrix
+
+A numeric matrix, genes x cells, raw counts. Requires `replicate_col`: a vector of length `ncol(input)` assigning each cell to a pseudobulk replicate (e.g. donor ID, or `paste(donor, region)` for more granular splits). Counts are summed within each replicate before CPM normalization.
+
+### Seurat
+
+A Seurat object with a `counts` layer. `replicate_col` may be either a metadata column name (a single string) or a vector of length `ncol(input)`, same semantics as `cell_matrix`.
+
+### BPCells
+
+### SingleCellExperiment
+
+
+## Species and genome build
+
+`get_sex_markers(species, assay, genome_build)` looks up a reference file under `inst/extdata/markers/` -- gene symbols for `rnaseq`, a BED file of regions for `atac`, or a chromosome-class table for `wgs`. Adding a new species, genome build, or region set is a matter of adding a correctly-named file there; no code changes are required (see `inst/extdata/markers/README.md` for the exact naming convention and file format per assay).
+
+## Thresholds and evidence gating
+
+`classify_sex()` -- the function every modality routes through -- takes explicit `male_threshold`/`female_threshold`/`pseudocount` arguments, with modality-specific defaults supplied by `predict_sex()` if you don't override them:
+
+```{r, eval = FALSE}
+predict_sex(
+  input = "sample1.frag.tsv.gz",
+  modality = "atac",
+  species = "human",
+  genome_build = "hg38",
+  male_threshold = 0.5,
+  female_threshold = 0.1
+)
+```
+
+Each extractor also supports evidence gating -- forcing `sex = NA` rather than a confident-looking call when there isn't enough signal to trust the ratio:
+
+* ATAC: `min_total_signal`, `min_x_regions_detected`, `min_y_regions_detected` (all default loose/off -- tune against your own fragment-count distributions)
+* RNA-seq: `min_nuclei`, `min_y_genes`, `min_x_genes` (defaults from the pseudobulk RNA-seq script this was adapted from)

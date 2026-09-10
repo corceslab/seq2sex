@@ -1,0 +1,7 @@
+^seq2sex\.Rproj$
+^\.Rproj\.user$
+^\.git$
+^\.gitignore$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$

@@ -1,0 +1,33 @@
+Package: seq2sex
+Title: Predict sex from sequencing data
+Version: 0.0.0.9000
+Authors@R: 
+  c(person("Cathrine", "Sant", , "cathrine.sant@gladstone.ucsf.edu", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0002-5821-9828")))
+Description: A shared framework for predicting sample sex from ATAC-seq
+    fragment files, bulk/single-nucleus RNA-seq expression, and whole-genome
+    sequencing alignments.
+License: MIT + file LICENSE
+Encoding: UTF-8
+LazyData: true
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+Depends: R (>= 4.1)
+Imports:
+    dplyr,
+    tibble,
+    stats,
+    tools,
+    utils
+Suggests:
+    edgeR,
+    Seurat,
+    BPCells,
+    SingleCellExperiment,
+    parallel,
+    furrr,
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
