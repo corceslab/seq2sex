@@ -9,7 +9,7 @@ extraction.
 | Modality | Signal | How |
 |---|---|---|
 | ATAC | fragment counts in chrY/chrX regions | `tabix`/`bedtools coverage` |
-| RNA-seq | mean CPM of Y-linked vs. X-linked (XIST) marker genes | pseudobulk + `edgeR::cpm()` |
+| RNA-seq | mean CPM of Y-linked vs. X-linked (XIST) marker genes | pseudobulk (base R arithmetic, no external package) |
 | WGS | mapped-read rate (reads / contig length) on chrY vs. chrX | `samtools idxstats` |
 
 Species and genome-build differences (gene symbols, chromosome/region
@@ -22,34 +22,44 @@ a new region set never requires touching an extractor or the classifier.
 ```r
 library(seq2sex)
 
-# ATAC (requires bedtools + tabix on PATH -- check_dependencies("atac"))
-markers <- get_sex_markers(species = "human", assay = "atac", genome_build = "hg38")
-predict_sex("sample1.frag.tsv.gz", modality = "atac",
-            species = "human", genome_build = "hg38")
+# ATAC (requires bedtools + tabix on PATH -- checkDependencies("atac"))
+markers <- getSexMarkers(species = "human", assay = "atac", genome_build = "hg38")
+predictSex("sample1.frag.tsv.gz", modality = "atac",
+           species = "human", genome_build = "hg38")
 
-# RNA-seq, bulk/pseudobulk matrix (genes x samples, raw counts)
-predict_sex(count_matrix, modality = "rnaseq", species = "human",
-            data_format = "bulk_matrix")
+# RNA-seq, bulk/pseudobulk matrix (genes x samples, raw counts) --
+# object type is auto-detected, no data_format argument needed
+predictSex(count_matrix, modality = "rnaseq", species = "human",
+           replicate_col = colnames(count_matrix))
 
 # RNA-seq, Seurat object with a donor/region metadata column
-predict_sex(seurat_obj, modality = "rnaseq", species = "human",
-            data_format = "Seurat", replicate_col = "donor_region")
+predictSex(seurat_obj, modality = "rnaseq", species = "human",
+           replicate_col = "donor_region")
+
+# RNA-seq, SingleCellExperiment object -- same idea
+predictSex(sce_obj, modality = "rnaseq", species = "human",
+           replicate_col = "donor_region")
 
 # WGS (requires samtools on PATH; BAM/CRAM must be indexed)
-predict_sex("sample1.bam", modality = "wgs",
-            species = "human", genome_build = "hg38")
+predictSex("sample1.bam", modality = "wgs",
+           species = "human", genome_build = "hg38")
 
 # Batch, parallelized locally
-predict_sex_batch(frag_files, modality = "atac", species = "human",
-                   genome_build = "hg38", apply_fun = parallel::mclapply)
+predictSexBatch(frag_files, modality = "atac", species = "human",
+                 genome_build = "hg38", apply_fun = parallel::mclapply)
 ```
 
 ## External dependencies
 
 - ATAC: `bedtools`, `tabix` on PATH.
 - WGS: `samtools` on PATH; BAM/CRAM must be indexed (`.bai`/`.crai`).
-- RNA-seq: pure R, no external binaries; `edgeR` (Bioconductor) and
-  optionally `Seurat` as R package dependencies.
+- RNA-seq: pure R, no external binaries or Bioconductor packages required
+  for a plain matrix. `Seurat` needed only if your input is a Seurat
+  object; `SingleCellExperiment`/`SummarizedExperiment` only if it's an
+  SCE object. A BPCells `IterableMatrix` (bare, or backing a Seurat v5
+  layer) works through the same generic matrix path -- no extra package
+  needed beyond BPCells itself to have created the object in the first
+  place.
 
 `checkDependencies("atac")` / `checkDependencies("wgs")` will tell you
 what's missing and how to install it.

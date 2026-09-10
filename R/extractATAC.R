@@ -1,20 +1,6 @@
+#' Extract ATAC data
+#'
 #' Extract Y/X signal from an ATAC fragment file
-#'
-#' Direct port of the logic in `SGE-SLURM_ATAC_determineSexFromFrag.sh` /
-#' `ATAC_determineSex_output.sh`, wrapped as a function that returns a
-#' tibble instead of writing intermediate files. Uses `tabix` to subset to
-#' the marker regions first if the fragment file has a `.tbi` index
-#' (much faster, lower memory), otherwise falls back to streaming the
-#' whole file through `cat`.
-#'
-#' The original script also summed fragments in a single MALAT1 (chr11)
-#' locus as a QC column, but that column never fed the actual sex call
-#' (see package README) and a single-locus count is noisy on its own, so
-#' it's dropped here. In its place, two sturdier evidence gates -- built
-#' from the same X/Y regions already being counted, no extra locus needed:
-#' total signal (a depth check) and regions-detected (protects against one
-#' noisy region swinging the ratio, the ATAC analogue of the RNA-seq
-#' extractor's `min_y_genes`/`min_x_genes`).
 #'
 #' @param frag_file path to a bgzipped ATAC fragment file (`*.tsv.gz`).
 #' @param markers a markers tibble from
@@ -91,24 +77,23 @@ extractATAC <- function(frag_file, markers, sample_name = NULL,
 
 #' Run extractATAC() over a manifest of fragment files
 #'
-#' One row per file. Each file is independent, so swap `apply_fun` for
-#' `parallel::mclapply` (with `mc.cores`) or `furrr::future_map` to
-#' parallelize -- this function intentionally does not know about SGE,
-#' SLURM, or any scheduler. If you want cluster-level parallelism instead
-#' of local, submit one job per file/chunk yourself and call
-#' `extractATAC()` (or `predictSex()`) inside each job -- see
-#' `inst/scripts/` for the original qsub/sbatch-based approach, kept
-#' outside the package on purpose.
+#' One row per file. Each file is independent, so this parallelizes via
+#' `pbmcapply::pbmclapply()`.
 #'
 #' @param frag_files character vector of fragment file paths.
 #' @param markers as in `extractATAC()`.
-#' @param apply_fun mapping function, default `lapply`.
+#' @param n_cores number of cores to use. Default `NULL` resolves to
+#'   `max(1, parallel::detectCores() - 2)`.
 #'
 #' @return a tibble, one row per file, with an `error` column (NA on
 #'   success) so one bad file doesn't halt the whole batch.
 #' @export
-extractATACBatch <- function(frag_files, markers, apply_fun = lapply) {
-  results <- apply_fun(frag_files, function(f) {
+extractATACBatch <- function(frag_files, markers, n_cores = NULL) {
+  if (is.null(n_cores)) {
+    n_cores <- max(1, parallel::detectCores() - 2)
+  }
+  
+  results <- pbmcapply::pbmclapply(frag_files, FUN = function(f) {
     tryCatch(
       dplyr::mutate(extractATAC(f, markers), error = NA_character_),
       error = function(e) tibble::tibble(
@@ -119,6 +104,7 @@ extractATACBatch <- function(frag_files, markers, apply_fun = lapply) {
         error = conditionMessage(e)
       )
     )
-  })
+  }, mc.cores = n_cores)
+  
   dplyr::bind_rows(results)
 }

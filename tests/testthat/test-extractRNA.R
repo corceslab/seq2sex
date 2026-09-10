@@ -1,0 +1,393 @@
+# ---------------------------------------------------------------------------
+# Tests for extractRNA() and its internal .getMatrix()/.pseudobulkMatrix()
+# ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Bulk matrix input
+# ---------------------------------------------------------------------------
+
+test_that("extractRNA computes correct CPM-based signal from a bulk matrix", {
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+
+  output <- extractRNA(object = counts, markers = markers,
+                        replicate_col = colnames(counts))
+
+  expected <- expectedRNASignal()
+  expect_equal(output$sample, expected$sample)
+  expect_equal(output$y_signal, expected$y_signal)
+  expect_equal(output$x_signal, expected$x_signal)
+  expect_equal(output$n_y_genes_present, expected$n_y_genes_present)
+  expect_equal(output$n_x_genes_present, expected$n_x_genes_present)
+  expect_equal(output$n_total_genes_present, expected$n_total_genes_present)
+})
+
+test_that("bulk matrix: min_cells gate is skipped automatically (n_cells = 1 everywhere)", {
+  # A bulk matrix with replicate_col = colnames(object) means every column
+  # is a unique factor level, so n_cells is 1 for every sample -- this is
+  # detected automatically, and the min_cells gate is skipped entirely
+  # rather than failing every bulk sample by construction. min_total_genes_present
+  # is set to 0 here to isolate this gate from marker-detection entirely
+  # (min_y_genes/min_x_genes are dataset-wide warning thresholds now, not
+  # part of evidence_ok, so they don't need overriding for this).
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+
+  output <- extractRNA(object = counts, markers = markers,
+                        replicate_col = colnames(counts),
+                        min_total_genes_present = 0)
+
+  expect_equal(output$n_cells, rep(1L, 4))
+  expect_true(all(output$evidence_ok))
+})
+
+test_that("min_library_size gate applies to bulk data (unlike min_cells)", {
+  # Every sample in this fixture has library_size == 1000 by construction.
+  # Unlike min_cells, min_library_size is never auto-skipped -- sequencing
+  # depth is a meaningful concept for bulk data too. min_total_genes_present
+  # = 0 isolates this gate from marker-detection, same reasoning as above.
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+
+  output_pass <- extractRNA(object = counts, markers = markers,
+                             replicate_col = colnames(counts),
+                             min_library_size = 500, min_total_genes_present = 0)
+  expect_equal(output_pass$library_size, rep(1000, 4))
+  expect_true(all(output_pass$evidence_ok))
+
+  output_fail <- extractRNA(object = counts, markers = markers,
+                             replicate_col = colnames(counts),
+                             min_library_size = 2000, min_total_genes_present = 0)
+  expect_true(all(!output_fail$evidence_ok))
+})
+
+test_that("bulk matrix passes evidence gating by default", {
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+
+  output <- extractRNA(object = counts, markers = markers,
+                        replicate_col = colnames(counts))
+
+  expect_equal(output$n_total_genes_present, c(2L, 2L, 1L, 1L))
+  expect_true(all(output$evidence_ok))
+})
+
+test_that("dataset-wide presence check doesn't error when both classes are present as rows", {
+  # This fixture has both Y marker genes and the X marker gene present as
+  # rows (regardless of their expression values, which vary by sample) --
+  # the dataset-wide presence check should pass without error.
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+
+  expect_error(
+    extractRNA(object = counts, markers = markers, replicate_col = colnames(counts)),
+    NA
+  )
+})
+
+test_that("single-sex dataset (markers present as rows, just not expressed) proceeds normally", {
+  # All 4 samples here look female-like: X expressed, Y counts are all
+  # zero -- but geneY1/geneY2 are still PRESENT AS ROWS in this matrix,
+  # just with zero values. This should NOT error (the genes exist as
+  # measured features -- the dataset-wide presence check only cares about
+  # that, not expression) and should NOT penalize any individual sample's
+  # evidence_ok either (each sample still has its own X-marker expression).
+  # This is exactly the single-sex scenario the per-sample/dataset-wide
+  # split was designed to handle correctly.
+  counts <- matrix(
+    c(
+      0,   0,   0,   0,    # geneY1 -- present as a row, always zero
+      0,   0,   0,   0,    # geneY2 -- present as a row, always zero
+      100, 120, 90,  110,  # geneX1
+      900, 880, 910, 890   # geneOther
+    ),
+    nrow = 4, byrow = TRUE,
+    dimnames = list(c("geneY1", "geneY2", "geneX1", "geneOther"), paste0("f", 1:4))
+  )
+  markers <- makeTestMarkers()
+
+  output <- extractRNA(object = counts, markers = markers, replicate_col = colnames(counts))
+
+  expect_equal(output$n_y_genes_present, rep(0L, 4))
+  expect_equal(output$n_x_genes_present, rep(1L, 4))
+  expect_equal(output$n_total_genes_present, rep(1L, 4))
+  expect_true(all(output$evidence_ok))
+})
+
+test_that("dataset-wide check errors when a marker class is entirely missing as rows (Y)", {
+  # geneY1/geneY2 don't exist as rows AT ALL here -- not zero-valued, just
+  # structurally absent -- so there is no way to compute a Y-linked signal
+  # for any sample. This should stop immediately rather than proceeding
+  # with a signal that can't exist.
+  counts <- matrix(
+    c(
+      100, 120, 90,  110,  # geneX1
+      900, 880, 910, 890   # geneOther
+    ),
+    nrow = 2, byrow = TRUE,
+    dimnames = list(c("geneX1", "geneOther"), paste0("f", 1:4))
+  )
+  markers <- makeTestMarkers()  # still references geneY1/geneY2, which aren't rows here
+
+  expect_error(
+    extractRNA(object = counts, markers = markers, replicate_col = colnames(counts)),
+    "Y-linked"
+  )
+})
+
+test_that("dataset-wide check errors when a marker class is entirely missing as rows (X)", {
+  counts <- matrix(
+    c(
+      100, 90,  110, 95,   # geneY1
+      50,  60,  55,  65,   # geneY2
+      850, 850, 835, 840   # geneOther
+    ),
+    nrow = 3, byrow = TRUE,
+    dimnames = list(c("geneY1", "geneY2", "geneOther"), paste0("m", 1:4))
+  )
+  markers <- makeTestMarkers()  # still references geneX1, which isn't a row here
+
+  expect_error(
+    extractRNA(object = counts, markers = markers, replicate_col = colnames(counts)),
+    "X-linked"
+  )
+})
+
+test_that("dataset-wide check is about row presence, not row count -- partial Y presence still errors if below min_y_genes", {
+  # Only 1 of the 2 Y marker genes is present as a row (geneY2 missing
+  # entirely) -- below the default min_y_genes = 2, so this should still
+  # error, even though it's not a *total* absence of Y markers.
+  counts <- makeTestCounts()
+  counts_partial <- counts[rownames(counts) != "geneY2", , drop = FALSE]
+  markers <- makeTestMarkers()
+
+  expect_error(
+    extractRNA(object = counts_partial, markers = markers, replicate_col = colnames(counts_partial)),
+    "Only 1 of 2 Y-linked"
+  )
+})
+
+test_that("min_total_genes_present catches per-sample total marker dropout", {
+  # Zero out both Y markers for s1 specifically -- total dropout for this
+  # one sample only. The dataset as a whole clearly still has both classes
+  # detected (s2 still shows Y, s3/s4 show X), so this is testing the
+  # per-sample gate in isolation from the dataset-wide one.
+  counts <- makeTestCounts()
+  counts["geneY1", "s1"] <- 0
+  counts["geneY2", "s1"] <- 0
+  markers <- makeTestMarkers()
+
+  output <- extractRNA(object = counts, markers = markers, replicate_col = colnames(counts))
+
+  expect_equal(output$n_total_genes_present[output$sample == "s1"], 0L)
+  expect_false(output$evidence_ok[output$sample == "s1"])
+  # s2 is unaffected and should still pass
+  expect_true(output$evidence_ok[output$sample == "s2"])
+})
+
+# ---------------------------------------------------------------------------
+# Cell matrix input (many-to-one aggregation)
+# ---------------------------------------------------------------------------
+
+test_that("extractRNA aggregates a cell matrix into replicates correctly", {
+  counts <- makeTestCellCounts()
+  markers <- makeTestMarkers()
+  reps <- makeTestCellReplicates()
+
+  output <- extractRNA(object = counts, markers = markers,
+                        replicate_col = reps, min_cells = 1)
+
+  expected <- expectedRNASignalCell()
+  expect_equal(output$sample, expected$sample)
+  expect_equal(output$y_signal, expected$y_signal)
+  expect_equal(output$x_signal, expected$x_signal)
+  expect_equal(output$n_cells, expected$n_cells)
+  expect_equal(output$n_y_genes_present, expected$n_y_genes_present)
+  expect_equal(output$n_x_genes_present, expected$n_x_genes_present)
+  expect_equal(output$n_total_genes_present, expected$n_total_genes_present)
+})
+
+test_that("min_cells gate still applies to real (non-bulk) aggregation", {
+  # Unlike the bulk case above, this fixture has real many-to-one
+  # aggregation (2 cells per replicate), so n_cells is not uniformly 1 --
+  # the auto-skip does NOT kick in, and min_cells is enforced normally.
+  # min_total_genes_present = 0 isolates this from marker-detection.
+  counts <- makeTestCellCounts()
+  markers <- makeTestMarkers()
+  reps <- makeTestCellReplicates()
+
+  output_default <- extractRNA(object = counts, markers = markers, replicate_col = reps,
+                                min_total_genes_present = 0)
+  expect_equal(output_default$n_cells, c(2L, 2L))
+  expect_true(all(!output_default$evidence_ok))  # blocked by n_cells (2 < 10)
+
+  output_relaxed <- extractRNA(object = counts, markers = markers,
+                                replicate_col = reps, min_cells = 2,
+                                min_total_genes_present = 0)
+  expect_true(all(output_relaxed$evidence_ok))
+})
+
+# ---------------------------------------------------------------------------
+# Errors
+# ---------------------------------------------------------------------------
+
+test_that("extractRNA errors clearly when replicate_col is missing", {
+  counts <- makeTestCounts()
+  expect_error(
+    extractRNA(object = counts, markers = makeTestMarkers()),
+    "replicate_col is required"
+  )
+})
+
+test_that("extractRNA errors clearly when replicate_col length doesn't match", {
+  counts <- makeTestCounts()
+  expect_error(
+    extractRNA(object = counts, markers = makeTestMarkers(),
+               replicate_col = c("a", "b")),
+    "must have length ncol"
+  )
+})
+
+test_that("extractRNA errors clearly when no marker genes are present", {
+  counts <- makeTestCounts()
+  bad_markers <- tibble::tibble(gene = c("notReal1", "notReal2"), class = c("y", "x"))
+  expect_error(
+    extractRNA(object = counts, markers = bad_markers,
+               replicate_col = colnames(counts)),
+    "None of the marker genes were found"
+  )
+})
+
+# ---------------------------------------------------------------------------
+# SingleCellExperiment input
+# ---------------------------------------------------------------------------
+
+test_that("extractRNA works with SingleCellExperiment input", {
+  testthat::skip_if_not_installed("SingleCellExperiment")
+  testthat::skip_if_not_installed("SummarizedExperiment")
+  testthat::skip_if_not_installed("S4Vectors")
+
+  counts <- makeTestCellCounts()
+  col_data <- S4Vectors::DataFrame(replicate = makeTestCellReplicates(),
+                                    row.names = colnames(counts))
+  object <- suppressWarnings(
+    SingleCellExperiment::SingleCellExperiment(assays = list(counts = counts),
+                                                colData = col_data)
+  )
+
+  output <- extractRNA(object = object, markers = makeTestMarkers(),
+                        replicate_col = "replicate", min_cells = 1)
+
+  expected <- expectedRNASignalCell()
+  expect_equal(output$sample, expected$sample)
+  expect_equal(output$y_signal, expected$y_signal)
+  expect_equal(output$x_signal, expected$x_signal)
+})
+
+# ---------------------------------------------------------------------------
+# Seurat input
+# ---------------------------------------------------------------------------
+
+test_that("extractRNA works with Seurat input", {
+  testthat::skip_if_not_installed("Seurat")
+
+  counts <- makeTestCellCounts()
+  object <- suppressWarnings(
+    Seurat::CreateSeuratObject(counts = counts,
+                                meta.data = data.frame(replicate = makeTestCellReplicates(),
+                                                        row.names = colnames(counts)))
+  )
+
+  output <- extractRNA(object = object, markers = makeTestMarkers(),
+                        replicate_col = "replicate", min_cells = 1)
+
+  expected <- expectedRNASignalCell()
+  expect_equal(output$sample, expected$sample)
+  expect_equal(output$y_signal, expected$y_signal)
+  expect_equal(output$x_signal, expected$x_signal)
+})
+
+test_that("extractRNA works with a BPCells-backed Seurat object", {
+  # Construction mirrors permuteDE's setInput.BPCells() exactly (verified
+  # against their actual helper-test-data.R, not guessed): a real on-disk
+  # BPCells matrix, written and reopened via write_matrix_dir()/
+  # open_matrix_dir(), wrapped in a Seurat object the same way a plain
+  # dgCMatrix would be. This goes through .getMatrix.Seurat() ->
+  # Seurat::GetAssayData() -> whatever .pseudobulkMatrix() gets handed,
+  # which in this case is a BPCells IterableMatrix rather than a dgCMatrix.
+  testthat::skip_if_not_installed("Seurat")
+  testthat::skip_if_not_installed("BPCells")
+  testthat::skip_if_not_installed("Matrix")
+
+  counts <- Matrix::Matrix(makeTestCellCounts(), sparse = TRUE)
+
+  tmp_dir <- tempfile("bpcells_counts_")
+  BPCells::write_matrix_dir(mat = counts, dir = tmp_dir)
+  on.exit(unlink(tmp_dir, recursive = TRUE), add = TRUE)
+  counts_bp <- BPCells::open_matrix_dir(tmp_dir)
+
+  object <- suppressWarnings(
+    Seurat::CreateSeuratObject(counts = counts_bp,
+                                meta.data = data.frame(replicate = makeTestCellReplicates(),
+                                                        row.names = colnames(counts)))
+  )
+
+  output <- extractRNA(object = object, markers = makeTestMarkers(),
+                        replicate_col = "replicate", min_cells = 1)
+
+  expected <- expectedRNASignalCell()
+  expect_equal(output$sample, expected$sample)
+  expect_equal(output$y_signal, expected$y_signal)
+  expect_equal(output$x_signal, expected$x_signal)
+  expect_equal(output$n_cells, expected$n_cells)
+})
+
+test_that("extractRNA respects an explicit replicate_col vector for Seurat input", {
+  testthat::skip_if_not_installed("Seurat")
+
+  counts <- makeTestCellCounts()
+  object <- suppressWarnings(Seurat::CreateSeuratObject(counts = counts))
+
+  # replicate_col supplied directly as a vector rather than a metadata
+  # column name -- should work identically.
+  output <- extractRNA(object = object, markers = makeTestMarkers(),
+                        replicate_col = makeTestCellReplicates(), min_cells = 1)
+
+  expect_equal(output$sample, c("rep1", "rep2"))
+})
+
+# ---------------------------------------------------------------------------
+# Internal .getMatrix()/.pseudobulkMatrix() dispatch
+# ---------------------------------------------------------------------------
+#
+# Direct tests of the internal dispatcher, the way permuteDE's
+# test-HelperUtils.R tests .getMatrix directly rather than only through
+# getPseudobulk(). Confirms .getMatrix() routes to the right method rather
+# than relying only on end-to-end output matching.
+
+test_that(".getMatrix dispatches a plain matrix to .getMatrix.matrix", {
+  counts <- makeTestCounts()
+  output <- seq2sex:::.getMatrix(object = counts, markers = makeTestMarkers(),
+                                  replicate_col = colnames(counts))
+  expect_equal(output$sample, expectedRNASignal()$sample)
+})
+
+test_that(".pseudobulkMatrix errors informatively when replicate_col is NULL", {
+  counts <- makeTestCounts()
+  expect_error(
+    seq2sex:::.pseudobulkMatrix(counts, NULL, makeTestMarkers()$gene),
+    "replicate_col is required"
+  )
+})
+
+test_that(".pseudobulkMatrix computes library size from the full matrix, not just markers", {
+  # Verifies the ordering that makes BPCells/huge-matrix support practical:
+  # library size must reflect ALL genes (including non-markers), computed
+  # before subsetting -- if it were computed only from marker genes, CPM
+  # values would be wrong (too large, since the denominator would be tiny).
+  counts <- makeTestCounts()
+  pb <- seq2sex:::.pseudobulkMatrix(counts, colnames(counts), makeTestMarkers()$gene)
+  expect_equal(unname(pb$library_size), rep(1000, 4))
+  # Only marker genes should be in the returned counts matrix
+  expect_setequal(rownames(pb$counts), c("geneY1", "geneY2", "geneX1"))
+})

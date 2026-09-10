@@ -1,11 +1,6 @@
-#' Extract Y/X gene-expression signal from RNA-seq / snRNA-seq data
+#' Extract RNA data
 #'
-#' Generalizes the pseudobulking + CPM logic from
-#' `sex_detection_permuteAD.R`, aligned with the conventions used in
-#' `getPseudobulk()` (permuteDE) and `.getMatrix()` (CHOIR): object type is
-#' detected automatically rather than passed as an explicit format string,
-#' and there is no separate "bulk" vs "single-cell" matrix type -- see
-#' Details.
+#' Extracts Y/X gene-expression signal from RNA-seq / snRNA-seq data
 #'
 #' @param object An object of class `Seurat`, `SingleCellExperiment`, or a
 #'   plain feature (gene) x sample/cell matrix of **raw counts** (base
@@ -24,16 +19,33 @@
 #'   "slot") to pull counts from. Default `NULL` uses `"counts"`. Works
 #'   whether that layer is a plain matrix or a BPCells-backed
 #'   `IterableMatrix` (Seurat v5 assays can be backed by either).
-#' @param min_nuclei minimum cells per replicate to trust a score (no
-#'   effect when replicate_col is already 1:1 with columns, i.e. a bulk
-#'   matrix). Default 10, matching `sex_detection_permuteAD.R`.
-#' @param min_y_genes minimum number of Y-linked markers with detectable
-#'   (nonzero) expression required to trust a score. Default 2.
-#' @param min_x_genes as above for X-linked markers. Default 1.
+#' @param min_cells minimum cells per replicate to trust a score. Default
+#'   10. **Automatically not enforced for bulk data** -- see Details; there's 
+#'   no need to override this yourself just because your input is bulk.
+#' @param min_library_size minimum total counts (across every gene, not
+#'   just markers) per replicate to trust a score -- the RNA-seq analogue
+#'   of `extractATAC()`'s `min_total_signal`. Default 0 (off). Unlike
+#'   `min_cells`, this applies equally to bulk and single-cell data, since
+#'   "how much sequencing depth does this replicate have" is meaningful
+#'   either way.
+#' @param min_y_genes,min_x_genes **Dataset-wide presence** checks, not
+#'   per-sample -- see Details. Minimum number of Y-linked (or X-linked)
+#'   marker genes that must be present as measured features (rows) in
+#'   `object` at all -- nothing to do with expression values, purely
+#'   whether the gene symbols exist. Defaults 2 and 1. If not met, this
+#'   errors immediately: there is no signal to compute for that class on
+#'   any sample without at least this many of its marker genes present.
+#' @param min_total_genes_present **Per-sample expression** gate, distinct
+#'   from `min_y_genes`/`min_x_genes` above -- see Details. Minimum number
+#'   of marker genes (Y and X combined) with nonzero expression required
+#'   in a given sample to trust its score. Default 1. A sample that fails
+#'   this is not dropped or skipped -- it's labeled `"insufficient_evidence"`
+#'   by `classifySex()` rather than a confident `"M"`/`"F"`/`"ambiguous"` call.
 #'
 #' @return a tibble: `sample` (replicate/column name), `y_signal`,
-#'   `x_signal` (mean CPM across detected marker genes), `n_nuclei` (NA for
-#'   bulk), `n_y_genes_present`, `n_x_genes_present`, `evidence_ok`.
+#'   `x_signal` (mean CPM across detected marker genes), `n_cells`,
+#'   `library_size`, `n_y_genes_present`, `n_x_genes_present`,
+#'   `n_total_genes_present`, `evidence_ok`.
 #'
 #' @details
 #' **No bulk_matrix/cell_matrix distinction.** A raw feature x sample
@@ -44,9 +56,57 @@
 #' group. For an already-bulk matrix, pass `replicate_col = colnames(object)`
 #' and the grouping is a no-op (every group has exactly one member); for a
 #' cell matrix, pass a many-to-one mapping (e.g. donor ID per cell) and it
-#' actually pseudobulks. This mirrors how `getPseudobulk()` in permuteDE
-#' handles the same distinction -- through `replicate_labels`, not a
-#' separate input type.
+#' actually pseudobulks.
+#'
+#' **`min_cells` and bulk data.** When every replicate has exactly one
+#' column mapped to it (the bulk case above), `n_cells` is 1 everywhere --
+#' there's no meaningful sense in which a directly-sequenced bulk sample
+#' has "too few cells." Rather than requiring you to remember to override
+#' `min_cells` every time your input happens to be bulk, `extractRNA()`
+#' detects this automatically (every replicate having exactly 1 column
+#' mapped to it) and skips the `min_cells` gate entirely in that case. It
+#' only applies once real many-to-one aggregation has happened for at
+#' least one replicate. If your evidence-gating needs for bulk data still
+#' depend on depth, use `min_library_size` instead -- that gate is never
+#' skipped, since it's meaningful regardless of input granularity.
+#'
+#' **Two different marker-presence checks, answering different questions.**
+#' `min_y_genes`/`min_x_genes` and `min_total_genes_present` sound similar
+#' but are checking entirely different things -- presence of a gene as a
+#' row vs. expression of that gene in a particular sample:
+#' \itemize{
+#'   \item `min_y_genes`/`min_x_genes` ask "do these marker genes even
+#'     EXIST as measured features in this object?" -- a structural
+#'     question, checked once across the whole dataset, that has nothing
+#'     to do with expression values. If too few Y (or X) marker genes are
+#'     present as rows at all, there's no way to compute a Y-linked (or
+#'     X-linked) signal for ANY sample, so this stops immediately with an
+#'     error rather than proceeding with a signal that can't exist. This
+#'     can't be affected by whether a dataset happens to be single-sex --
+#'     a real gene symbol is either a row in your matrix or it isn't,
+#'     independent of what values it holds.
+#'   \item `min_total_genes_present` asks "given that the marker genes DO
+#'     exist as rows, does THIS SPECIFIC SAMPLE show enough expression of
+#'     them (from either class combined) to trust its own call?" --
+#'     checked per sample, and does NOT require expression from both
+#'     classes independently. A sample with two Y markers expressed and
+#'     zero X markers expressed passes this fine (that's exactly the
+#'     expected pattern for a confidently male sample) -- it only fails a
+#'     sample with near-total expression dropout across the marker genes,
+#'     regardless of which class. Failing this doesn't stop anything or
+#'     skip the sample -- computation proceeds normally, and the only
+#'     effect is that `classifySex()` labels that sample's `sex` as
+#'     `"insufficient_evidence"` instead of `"M"`/`"F"`/`"ambiguous"`.
+#' }
+#' An earlier version of this conflated the two: a single per-sample check
+#' required detectable expression from both classes, which meant every
+#' sample in a single-sex dataset failed evidence gating by construction,
+#' even when the calls themselves were unambiguous. Splitting "do the
+#' genes exist" (dataset-wide, hard stop) from "does this sample express
+#' them" (per-sample, soft label) fixes that: a genuinely single-sex
+#' dataset, where the marker genes are still present as measured features
+#' just not expressed for the absent sex, now proceeds normally with no
+#' error and no per-sample penalty.
 #'
 #' **BPCells support.** A BPCells `IterableMatrix` needs no special
 #' handling here -- like in permuteDE, it's just the generic matrix
@@ -70,10 +130,13 @@ extractRNA <- function(object,
                         replicate_col = NULL,
                         use_assay = NULL,
                         use_layer = NULL,
-                        min_nuclei = 10,
+                        min_cells = 10,
+                        min_library_size = 0,
                         min_y_genes = 2,
-                        min_x_genes = 1) {
+                        min_x_genes = 1,
+                        min_total_genes_present = 1) {
   .getMatrix(object, markers = markers, replicate_col = replicate_col,
-             use_assay = use_assay, use_layer = use_layer, min_nuclei = min_nuclei,
-             min_y_genes = min_y_genes, min_x_genes = min_x_genes)
+             use_assay = use_assay, use_layer = use_layer, min_cells = min_cells,
+             min_library_size = min_library_size, min_y_genes = min_y_genes,
+             min_x_genes = min_x_genes, min_total_genes_present = min_total_genes_present)
 }

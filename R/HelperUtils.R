@@ -80,8 +80,10 @@
 #     BEFORE the aggregation multiply (see its comment below), which
 #     permuteDE can't do since DE testing needs every gene.
 
-.summariseRNA <- function(pb_counts, library_size, markers, n_nuclei_vec = NULL,
-                           min_nuclei = 10, min_y_genes = 2, min_x_genes = 1) {
+.summariseRNA <- function(pb_counts, library_size, markers, n_cells_vec,
+                           min_cells = 10, min_library_size = 0,
+                           min_y_genes = 2, min_x_genes = 1,
+                           min_total_genes_present = 1) {
   # CPM without a library-size *factor* adjustment is just arithmetic --
   # count / total_count * 1e6 -- so no edgeR dependency needed here.
   cpm_mat <- sweep(pb_counts, 2, library_size, "/") * 1e6
@@ -89,28 +91,93 @@
   y_genes <- intersect(markers$gene[markers$class == "y"], rownames(cpm_mat))
   x_genes <- intersect(markers$gene[markers$class == "x"], rownames(cpm_mat))
 
+  # Dataset-wide PRESENCE check (once per call, not per sample) -- this is
+  # about whether the marker genes exist as measured FEATURES at all,
+  # nothing to do with their expression values. If fewer than
+  # min_y_genes/min_x_genes marker genes of a class are even present as
+  # rows, there's no signal to compute for that class on ANY sample --
+  # this halts immediately rather than warning, since there's genuinely
+  # nothing to proceed with. This is deliberately separate from (and
+  # checked before) the per-sample expression-detection gate below, which
+  # only runs once we know the rows themselves exist.
+  if (length(y_genes) < min_y_genes) {
+    stop(
+      "Only ", length(y_genes), " of ", sum(markers$class == "y"), " Y-linked ",
+      "marker gene(s) are present as measured features in this object ",
+      "(need at least ", min_y_genes, "). There is no Y-linked signal to ",
+      "compute without them -- check that gene symbols/species match, and ",
+      "(for Seurat/SCE) that use_assay points at the right assay.",
+      call. = FALSE
+    )
+  }
+  if (length(x_genes) < min_x_genes) {
+    stop(
+      "Only ", length(x_genes), " of ", sum(markers$class == "x"), " X-linked ",
+      "marker gene(s) are present as measured features in this object ",
+      "(need at least ", min_x_genes, "). There is no X-linked signal to ",
+      "compute without them -- check that gene symbols/species match, and ",
+      "(for Seurat/SCE) that use_assay points at the right assay.",
+      call. = FALSE
+    )
+  }
+
   y_mat <- cpm_mat[y_genes, , drop = FALSE]
   x_mat <- cpm_mat[x_genes, , drop = FALSE]
 
-  n_y_present <- if (nrow(y_mat) == 0) rep(0L, ncol(cpm_mat)) else colSums(y_mat > 0, na.rm = TRUE)
-  n_x_present <- if (nrow(x_mat) == 0) rep(0L, ncol(cpm_mat)) else colSums(x_mat > 0, na.rm = TRUE)
-  y_signal <- if (nrow(y_mat) == 0) rep(NA_real_, ncol(cpm_mat)) else colMeans(y_mat, na.rm = TRUE)
-  x_signal <- if (nrow(x_mat) == 0) rep(NA_real_, ncol(cpm_mat)) else colMeans(x_mat, na.rm = TRUE)
+  # These no longer need a nrow == 0 fallback -- the stop() calls above
+  # already guarantee both y_mat and x_mat have at least one row by the
+  # time execution reaches here.
+  n_y_present <- colSums(y_mat > 0, na.rm = TRUE)
+  n_x_present <- colSums(x_mat > 0, na.rm = TRUE)
+  y_signal <- colMeans(y_mat, na.rm = TRUE)
+  x_signal <- colMeans(x_mat, na.rm = TRUE)
+  n_total_present <- n_y_present + n_x_present
 
-  if (is.null(n_nuclei_vec)) n_nuclei_vec <- rep(NA_integer_, ncol(cpm_mat))
+  # Per-sample EXPRESSION check -- given the marker rows are known to
+  # exist (guaranteed above), does THIS sample show enough detection of
+  # them, from either class combined, to trust its own ratio? Deliberately
+  # does NOT require a minimum from both classes independently -- a sample
+  # with plenty of Y-marker detection and zero X-marker detection passes
+  # this fine, since zero X expression is exactly what's expected for a
+  # confidently-male sample. This only fails a sample with near-total
+  # dropout at the marker loci specifically, regardless of which class,
+  # and unlike the dataset-wide check above, a failure here does not stop
+  # anything -- it only changes that sample's own evidence_ok, which
+  # classifySex() turns into an "insufficient_evidence" label rather than
+  # skipping the sample.
+  genes_ok <- n_total_present >= min_total_genes_present
 
-  evidence_ok <- n_y_present >= min_y_genes &
-    n_x_present >= min_x_genes &
-    (is.na(n_nuclei_vec) | n_nuclei_vec >= min_nuclei)
+  # A bulk matrix (replicate_col already 1:1 with columns) will have
+  # n_cells == 1 for every single replicate, by construction -- "at least
+  # N cells per replicate" isn't a meaningful check in that case (there's
+  # no notion of "cells" contributing noise at all, it's already a directly
+  # sequenced sample), so the gate is skipped entirely rather than failing
+  # every bulk sample on a technicality. It only applies once real
+  # many-to-one aggregation has actually happened for at least one
+  # replicate.
+  is_bulk_like <- all(n_cells_vec == 1)
+  cells_ok <- if (is_bulk_like) TRUE else (n_cells_vec >= min_cells)
+
+  # Depth-based gate, the RNA-seq analogue of ATAC's min_total_signal --
+  # applies equally well to bulk and pseudobulked cell data, since "how
+  # many total reads/counts went into this replicate" is a meaningful
+  # question either way, unlike a cell/nucleus count.
+  depth_ok <- library_size >= min_library_size
+
+  evidence_ok <- genes_ok &
+    cells_ok &
+    depth_ok
 
   tibble::tibble(
     sample = colnames(cpm_mat),
-    y_signal = y_signal,
-    x_signal = x_signal,
-    n_nuclei = n_nuclei_vec,
-    n_y_genes_present = n_y_present,
-    n_x_genes_present = n_x_present,
-    evidence_ok = evidence_ok
+    y_signal = unname(y_signal),
+    x_signal = unname(x_signal),
+    n_cells = n_cells_vec,
+    library_size = unname(library_size),
+    n_y_genes_present = unname(n_y_present),
+    n_x_genes_present = unname(n_x_present),
+    n_total_genes_present = unname(n_total_present),
+    evidence_ok = unname(evidence_ok)
   )
 }
 
@@ -166,35 +233,42 @@
   }
 
   pb_counts <- as.matrix(counts[present_genes, , drop = FALSE] %*% indicator)
-  n_per_rep <- as.integer(table(reps)[rep_levels])
+  n_cells <- as.integer(table(reps)[rep_levels])
 
-  list(counts = pb_counts, library_size = library_size, n_nuclei_vec = n_per_rep)
+  list(counts = pb_counts, library_size = library_size, n_cells = n_cells)
 }
 
 .getMatrix <- function(object, markers, replicate_col = NULL, use_assay = NULL,
-                        use_layer = NULL, min_nuclei = 10, min_y_genes = 2, min_x_genes = 1) {
+                        use_layer = NULL, min_cells = 10, min_library_size = 0,
+                        min_y_genes = 2, min_x_genes = 1, min_total_genes_present = 1) {
   if (methods::is(object, "Seurat")) {
     .getMatrix.Seurat(object, markers, replicate_col, use_assay, use_layer,
-                       min_nuclei, min_y_genes, min_x_genes)
+                       min_cells, min_library_size, min_y_genes, min_x_genes,
+                       min_total_genes_present)
   } else if (methods::is(object, "SingleCellExperiment")) {
     .getMatrix.SingleCellExperiment(object, markers, replicate_col, use_assay,
-                                     min_nuclei, min_y_genes, min_x_genes)
+                                     min_cells, min_library_size, min_y_genes, min_x_genes,
+                                     min_total_genes_present)
   } else {
     .getMatrix.matrix(object, markers, replicate_col,
-                       min_nuclei, min_y_genes, min_x_genes)
+                       min_cells, min_library_size, min_y_genes, min_x_genes,
+                       min_total_genes_present)
   }
 }
 
 .getMatrix.matrix <- function(object, markers, replicate_col,
-                               min_nuclei, min_y_genes, min_x_genes) {
+                               min_cells, min_library_size, min_y_genes, min_x_genes,
+                               min_total_genes_present) {
   pb <- .pseudobulkMatrix(object, replicate_col, markers$gene)
-  .summariseRNA(pb$counts, pb$library_size, markers, n_nuclei_vec = pb$n_nuclei_vec,
-                min_nuclei = min_nuclei, min_y_genes = min_y_genes,
-                min_x_genes = min_x_genes)
+  .summariseRNA(pb$counts, pb$library_size, markers, n_cells_vec = pb$n_cells,
+                min_cells = min_cells, min_library_size = min_library_size,
+                min_y_genes = min_y_genes, min_x_genes = min_x_genes,
+                min_total_genes_present = min_total_genes_present)
 }
 
 .getMatrix.Seurat <- function(object, markers, replicate_col, use_assay, use_layer,
-                               min_nuclei, min_y_genes, min_x_genes) {
+                               min_cells, min_library_size, min_y_genes, min_x_genes,
+                               min_total_genes_present) {
   if (!requireNamespace("Seurat", quietly = TRUE)) {
     stop("Package 'Seurat' is required to use a Seurat object as input", call. = FALSE)
   }
@@ -214,11 +288,13 @@
   # IterableMatrix -- Seurat v5 assays can be backed by either, and
   # .pseudobulkMatrix() doesn't care which.
   counts <- Seurat::GetAssayData(object, assay = use_assay, layer = use_layer)
-  .getMatrix.matrix(counts, markers, reps, min_nuclei, min_y_genes, min_x_genes)
+  .getMatrix.matrix(counts, markers, reps, min_cells, min_library_size, min_y_genes,
+                     min_x_genes, min_total_genes_present)
 }
 
 .getMatrix.SingleCellExperiment <- function(object, markers, replicate_col, use_assay,
-                                             min_nuclei, min_y_genes, min_x_genes) {
+                                             min_cells, min_library_size, min_y_genes, min_x_genes,
+                                             min_total_genes_present) {
   if (!requireNamespace("SingleCellExperiment", quietly = TRUE)) {
     stop("Package 'SingleCellExperiment' is required to use an SCE object as input", call. = FALSE)
   }
@@ -230,5 +306,6 @@
     replicate_col
   }
   counts <- SummarizedExperiment::assay(object, use_assay)
-  .getMatrix.matrix(counts, markers, reps, min_nuclei, min_y_genes, min_x_genes)
+  .getMatrix.matrix(counts, markers, reps, min_cells, min_library_size, min_y_genes,
+                     min_x_genes, min_total_genes_present)
 }

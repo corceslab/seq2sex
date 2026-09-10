@@ -1,12 +1,5 @@
 #' Extract Y/X/control signal from a WGS BAM/CRAM
 #'
-#' NOTE: unlike the ATAC extractor, there was no existing WGS script to
-#' port -- this is a new design following the same pattern (length-
-#' normalized signal per marker class, fed into the shared `classifySex()`),
-#' and has not yet been validated against known-sex samples. Treat the
-#' `wgs` defaults in `predictSex()` as a starting point, not a validated
-#' threshold, until you've checked it against samples of known sex.
-#'
 #' Uses `samtools idxstats`, which reads only the BAM/CRAM index (fast, no
 #' need to scan reads) to get mapped-read counts per contig. Requires the
 #' file to already be indexed (`.bai`/`.crai`) and `samtools` on PATH --
@@ -65,14 +58,18 @@ extractWGS <- function(bam_file, markers, sample_name = NULL) {
 
 #' Run extractWGS() over a manifest of BAM/CRAM files
 #'
-#' Same parallelization note as `extractATACBatch()`: one row per
-#' file, independent, swap `apply_fun` for parallel/furrr as needed.
+#' One row per file. Each file is independent, so this parallelizes via
+#' `pbmcapply::pbmclapply()`.
 #'
 #' @inheritParams extractATACBatch
 #' @param bam_files character vector of BAM/CRAM paths.
 #' @export
-extractWGSBatch <- function(bam_files, markers, apply_fun = lapply) {
-  results <- apply_fun(bam_files, function(f) {
+extractWGSBatch <- function(bam_files, markers, n_cores = NULL) {
+  if (is.null(n_cores)) {
+    n_cores <- max(1, parallel::detectCores() - 2)
+  }
+  
+  results <- pbmcapply::pbmclapply(bam_files, FUN = function(f) {
     tryCatch(
       dplyr::mutate(extractWGS(f, markers), error = NA_character_),
       error = function(e) tibble::tibble(
@@ -81,6 +78,7 @@ extractWGSBatch <- function(bam_files, markers, apply_fun = lapply) {
         error = conditionMessage(e)
       )
     )
-  })
+  }, mc.cores = n_cores)
+  
   dplyr::bind_rows(results)
 }

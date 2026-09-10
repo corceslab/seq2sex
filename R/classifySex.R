@@ -17,12 +17,15 @@
 #'   strictly between `female_threshold` and `male_threshold` are
 #'   `"ambiguous"`.
 #' @param evidence_ok logical, recycled to `length(y_signal)`. `FALSE`
-#'   forces `sex = NA` regardless of the ratio, letting extractors gate on
-#'   modality-specific minimums (e.g. minimum nuclei, minimum markers
-#'   detected, minimum read depth) without touching this function.
+#'   forces `sex = "insufficient_evidence"` regardless of the ratio,
+#'   letting extractors gate on modality-specific minimums (e.g. minimum
+#'   cells, minimum markers detected, minimum read depth) without touching
+#'   this function. Computation still proceeds normally either way --
+#'   `ratio` is always computed -- only the label changes.
 #'
 #' @return a tibble with columns `y_signal`, `x_signal`, `ratio`, `sex`
-#'   (one of `"M"`, `"F"`, `"ambiguous"`, or `NA`), and `evidence_ok`.
+#'   (one of `"M"`, `"F"`, `"ambiguous"`, or `"insufficient_evidence"`), and
+#'   `evidence_ok`.
 #'
 #' @details
 #' Different modalities may legitimately want different thresholds (Y/X
@@ -33,6 +36,17 @@
 #' if you find yourself writing a second ratio-threshold implementation
 #' for a new modality, that's a sign it should route through this one
 #' instead.
+#'
+#' **`"ambiguous"` and `"insufficient_evidence"` are different failure
+#' modes, not synonyms.** `"ambiguous"` means there was enough evidence to
+#' trust the ratio, but the ratio itself landed in the inconclusive zone
+#' between the two thresholds. `"insufficient_evidence"` means the
+#' opposite: regardless of what the ratio says, there wasn't enough
+#' signal (per whatever `evidence_ok` gate the calling extractor applied)
+#' to trust it at all. Since this function still computes `ratio` in both
+#' cases, callers who want to see what the ratio *would have* suggested,
+#' evidence gate aside, can always read it directly from the `ratio`
+#' column.
 #'
 #' @examples
 #' classifySex(y_signal = c(500, 2, 0), x_signal = c(10, 800, 5))
@@ -56,8 +70,8 @@ classifySex <- function(y_signal,
   ratio <- (y_signal + pseudocount) / (x_signal + pseudocount)
 
   sex <- dplyr::case_when(
-    !evidence_ok              ~ NA_character_,
-    is.na(ratio)              ~ NA_character_,
+    !evidence_ok              ~ "insufficient_evidence",
+    is.na(ratio)              ~ "insufficient_evidence",
     ratio > male_threshold    ~ "M",
     ratio <= female_threshold ~ "F",
     TRUE                      ~ "ambiguous"
