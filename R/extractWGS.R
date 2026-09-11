@@ -1,4 +1,4 @@
-#' Extract Y/X/control signal from a WGS BAM/CRAM
+#' Extract male-associated/female-associated/control signal from a WGS BAM/CRAM
 #'
 #' Uses `samtools idxstats`, which reads only the BAM/CRAM index (fast, no
 #' need to scan reads) to get mapped-read counts per contig. Requires the
@@ -7,10 +7,10 @@
 #'
 #' @param bam_file path to an indexed BAM or CRAM file.
 #' @param markers a markers tibble from `getSexMarkers(assay = "wgs", ...)`,
-#'   with columns `chrom`, `class` (`"x"`, `"y"`, `"autosome_control"`).
+#'   with columns `chrom`, `class` (`"female"`, `"male"`, `"autosome_control"`).
 #' @param sample_name sample identifier; defaults to `bam_file`'s basename.
 #'
-#' @return a one-row tibble: `sample`, `y_signal`, `x_signal`,
+#' @return a one-row tibble: `sample`, `male_signal`, `female_signal`,
 #'   `control_signal` -- each the mean of (mapped reads / contig length)
 #'   across that class's contigs, so chromosome-length differences don't
 #'   bias the ratio the way raw read counts would.
@@ -50,8 +50,8 @@ extractWGS <- function(bam_file, markers, sample_name = NULL) {
 
   tibble::tibble(
     sample = sample_name,
-    y_signal = get_class("y"),
-    x_signal = get_class("x"),
+    male_signal = get_class("male"),
+    female_signal = get_class("female"),
     control_signal = get_class("autosome_control")
   )
 }
@@ -74,7 +74,7 @@ extractWGSBatch <- function(bam_files, markers, n_cores = NULL) {
       dplyr::mutate(extractWGS(f, markers), error = NA_character_),
       error = function(e) tibble::tibble(
         sample = tools::file_path_sans_ext(basename(f)),
-        y_signal = NA_real_, x_signal = NA_real_, control_signal = NA_real_,
+        male_signal = NA_real_, female_signal = NA_real_, control_signal = NA_real_,
         error = conditionMessage(e)
       )
     )

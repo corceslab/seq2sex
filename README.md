@@ -9,7 +9,7 @@ extraction.
 | Modality | Signal | How |
 |---|---|---|
 | ATAC | fragment counts in chrY/chrX regions | `tabix`/`bedtools coverage` |
-| RNA-seq | mean CPM of Y-linked vs. X-linked (XIST) marker genes | pseudobulk (base R arithmetic, no external package) |
+| RNA-seq | mean CPM of male-associated vs. female-associated (XIST) marker genes | pseudobulk (base R arithmetic, no external package) |
 | WGS | mapped-read rate (reads / contig length) on chrY vs. chrX | `samtools idxstats` |
 
 Species and genome-build differences (gene symbols, chromosome/region

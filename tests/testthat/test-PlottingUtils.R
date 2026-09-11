@@ -89,7 +89,7 @@ test_that("getMarkerCPM aggregates a cell matrix into replicates correctly", {
 test_that("getMarkerCPM does not apply extractRNA's dataset-wide presence check", {
   testthat::skip_if_not_installed("tidyr")
 
-  # Only 1 of 2 Y marker genes present as a row -- extractRNA() would error
+  # Only 1 of 2 male marker genes present as a row -- extractRNA() would error
   # on this (see test-extractRNA.R), but getMarkerCPM() is meant to still
   # work here, since it's the tool for diagnosing exactly this situation.
   counts <- makeTestCounts()
@@ -155,7 +155,7 @@ test_that("plotMarkerGenes respects log_transform = FALSE", {
 test_that("plotSexRatio returns a ggplot for classifySex() output", {
   testthat::skip_if_not_installed("ggplot2")
 
-  results <- classifySex(y_signal = c(500, 1, 30), x_signal = c(10, 500, 30))
+  results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
 
   p <- plotSexRatio(results)
 
@@ -165,7 +165,7 @@ test_that("plotSexRatio returns a ggplot for classifySex() output", {
 test_that("plotSexRatio respects log_scale = FALSE", {
   testthat::skip_if_not_installed("ggplot2")
 
-  results <- classifySex(y_signal = c(500, 1), x_signal = c(10, 500))
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
 
   p <- plotSexRatio(results, log_scale = FALSE)
 

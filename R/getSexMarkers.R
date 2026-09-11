@@ -12,11 +12,17 @@
 #'   build-independent, though still species-specific).
 #'
 #' @return a tibble of reference markers. Column layout depends on assay:
-#'   - `rnaseq`: `gene`, `class` (`"x"` or `"y"`)
-#'   - `atac`:   `chrom`, `start`, `end`, `class` (`"x"` or `"y"`, inferred
-#'      from `chrom`; the bed file is expected to contain only chrX/chrY
-#'      regions -- no autosomal control region is used, see package README)
-#'   - `wgs`:    `chrom`, `class` (`"x"`, `"y"`, or `"autosome_control"`)
+#'   - `rnaseq`: `gene`, `class` (`"female"` or `"male"`)
+#'   - `atac`:   `chrom`, `start`, `end`, `class` (`"female"` or `"male"`,
+#'      inferred from `chrom`; the bed file is expected to contain only
+#'      chrX/chrY regions -- no autosomal control region is used, see
+#'      package README)
+#'   - `wgs`:    `chrom`, `class` (`"female"`, `"male"`, or `"autosome_control"`)
+#'
+#' `class` values are `"female"`/`"male"`, not `"x"`/`"y"` -- a marker
+#' doesn't have to be X- or Y-linked to be informative for sex
+#' classification, so the label describes what it indicates rather than
+#' its chromosome.
 #'
 #' @export
 getSexMarkers <- function(species = c("human", "mouse"),
@@ -55,8 +61,8 @@ getSexMarkers <- function(species = c("human", "mouse"),
                               col.names = c("chrom", "start", "end"),
                               colClasses = c("character", "integer", "integer"))
     bed$class <- dplyr::case_when(
-      bed$chrom == "chrX" ~ "x",
-      bed$chrom == "chrY" ~ "y",
+      bed$chrom == "chrX" ~ "female",
+      bed$chrom == "chrY" ~ "male",
       TRUE ~ NA_character_
     )
     if (anyNA(bed$class)) {

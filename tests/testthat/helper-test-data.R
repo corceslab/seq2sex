@@ -9,14 +9,14 @@
 
 # Marker reference used across tests ---------------------------
 #
-# Two Y-linked genes, one X-linked gene, mirroring getSexMarkers()'s real
-# column layout (gene, class). Two Y genes matches the default
-# min_y_genes = 2 evidence gate; one X gene matches the default
-# min_x_genes = 1.
+# Two male-associated genes, one female-associated gene, mirroring
+# getSexMarkers()'s real column layout (gene, class). Two male genes
+# matches the default min_male_genes = 2 evidence gate; one female gene
+# matches the default min_female_genes = 1.
 makeTestMarkers <- function() {
   tibble::tibble(
     gene = c("geneY1", "geneY2", "geneX1"),
-    class = c("y", "y", "x")
+    class = c("male", "male", "female")
   )
 }
 
@@ -25,8 +25,8 @@ makeTestMarkers <- function() {
 # 4 samples/cells x 4 genes (2 markers + geneOther, a non-marker gene that
 # still counts toward library size, + geneZero, expressed nowhere).
 # Column totals are all exactly 1000, so CPM math is easy to verify by hand:
-# samples 1-2 look "male-like" (high Y, no X), samples 3-4 look
-# "female-like" (no Y, high X).
+# samples 1-2 look "male-like" (high male-associated signal, no
+# female-associated signal), samples 3-4 look "female-like" (the reverse).
 makeTestCounts <- function() {
   matrix(
     c(
@@ -82,11 +82,11 @@ makeTestCellReplicates <- function() {
 expectedRNASignalCell <- function() {
   tibble::tibble(
     sample = c("rep1", "rep2"),
-    y_signal = c(75000, 0),
-    x_signal = c(0, 200000),
+    male_signal = c(75000, 0),
+    female_signal = c(0, 200000),
     n_cells = c(2L, 2L),
-    n_y_genes_present = c(2L, 0L),
-    n_x_genes_present = c(0L, 1L),
+    n_male_genes_present = c(2L, 0L),
+    n_female_genes_present = c(0L, 1L),
     n_total_genes_present = c(2L, 1L)
   )
 }
@@ -99,10 +99,10 @@ expectedRNASignalCell <- function() {
 expectedRNASignal <- function() {
   tibble::tibble(
     sample = c("s1", "s2", "s3", "s4"),
-    y_signal = c(75000, 80000, 0, 0),         # mean(geneY1, geneY2) CPM
-    x_signal = c(0, 0, 200000, 220000),       # geneX1 CPM
-    n_y_genes_present = c(2L, 2L, 0L, 0L),
-    n_x_genes_present = c(0L, 0L, 1L, 1L),
+    male_signal = c(75000, 80000, 0, 0),         # mean(geneY1, geneY2) CPM
+    female_signal = c(0, 0, 200000, 220000),     # geneX1 CPM
+    n_male_genes_present = c(2L, 2L, 0L, 0L),
+    n_female_genes_present = c(0L, 0L, 1L, 1L),
     n_total_genes_present = c(2L, 2L, 1L, 1L)
   )
 }

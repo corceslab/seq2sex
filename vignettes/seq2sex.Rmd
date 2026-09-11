@@ -57,9 +57,9 @@ This tutorial provides a basic example of how to run seq2sex, an R package inten
 
 seq2sex is applicable to ATAC-seq fragment files, bulk or single-nucleus RNA-seq expression data, and whole-genome sequencing alignments (see [Input object types](#input-object-types) for details on supported formats per modality). Detailed parameter definitions are available under the Functions/reference tab once documentation is built (`devtools::document()`).
 
-Sex prediction is susceptible to noisy or low-depth samples producing an unreliable ratio, so seq2sex is built around one core idea: every modality reduces to a **Y-linked signal** and an **X-linked signal** (fragment counts, gene expression, or read depth, depending on modality), and one shared classifier turns that ratio into a call, while modality-specific evidence gates suppress calls made from too little data rather than reporting them as confident.
+Sex prediction is susceptible to noisy or low-depth samples producing an unreliable ratio, so seq2sex is built around one core idea: every modality reduces to a **male-associated signal** and a **female-associated signal** (fragment counts, gene expression, or read depth, depending on modality), and one shared classifier turns that ratio into a call, while modality-specific evidence gates suppress calls made from too little data rather than reporting them as confident.
 
-seq2sex proceeds in two conceptual steps, both wrapped into a single function for convenience. First, `predictSex()` extracts Y/X signal using the modality-appropriate method (`extractATAC()`, `extractRNA()`, or `extractWGS()`, if you want to call them separately). Second, that signal is passed to `classifySex()`, which applies the ratio-and-threshold logic and returns the call.
+seq2sex proceeds in two conceptual steps, both wrapped into a single function for convenience. First, `predictSex()` extracts male-/female-associated signal using the modality-appropriate method (`extractATAC()`, `extractRNA()`, or `extractWGS()`, if you want to call them separately). Second, that signal is passed to `classifySex()`, which applies the ratio-and-threshold logic and returns the call.
 
 You'll need the following packages installed to run this tutorial:
 ```{r, message = FALSE, warning = FALSE, eval = FALSE}
@@ -99,8 +99,8 @@ The fragment file should be bgzipped; a `.tbi` tabix index alongside it (optiona
 
 The output is a one-row tibble containing:
 
-* `y_signal`, `x_signal` -- summed fragment counts in the chrY/chrX marker regions
-* `total_signal`, `n_x_regions_detected`, `n_y_regions_detected` -- evidence-gate diagnostics
+* `male_signal`, `female_signal` -- summed fragment counts in the chrY/chrX marker regions
+* `total_signal`, `n_female_regions_detected`, `n_male_regions_detected` -- evidence-gate diagnostics
 * `ratio`, `sex`, `evidence_ok` -- the classification itself
 
 ```{r, eval = FALSE}
@@ -192,7 +192,7 @@ Pass whatever `male_threshold`/`female_threshold` you actually called `predictSe
 
 ## Per-marker-gene expression (RNA-seq)
 
-`getMarkerCPM()` exposes the gene-level detail that `extractRNA()` collapses into `y_signal`/`x_signal` means -- useful on its own when you want to see exactly which marker genes drove (or failed to support) a call, not just as plotting plumbing. `plotMarkerGenes()` builds a faceted histogram on top of it, one panel per gene:
+`getMarkerCPM()` exposes the gene-level detail that `extractRNA()` collapses into `male_signal`/`female_signal` means -- useful on its own when you want to see exactly which marker genes drove (or failed to support) a call, not just as plotting plumbing. `plotMarkerGenes()` builds a faceted histogram on top of it, one panel per gene:
 
 ```{r, eval = FALSE}
 markers <- getSexMarkers(species = "human", assay = "rnaseq")
@@ -208,7 +208,7 @@ sex_calls <- setNames(results$sex, results$sample)
 plotMarkerGenes(seurat_obj, markers, replicate_col = "donor_id", sex = sex_calls)
 ```
 
-`getMarkerCPM()` deliberately does **not** apply the `min_y_genes`/`min_x_genes` dataset-wide presence check that `extractRNA()` enforces -- it's precisely the tool you'd reach for to diagnose *why* that check failed (wrong gene symbols, wrong species, an assay that doesn't capture these transcripts), so it shouldn't refuse to run in exactly the situation you'd want to investigate.
+`getMarkerCPM()` deliberately does **not** apply the `min_male_genes`/`min_female_genes` dataset-wide presence check that `extractRNA()` enforces -- it's precisely the tool you'd reach for to diagnose *why* that check failed (wrong gene symbols, wrong species, an assay that doesn't capture these transcripts), so it shouldn't refuse to run in exactly the situation you'd want to investigate.
 
 ## Comparing sex calls across samples or modalities
 
@@ -261,11 +261,32 @@ Fully supported, matching how both sibling lab packages (CHOIR, permuteDE) treat
 
 ### BPCells
 
-A bare BPCells `IterableMatrix` needs no special handling -- like in permuteDE, it's just the generic matrix path, no dedicated method or argument required. What makes this practical rather than merely "not blocked": seq2sex only ever needs the handful of X/Y marker genes, so library size is computed from the full matrix first (a cheap column-sum reduction BPCells implements natively), and only *then* does the expensive aggregation-by-replicate step subset down to markers -- the full feature set is never aggregated on any backend. This has not yet been tested against a real BPCells object.
+A bare BPCells `IterableMatrix` needs no special handling -- like in permuteDE, it's just the generic matrix path, no dedicated method or argument required. What makes this practical rather than merely "not blocked": seq2sex only ever needs the handful of male-/female-associated marker genes, so library size is computed from the full matrix first (a cheap column-sum reduction BPCells implements natively), and only *then* does the expensive aggregation-by-replicate step subset down to markers -- the full feature set is never aggregated on any backend. This has not yet been tested against a real BPCells object.
 
 ## Species and genome build
 
 `getSexMarkers(species, assay, genome_build)` looks up a reference file under `inst/extdata/markers/` -- gene symbols for `rnaseq`, a BED file of regions for `atac`, or a chromosome-class table for `wgs`. Adding a new species, genome build, or region set is a matter of adding a correctly-named file there; no code changes are required (see `inst/extdata/markers/README.md` for the exact naming convention and file format per assay).
+
+## Custom markers
+
+The shipped marker references (`getSexMarkers()`) cover human/mouse for all three modalities, but `predictSex()` also accepts `female_markers`/`male_markers` directly, overriding the shipped defaults without needing to fork or edit the installed package:
+
+```{r, eval = FALSE}
+predictSex(
+  input = seurat_obj,
+  modality = "rnaseq",
+  species = "human",
+  replicate_col = "donor_id",
+  female_markers = c("XIST", "TSIX", "MY_CUSTOM_FEMALE_GENE"),
+  male_markers = c("DDX3Y", "KDM5D")
+)
+```
+
+Shape depends on `modality`: character vectors of gene symbols for `"rnaseq"`, character vectors of chromosome names (e.g. `"chrX"`) for `"wgs"`, or data frames with `chrom`/`start`/`end` columns for `"atac"`. Supplying only one of `female_markers`/`male_markers` keeps the shipped default for the other class -- overriding one side doesn't blind the classifier to the other. For WGS, the shipped `autosome_control` chroms are always kept regardless, since they're a normalization reference, not a classification marker set.
+
+These two arguments are deliberately separate rather than one combined markers tibble with a `class` column, both for ergonomics (nobody starts from "let me build a tibble with a class column") and because a combined `class` column invites treating `"female"`/`"male"` as fixed, chromosome-parallel categories, which is exactly the assumption `getSexMarkers()` and `classifySex()` avoid -- a marker only has to indicate one sex or the other, not be X- or Y-linked, or even chromosomal at all (see `?getSexMarkers` and `?classifySex` Details).
+
+If you want full control over the combined tibble instead -- e.g. mixing shipped and custom markers in ways `female_markers`/`male_markers` doesn't cover -- `extractATAC()`/`extractRNA()`/`extractWGS()` still accept a `markers` tibble directly, bypassing `predictSex()`'s override mechanism and `getSexMarkers()` entirely.
 
 ## Thresholds and evidence gating
 
@@ -282,7 +303,7 @@ predictSex(
 )
 ```
 
-Each extractor also supports evidence gating -- forcing `sex = NA` rather than a confident-looking call when there isn't enough signal to trust the ratio:
+Each extractor also supports evidence gating -- forcing `sex = "insufficient_evidence"` rather than a confident-looking call when there isn't enough signal to trust the ratio:
 
-* ATAC: `min_total_signal`, `min_x_regions_detected`, `min_y_regions_detected` (all default loose/off -- tune against your own fragment-count distributions)
-* RNA-seq: `min_cells`, `min_library_size`, `min_y_genes`/`min_x_genes`, `min_total_genes_present`. `min_cells` (default 10) is automatically **not enforced** when every replicate has exactly one column mapped to it -- i.e. a bulk matrix, where "cells per replicate" isn't a meaningful concept at all -- so you don't need to remember to override it just because your input is bulk. `min_library_size` (default 0, off) is the RNA-seq analogue of ATAC's `min_total_signal`: a depth-based gate that applies equally to bulk and single-cell data, since sequencing depth is meaningful either way. `min_y_genes`/`min_x_genes` are a **dataset-wide presence** check (defaults 2 and 1) -- checked once, and about whether the marker genes exist as measured features (rows) at all, nothing to do with expression values. If too few marker genes of a class are present as rows, `extractRNA()` errors immediately: there's no signal to compute for that class on any sample without them. This is deliberately separate from `min_total_genes_present` (default 1), the **per-sample expression** gate -- given the marker rows are known to exist, does a specific sample show enough expression of them (Y and X combined, not required from each independently) to trust its own score? Failing this doesn't stop anything; that sample's `sex` is labeled `"insufficient_evidence"` by `classifySex()` instead of a confident `"M"`/`"F"`/`"ambiguous"` call. The split exists specifically so a single-sex dataset -- where the marker genes are still present as measured features, just not expressed for the absent sex -- proceeds normally with no error and no per-sample penalty, while a dataset where the marker genes are missing entirely (wrong species, wrong gene-symbol convention) still fails loudly and immediately. See `?extractRNA` Details for the full reasoning.
+* ATAC: `min_total_signal`, `min_female_regions_detected`, `min_male_regions_detected` (all default loose/off -- tune against your own fragment-count distributions)
+* RNA-seq: `min_cells`, `min_library_size`, `min_male_genes`/`min_female_genes`, `min_total_genes_present`. `min_cells` (default 10) is automatically **not enforced** when every replicate has exactly one column mapped to it -- i.e. a bulk matrix, where "cells per replicate" isn't a meaningful concept at all -- so you don't need to remember to override it just because your input is bulk. `min_library_size` (default 0, off) is the RNA-seq analogue of ATAC's `min_total_signal`: a depth-based gate that applies equally to bulk and single-cell data, since sequencing depth is meaningful either way. `min_male_genes`/`min_female_genes` are a **dataset-wide presence** check (defaults 2 and 1) -- checked once, and about whether the marker genes exist as measured features (rows) at all, nothing to do with expression values. If too few marker genes of a class are present as rows, `extractRNA()` errors immediately: there's no signal to compute for that class on any sample without them. This is deliberately separate from `min_total_genes_present` (default 1), the **per-sample expression** gate -- given the marker rows are known to exist, does a specific sample show enough expression of them (male- and female-associated combined, not required from each independently) to trust its own score? Failing this doesn't stop anything; that sample's `sex` is labeled `"insufficient_evidence"` by `classifySex()` instead of a confident `"M"`/`"F"`/`"ambiguous"` call. The split exists specifically so a single-sex dataset -- where the marker genes are still present as measured features, just not expressed for the absent sex -- proceeds normally with no error and no per-sample penalty, while a dataset where the marker genes are missing entirely (wrong species, wrong gene-symbol convention) still fails loudly and immediately. See `?extractRNA` Details for the full reasoning.

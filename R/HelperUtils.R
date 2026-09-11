@@ -28,31 +28,31 @@
 # Internal helper for extractATAC().
 
 .summariseATAC <- function(counts, sample_name, min_total_signal,
-                            min_x_regions_detected, min_y_regions_detected) {
+                            min_female_regions_detected, min_male_regions_detected) {
   agg <- stats::aggregate(n_frags ~ class, data = counts, FUN = sum)
   get_class <- function(cls) {
     v <- agg$n_frags[agg$class == cls]
     if (length(v) == 0) 0 else v
   }
 
-  y_signal <- get_class("y")
-  x_signal <- get_class("x")
+  male_signal <- get_class("male")
+  female_signal <- get_class("female")
   total_signal <- sum(counts$n_frags[!is.na(counts$class)])
 
-  n_x_regions_detected <- sum(counts$class == "x" & counts$n_frags > 0, na.rm = TRUE)
-  n_y_regions_detected <- sum(counts$class == "y" & counts$n_frags > 0, na.rm = TRUE)
+  n_female_regions_detected <- sum(counts$class == "female" & counts$n_frags > 0, na.rm = TRUE)
+  n_male_regions_detected <- sum(counts$class == "male" & counts$n_frags > 0, na.rm = TRUE)
 
   evidence_ok <- total_signal >= min_total_signal &
-    n_x_regions_detected >= min_x_regions_detected &
-    n_y_regions_detected >= min_y_regions_detected
+    n_female_regions_detected >= min_female_regions_detected &
+    n_male_regions_detected >= min_male_regions_detected
 
   tibble::tibble(
     sample = sample_name,
-    y_signal = y_signal,
-    x_signal = x_signal,
+    male_signal = male_signal,
+    female_signal = female_signal,
     total_signal = total_signal,
-    n_x_regions_detected = n_x_regions_detected,
-    n_y_regions_detected = n_y_regions_detected,
+    n_female_regions_detected = n_female_regions_detected,
+    n_male_regions_detected = n_male_regions_detected,
     evidence_ok = evidence_ok
   )
 }
@@ -82,69 +82,69 @@
 
 .summariseRNA <- function(pb_counts, library_size, markers, n_cells_vec,
                            min_cells = 10, min_library_size = 0,
-                           min_y_genes = 2, min_x_genes = 1,
+                           min_male_genes = 2, min_female_genes = 1,
                            min_total_genes_present = 1) {
   # CPM without a library-size *factor* adjustment is just arithmetic --
   # count / total_count * 1e6 -- so no edgeR dependency needed here.
   cpm_mat <- sweep(pb_counts, 2, library_size, "/") * 1e6
 
-  y_genes <- intersect(markers$gene[markers$class == "y"], rownames(cpm_mat))
-  x_genes <- intersect(markers$gene[markers$class == "x"], rownames(cpm_mat))
+  male_genes <- intersect(markers$gene[markers$class == "male"], rownames(cpm_mat))
+  female_genes <- intersect(markers$gene[markers$class == "female"], rownames(cpm_mat))
 
   # Dataset-wide PRESENCE check (once per call, not per sample) -- this is
   # about whether the marker genes exist as measured FEATURES at all,
   # nothing to do with their expression values. If fewer than
-  # min_y_genes/min_x_genes marker genes of a class are even present as
+  # min_male_genes/min_female_genes marker genes of a class are even present as
   # rows, there's no signal to compute for that class on ANY sample --
   # this halts immediately rather than warning, since there's genuinely
   # nothing to proceed with. This is deliberately separate from (and
   # checked before) the per-sample expression-detection gate below, which
   # only runs once we know the rows themselves exist.
-  if (length(y_genes) < min_y_genes) {
+  if (length(male_genes) < min_male_genes) {
     stop(
-      "Only ", length(y_genes), " of ", sum(markers$class == "y"), " Y-linked ",
+      "Only ", length(male_genes), " of ", sum(markers$class == "male"), " male-associated ",
       "marker gene(s) are present as measured features in this object ",
-      "(need at least ", min_y_genes, "). There is no Y-linked signal to ",
+      "(need at least ", min_male_genes, "). There is no male-associated signal to ",
       "compute without them -- check that gene symbols/species match, and ",
       "(for Seurat/SCE) that use_assay points at the right assay.",
       call. = FALSE
     )
   }
-  if (length(x_genes) < min_x_genes) {
+  if (length(female_genes) < min_female_genes) {
     stop(
-      "Only ", length(x_genes), " of ", sum(markers$class == "x"), " X-linked ",
+      "Only ", length(female_genes), " of ", sum(markers$class == "female"), " female-associated ",
       "marker gene(s) are present as measured features in this object ",
-      "(need at least ", min_x_genes, "). There is no X-linked signal to ",
+      "(need at least ", min_female_genes, "). There is no female-associated signal to ",
       "compute without them -- check that gene symbols/species match, and ",
       "(for Seurat/SCE) that use_assay points at the right assay.",
       call. = FALSE
     )
   }
 
-  y_mat <- cpm_mat[y_genes, , drop = FALSE]
-  x_mat <- cpm_mat[x_genes, , drop = FALSE]
+  male_mat <- cpm_mat[male_genes, , drop = FALSE]
+  female_mat <- cpm_mat[female_genes, , drop = FALSE]
 
   # These no longer need a nrow == 0 fallback -- the stop() calls above
-  # already guarantee both y_mat and x_mat have at least one row by the
-  # time execution reaches here.
-  n_y_present <- colSums(y_mat > 0, na.rm = TRUE)
-  n_x_present <- colSums(x_mat > 0, na.rm = TRUE)
-  y_signal <- colMeans(y_mat, na.rm = TRUE)
-  x_signal <- colMeans(x_mat, na.rm = TRUE)
-  n_total_present <- n_y_present + n_x_present
+  # already guarantee both male_mat and female_mat have at least one row
+  # by the time execution reaches here.
+  n_male_present <- colSums(male_mat > 0, na.rm = TRUE)
+  n_female_present <- colSums(female_mat > 0, na.rm = TRUE)
+  male_signal <- colMeans(male_mat, na.rm = TRUE)
+  female_signal <- colMeans(female_mat, na.rm = TRUE)
+  n_total_present <- n_male_present + n_female_present
 
   # Per-sample EXPRESSION check -- given the marker rows are known to
   # exist (guaranteed above), does THIS sample show enough detection of
   # them, from either class combined, to trust its own ratio? Deliberately
   # does NOT require a minimum from both classes independently -- a sample
-  # with plenty of Y-marker detection and zero X-marker detection passes
-  # this fine, since zero X expression is exactly what's expected for a
-  # confidently-male sample. This only fails a sample with near-total
-  # dropout at the marker loci specifically, regardless of which class,
-  # and unlike the dataset-wide check above, a failure here does not stop
-  # anything -- it only changes that sample's own evidence_ok, which
-  # classifySex() turns into an "insufficient_evidence" label rather than
-  # skipping the sample.
+  # with plenty of male-marker detection and zero female-marker detection
+  # passes this fine, since zero female expression is exactly what's
+  # expected for a confidently-male sample. This only fails a sample with
+  # near-total dropout at the marker loci specifically, regardless of
+  # which class, and unlike the dataset-wide check above, a failure here
+  # does not stop anything -- it only changes that sample's own
+  # evidence_ok, which classifySex() turns into an "insufficient_evidence"
+  # label rather than skipping the sample.
   genes_ok <- n_total_present >= min_total_genes_present
 
   # A bulk matrix (replicate_col already 1:1 with columns) will have
@@ -170,12 +170,12 @@
 
   tibble::tibble(
     sample = colnames(cpm_mat),
-    y_signal = unname(y_signal),
-    x_signal = unname(x_signal),
+    male_signal = unname(male_signal),
+    female_signal = unname(female_signal),
     n_cells = n_cells_vec,
     library_size = unname(library_size),
-    n_y_genes_present = unname(n_y_present),
-    n_x_genes_present = unname(n_x_present),
+    n_male_genes_present = unname(n_male_present),
+    n_female_genes_present = unname(n_female_present),
     n_total_genes_present = unname(n_total_present),
     evidence_ok = unname(evidence_ok)
   )
@@ -240,34 +240,34 @@
 
 .getMatrix <- function(object, markers, replicate_col = NULL, use_assay = NULL,
                         use_layer = NULL, min_cells = 10, min_library_size = 0,
-                        min_y_genes = 2, min_x_genes = 1, min_total_genes_present = 1) {
+                        min_male_genes = 2, min_female_genes = 1, min_total_genes_present = 1) {
   if (methods::is(object, "Seurat")) {
     .getMatrix.Seurat(object, markers, replicate_col, use_assay, use_layer,
-                       min_cells, min_library_size, min_y_genes, min_x_genes,
+                       min_cells, min_library_size, min_male_genes, min_female_genes,
                        min_total_genes_present)
   } else if (methods::is(object, "SingleCellExperiment")) {
     .getMatrix.SingleCellExperiment(object, markers, replicate_col, use_assay,
-                                     min_cells, min_library_size, min_y_genes, min_x_genes,
+                                     min_cells, min_library_size, min_male_genes, min_female_genes,
                                      min_total_genes_present)
   } else {
     .getMatrix.matrix(object, markers, replicate_col,
-                       min_cells, min_library_size, min_y_genes, min_x_genes,
+                       min_cells, min_library_size, min_male_genes, min_female_genes,
                        min_total_genes_present)
   }
 }
 
 .getMatrix.matrix <- function(object, markers, replicate_col,
-                               min_cells, min_library_size, min_y_genes, min_x_genes,
+                               min_cells, min_library_size, min_male_genes, min_female_genes,
                                min_total_genes_present) {
   pb <- .pseudobulkMatrix(object, replicate_col, markers$gene)
   .summariseRNA(pb$counts, pb$library_size, markers, n_cells_vec = pb$n_cells,
                 min_cells = min_cells, min_library_size = min_library_size,
-                min_y_genes = min_y_genes, min_x_genes = min_x_genes,
+                min_male_genes = min_male_genes, min_female_genes = min_female_genes,
                 min_total_genes_present = min_total_genes_present)
 }
 
 .getMatrix.Seurat <- function(object, markers, replicate_col, use_assay, use_layer,
-                               min_cells, min_library_size, min_y_genes, min_x_genes,
+                               min_cells, min_library_size, min_male_genes, min_female_genes,
                                min_total_genes_present) {
   if (!requireNamespace("Seurat", quietly = TRUE)) {
     stop("Package 'Seurat' is required to use a Seurat object as input", call. = FALSE)
@@ -288,12 +288,12 @@
   # IterableMatrix -- Seurat v5 assays can be backed by either, and
   # .pseudobulkMatrix() doesn't care which.
   counts <- Seurat::GetAssayData(object, assay = use_assay, layer = use_layer)
-  .getMatrix.matrix(counts, markers, reps, min_cells, min_library_size, min_y_genes,
-                     min_x_genes, min_total_genes_present)
+  .getMatrix.matrix(counts, markers, reps, min_cells, min_library_size, min_male_genes,
+                     min_female_genes, min_total_genes_present)
 }
 
 .getMatrix.SingleCellExperiment <- function(object, markers, replicate_col, use_assay,
-                                             min_cells, min_library_size, min_y_genes, min_x_genes,
+                                             min_cells, min_library_size, min_male_genes, min_female_genes,
                                              min_total_genes_present) {
   if (!requireNamespace("SingleCellExperiment", quietly = TRUE)) {
     stop("Package 'SingleCellExperiment' is required to use an SCE object as input", call. = FALSE)
@@ -306,6 +306,6 @@
     replicate_col
   }
   counts <- SummarizedExperiment::assay(object, use_assay)
-  .getMatrix.matrix(counts, markers, reps, min_cells, min_library_size, min_y_genes,
-                     min_x_genes, min_total_genes_present)
+  .getMatrix.matrix(counts, markers, reps, min_cells, min_library_size, min_male_genes,
+                     min_female_genes, min_total_genes_present)
 }

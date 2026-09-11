@@ -103,16 +103,17 @@ seq2sexPalette <- function() {
 #' Get per-marker-gene CPM values for RNA-seq input
 #'
 #' Exposes the gene-level detail that `extractRNA()` deliberately collapses
-#' into `y_signal`/`x_signal` means. Useful on its own (inspecting exactly
-#' which marker genes drove a call, or why one didn't clear
+#' into `male_signal`/`female_signal` means. Useful on its own (inspecting
+#' exactly which marker genes drove a call, or why one didn't clear
 #' `min_total_genes_present`) and is what `plotMarkerGenes()` is built on.
 #'
-#' Note this does NOT apply the `min_y_genes`/`min_x_genes` dataset-wide
-#' presence check that `extractRNA()` does -- that's deliberate. This
-#' function is precisely the tool you'd reach for to diagnose *why* that
-#' check failed (e.g. to see whether Y-linked markers truly aren't present,
-#' or whether it's an assay/gene-symbol mismatch), so it shouldn't refuse
-#' to run in exactly the situation you'd want to investigate.
+#' Note this does NOT apply the `min_male_genes`/`min_female_genes`
+#' dataset-wide presence check that `extractRNA()` does -- that's
+#' deliberate. This function is precisely the tool you'd reach for to
+#' diagnose *why* that check failed (e.g. to see whether male-associated
+#' markers truly aren't present, or whether it's an assay/gene-symbol
+#' mismatch), so it shouldn't refuse to run in exactly the situation you'd
+#' want to investigate.
 #'
 #' @param object as in `extractRNA()`: a `Seurat`, `SingleCellExperiment`,
 #'   or plain feature x sample/cell matrix of raw counts.
@@ -121,8 +122,8 @@ seq2sexPalette <- function() {
 #' @param use_assay as in `extractRNA()`.
 #' @param use_layer as in `extractRNA()`.
 #'
-#' @return a long-format tibble: `gene`, `class` (`"x"`/`"y"`), `sample`,
-#'   `cpm`.
+#' @return a long-format tibble: `gene`, `class` (`"female"`/`"male"`),
+#'   `sample`, `cpm`.
 #'
 #' @export
 getMarkerCPM <- function(object, markers, replicate_col = NULL,
@@ -182,7 +183,7 @@ getMarkerCPM <- function(object, markers, replicate_col = NULL,
 #' the per-gene expression plots in `sex_detection_permuteAD.R`. Useful as
 #' a QC check that individual marker genes actually separate samples the
 #' way they're supposed to, rather than trusting the aggregate
-#' `y_signal`/`x_signal` alone.
+#' `male_signal`/`female_signal` alone.
 #'
 #' @param object,markers,replicate_col,use_assay,use_layer passed to
 #'   `getMarkerCPM()`.
@@ -235,7 +236,7 @@ plotMarkerGenes <- function(object, markers, replicate_col = NULL,
     )
 }
 
-#' Plot the Y/X ratio distribution with classification thresholds
+#' Plot the male-associated/female-associated ratio distribution with classification thresholds
 #'
 #' Histogram of `ratio` from `classifySex()`/`predictSex()` output, colored
 #' by predicted sex, with vertical dashed lines marking `male_threshold`
@@ -285,7 +286,7 @@ plotSexRatio <- function(results,
     seq2sexTheme() +
     ggplot2::scale_fill_manual(values = seq2sexPalette(), na.value = "grey70") +
     ggplot2::labs(
-      x = if (log_scale) "Log10(Y-signal / X-signal ratio)" else "Y-signal / X-signal ratio",
+      x = if (log_scale) "Log10(male-associated / female-associated signal ratio)" else "Male-associated / female-associated signal ratio",
       y = "Count",
       fill = "Predicted sex",
       title = title,

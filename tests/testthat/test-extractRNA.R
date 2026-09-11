@@ -15,10 +15,10 @@ test_that("extractRNA computes correct CPM-based signal from a bulk matrix", {
 
   expected <- expectedRNASignal()
   expect_equal(output$sample, expected$sample)
-  expect_equal(output$y_signal, expected$y_signal)
-  expect_equal(output$x_signal, expected$x_signal)
-  expect_equal(output$n_y_genes_present, expected$n_y_genes_present)
-  expect_equal(output$n_x_genes_present, expected$n_x_genes_present)
+  expect_equal(output$male_signal, expected$male_signal)
+  expect_equal(output$female_signal, expected$female_signal)
+  expect_equal(output$n_male_genes_present, expected$n_male_genes_present)
+  expect_equal(output$n_female_genes_present, expected$n_female_genes_present)
   expect_equal(output$n_total_genes_present, expected$n_total_genes_present)
 })
 
@@ -28,8 +28,8 @@ test_that("bulk matrix: min_cells gate is skipped automatically (n_cells = 1 eve
   # detected automatically, and the min_cells gate is skipped entirely
   # rather than failing every bulk sample by construction. min_total_genes_present
   # is set to 0 here to isolate this gate from marker-detection entirely
-  # (min_y_genes/min_x_genes are dataset-wide warning thresholds now, not
-  # part of evidence_ok, so they don't need overriding for this).
+  # (min_male_genes/min_female_genes are dataset-wide presence checks,
+  # not part of evidence_ok, so they don't need overriding for this).
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
@@ -86,14 +86,15 @@ test_that("dataset-wide presence check doesn't error when both classes are prese
 })
 
 test_that("single-sex dataset (markers present as rows, just not expressed) proceeds normally", {
-  # All 4 samples here look female-like: X expressed, Y counts are all
-  # zero -- but geneY1/geneY2 are still PRESENT AS ROWS in this matrix,
-  # just with zero values. This should NOT error (the genes exist as
-  # measured features -- the dataset-wide presence check only cares about
-  # that, not expression) and should NOT penalize any individual sample's
-  # evidence_ok either (each sample still has its own X-marker expression).
-  # This is exactly the single-sex scenario the per-sample/dataset-wide
-  # split was designed to handle correctly.
+  # All 4 samples here look female-like: female-associated expression is
+  # present, male-associated counts are all zero -- but geneY1/geneY2 are
+  # still PRESENT AS ROWS in this matrix, just with zero values. This
+  # should NOT error (the genes exist as measured features -- the
+  # dataset-wide presence check only cares about that, not expression) and
+  # should NOT penalize any individual sample's evidence_ok either (each
+  # sample still has its own female-marker expression). This is exactly
+  # the single-sex scenario the per-sample/dataset-wide split was designed
+  # to handle correctly.
   counts <- matrix(
     c(
       0,   0,   0,   0,    # geneY1 -- present as a row, always zero
@@ -108,17 +109,17 @@ test_that("single-sex dataset (markers present as rows, just not expressed) proc
 
   output <- extractRNA(object = counts, markers = markers, replicate_col = colnames(counts))
 
-  expect_equal(output$n_y_genes_present, rep(0L, 4))
-  expect_equal(output$n_x_genes_present, rep(1L, 4))
+  expect_equal(output$n_male_genes_present, rep(0L, 4))
+  expect_equal(output$n_female_genes_present, rep(1L, 4))
   expect_equal(output$n_total_genes_present, rep(1L, 4))
   expect_true(all(output$evidence_ok))
 })
 
-test_that("dataset-wide check errors when a marker class is entirely missing as rows (Y)", {
+test_that("dataset-wide check errors when a marker class is entirely missing as rows (male)", {
   # geneY1/geneY2 don't exist as rows AT ALL here -- not zero-valued, just
-  # structurally absent -- so there is no way to compute a Y-linked signal
-  # for any sample. This should stop immediately rather than proceeding
-  # with a signal that can't exist.
+  # structurally absent -- so there is no way to compute a male-associated
+  # signal for any sample. This should stop immediately rather than
+  # proceeding with a signal that can't exist.
   counts <- matrix(
     c(
       100, 120, 90,  110,  # geneX1
@@ -131,11 +132,11 @@ test_that("dataset-wide check errors when a marker class is entirely missing as 
 
   expect_error(
     extractRNA(object = counts, markers = markers, replicate_col = colnames(counts)),
-    "Y-linked"
+    "male-associated"
   )
 })
 
-test_that("dataset-wide check errors when a marker class is entirely missing as rows (X)", {
+test_that("dataset-wide check errors when a marker class is entirely missing as rows (female)", {
   counts <- matrix(
     c(
       100, 90,  110, 95,   # geneY1
@@ -149,21 +150,21 @@ test_that("dataset-wide check errors when a marker class is entirely missing as 
 
   expect_error(
     extractRNA(object = counts, markers = markers, replicate_col = colnames(counts)),
-    "X-linked"
+    "female-associated"
   )
 })
 
-test_that("dataset-wide check is about row presence, not row count -- partial Y presence still errors if below min_y_genes", {
-  # Only 1 of the 2 Y marker genes is present as a row (geneY2 missing
-  # entirely) -- below the default min_y_genes = 2, so this should still
-  # error, even though it's not a *total* absence of Y markers.
+test_that("dataset-wide check is about row presence, not row count -- partial male-marker presence still errors if below min_male_genes", {
+  # Only 1 of the 2 male marker genes is present as a row (geneY2 missing
+  # entirely) -- below the default min_male_genes = 2, so this should
+  # still error, even though it's not a *total* absence of male markers.
   counts <- makeTestCounts()
   counts_partial <- counts[rownames(counts) != "geneY2", , drop = FALSE]
   markers <- makeTestMarkers()
 
   expect_error(
     extractRNA(object = counts_partial, markers = markers, replicate_col = colnames(counts_partial)),
-    "Only 1 of 2 Y-linked"
+    "Only 1 of 2 male-associated"
   )
 })
 
@@ -199,11 +200,11 @@ test_that("extractRNA aggregates a cell matrix into replicates correctly", {
 
   expected <- expectedRNASignalCell()
   expect_equal(output$sample, expected$sample)
-  expect_equal(output$y_signal, expected$y_signal)
-  expect_equal(output$x_signal, expected$x_signal)
+  expect_equal(output$male_signal, expected$male_signal)
+  expect_equal(output$female_signal, expected$female_signal)
   expect_equal(output$n_cells, expected$n_cells)
-  expect_equal(output$n_y_genes_present, expected$n_y_genes_present)
-  expect_equal(output$n_x_genes_present, expected$n_x_genes_present)
+  expect_equal(output$n_male_genes_present, expected$n_male_genes_present)
+  expect_equal(output$n_female_genes_present, expected$n_female_genes_present)
   expect_equal(output$n_total_genes_present, expected$n_total_genes_present)
 })
 
@@ -250,7 +251,7 @@ test_that("extractRNA errors clearly when replicate_col length doesn't match", {
 
 test_that("extractRNA errors clearly when no marker genes are present", {
   counts <- makeTestCounts()
-  bad_markers <- tibble::tibble(gene = c("notReal1", "notReal2"), class = c("y", "x"))
+  bad_markers <- tibble::tibble(gene = c("notReal1", "notReal2"), class = c("male", "female"))
   expect_error(
     extractRNA(object = counts, markers = bad_markers,
                replicate_col = colnames(counts)),
@@ -280,8 +281,8 @@ test_that("extractRNA works with SingleCellExperiment input", {
 
   expected <- expectedRNASignalCell()
   expect_equal(output$sample, expected$sample)
-  expect_equal(output$y_signal, expected$y_signal)
-  expect_equal(output$x_signal, expected$x_signal)
+  expect_equal(output$male_signal, expected$male_signal)
+  expect_equal(output$female_signal, expected$female_signal)
 })
 
 # ---------------------------------------------------------------------------
@@ -303,8 +304,8 @@ test_that("extractRNA works with Seurat input", {
 
   expected <- expectedRNASignalCell()
   expect_equal(output$sample, expected$sample)
-  expect_equal(output$y_signal, expected$y_signal)
-  expect_equal(output$x_signal, expected$x_signal)
+  expect_equal(output$male_signal, expected$male_signal)
+  expect_equal(output$female_signal, expected$female_signal)
 })
 
 test_that("extractRNA works with a BPCells-backed Seurat object", {
@@ -337,8 +338,8 @@ test_that("extractRNA works with a BPCells-backed Seurat object", {
 
   expected <- expectedRNASignalCell()
   expect_equal(output$sample, expected$sample)
-  expect_equal(output$y_signal, expected$y_signal)
-  expect_equal(output$x_signal, expected$x_signal)
+  expect_equal(output$male_signal, expected$male_signal)
+  expect_equal(output$female_signal, expected$female_signal)
   expect_equal(output$n_cells, expected$n_cells)
 })
 

@@ -1,6 +1,6 @@
 chrom	class
-chrX	x
-chrY	y
+chrX	female
+chrY	male
 chr1	autosome_control
 chr2	autosome_control
 chr3	autosome_control

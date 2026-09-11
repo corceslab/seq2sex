@@ -1,6 +1,6 @@
 #' Extract RNA data
 #'
-#' Extracts Y/X gene-expression signal from RNA-seq / snRNA-seq data
+#' Extracts male-associated/female-associated gene-expression signal from RNA-seq / snRNA-seq data
 #'
 #' @param object An object of class `Seurat`, `SingleCellExperiment`, or a
 #'   plain feature (gene) x sample/cell matrix of **raw counts** (base
@@ -28,23 +28,25 @@
 #'   `min_cells`, this applies equally to bulk and single-cell data, since
 #'   "how much sequencing depth does this replicate have" is meaningful
 #'   either way.
-#' @param min_y_genes,min_x_genes **Dataset-wide presence** checks, not
-#'   per-sample -- see Details. Minimum number of Y-linked (or X-linked)
-#'   marker genes that must be present as measured features (rows) in
-#'   `object` at all -- nothing to do with expression values, purely
-#'   whether the gene symbols exist. Defaults 2 and 1. If not met, this
-#'   errors immediately: there is no signal to compute for that class on
-#'   any sample without at least this many of its marker genes present.
+#' @param min_male_genes,min_female_genes **Dataset-wide presence** checks,
+#'   not per-sample -- see Details. Minimum number of male-associated (or
+#'   female-associated) marker genes that must be present as measured
+#'   features (rows) in `object` at all -- nothing to do with expression
+#'   values, purely whether the gene symbols exist. Defaults 2 and 1. If
+#'   not met, this errors immediately: there is no signal to compute for
+#'   that class on any sample without at least this many of its marker
+#'   genes present.
 #' @param min_total_genes_present **Per-sample expression** gate, distinct
-#'   from `min_y_genes`/`min_x_genes` above -- see Details. Minimum number
-#'   of marker genes (Y and X combined) with nonzero expression required
-#'   in a given sample to trust its score. Default 1. A sample that fails
-#'   this is not dropped or skipped -- it's labeled `"insufficient_evidence"`
-#'   by `classifySex()` rather than a confident `"M"`/`"F"`/`"ambiguous"` call.
+#'   from `min_male_genes`/`min_female_genes` above -- see Details. Minimum
+#'   number of marker genes (male- and female-associated combined) with
+#'   nonzero expression required in a given sample to trust its score.
+#'   Default 1. A sample that fails this is not dropped or skipped -- it's
+#'   labeled `"insufficient_evidence"` by `classifySex()` rather than a
+#'   confident `"M"`/`"F"`/`"ambiguous"` call.
 #'
-#' @return a tibble: `sample` (replicate/column name), `y_signal`,
-#'   `x_signal` (mean CPM across detected marker genes), `n_cells`,
-#'   `library_size`, `n_y_genes_present`, `n_x_genes_present`,
+#' @return a tibble: `sample` (replicate/column name), `male_signal`,
+#'   `female_signal` (mean CPM across detected marker genes), `n_cells`,
+#'   `library_size`, `n_male_genes_present`, `n_female_genes_present`,
 #'   `n_total_genes_present`, `evidence_ok`.
 #'
 #' @details
@@ -71,26 +73,26 @@
 #' skipped, since it's meaningful regardless of input granularity.
 #'
 #' **Two different marker-presence checks, answering different questions.**
-#' `min_y_genes`/`min_x_genes` and `min_total_genes_present` sound similar
-#' but are checking entirely different things -- presence of a gene as a
-#' row vs. expression of that gene in a particular sample:
+#' `min_male_genes`/`min_female_genes` and `min_total_genes_present` sound
+#' similar but are checking entirely different things -- presence of a gene
+#' as a row vs. expression of that gene in a particular sample:
 #' \itemize{
-#'   \item `min_y_genes`/`min_x_genes` ask "do these marker genes even
-#'     EXIST as measured features in this object?" -- a structural
+#'   \item `min_male_genes`/`min_female_genes` ask "do these marker genes
+#'     even EXIST as measured features in this object?" -- a structural
 #'     question, checked once across the whole dataset, that has nothing
-#'     to do with expression values. If too few Y (or X) marker genes are
-#'     present as rows at all, there's no way to compute a Y-linked (or
-#'     X-linked) signal for ANY sample, so this stops immediately with an
-#'     error rather than proceeding with a signal that can't exist. This
-#'     can't be affected by whether a dataset happens to be single-sex --
-#'     a real gene symbol is either a row in your matrix or it isn't,
-#'     independent of what values it holds.
+#'     to do with expression values. If too few male- (or female-)
+#'     associated marker genes are present as rows at all, there's no way
+#'     to compute that signal for ANY sample, so this stops immediately
+#'     with an error rather than proceeding with a signal that can't
+#'     exist. This can't be affected by whether a dataset happens to be
+#'     single-sex -- a real gene symbol is either a row in your matrix or
+#'     it isn't, independent of what values it holds.
 #'   \item `min_total_genes_present` asks "given that the marker genes DO
 #'     exist as rows, does THIS SPECIFIC SAMPLE show enough expression of
 #'     them (from either class combined) to trust its own call?" --
 #'     checked per sample, and does NOT require expression from both
-#'     classes independently. A sample with two Y markers expressed and
-#'     zero X markers expressed passes this fine (that's exactly the
+#'     classes independently. A sample with two male markers expressed and
+#'     zero female markers expressed passes this fine (that's exactly the
 #'     expected pattern for a confidently male sample) -- it only fails a
 #'     sample with near-total expression dropout across the marker genes,
 #'     regardless of which class. Failing this doesn't stop anything or
@@ -132,11 +134,11 @@ extractRNA <- function(object,
                         use_layer = NULL,
                         min_cells = 10,
                         min_library_size = 0,
-                        min_y_genes = 2,
-                        min_x_genes = 1,
+                        min_male_genes = 2,
+                        min_female_genes = 1,
                         min_total_genes_present = 1) {
   .getMatrix(object, markers = markers, replicate_col = replicate_col,
              use_assay = use_assay, use_layer = use_layer, min_cells = min_cells,
-             min_library_size = min_library_size, min_y_genes = min_y_genes,
-             min_x_genes = min_x_genes, min_total_genes_present = min_total_genes_present)
+             min_library_size = min_library_size, min_male_genes = min_male_genes,
+             min_female_genes = min_female_genes, min_total_genes_present = min_total_genes_present)
 }

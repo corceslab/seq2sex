@@ -1,14 +1,14 @@
-#' Classify sex from Y-linked and X-linked signal
+#' Classify sex from male-associated and female-associated signal
 #'
 #' This is the one function every modality (ATAC, RNA-seq, WGS) shares.
 #' Extractors differ (fragment counts, gene expression, read depth) but all
-#' of them boil down to "how much Y-linked signal vs. X-linked signal", so
-#' the ratio-and-threshold logic lives here exactly once.
+#' of them boil down to "how much male-associated signal vs. female-associated
+#' signal", so the ratio-and-threshold logic lives here exactly once.
 #'
-#' @param y_signal numeric vector of Y-linked signal (counts, CPM, depth --
-#'   whatever units the extractor produced).
-#' @param x_signal numeric vector of X-linked signal, same units and same
-#'   length as `y_signal`.
+#' @param male_signal numeric vector of male-associated signal (counts, CPM,
+#'   depth -- whatever units the extractor produced).
+#' @param female_signal numeric vector of female-associated signal, same
+#'   units and same length as `male_signal`.
 #' @param pseudocount numeric added to numerator and denominator before
 #'   taking the ratio, to avoid division by zero / instability at low
 #'   signal. Default 1 (matches both the original ATAC and RNA-seq scripts).
@@ -16,20 +16,20 @@
 #' @param female_threshold ratio at or below this is called `"F"`. Values
 #'   strictly between `female_threshold` and `male_threshold` are
 #'   `"ambiguous"`.
-#' @param evidence_ok logical, recycled to `length(y_signal)`. `FALSE`
+#' @param evidence_ok logical, recycled to `length(male_signal)`. `FALSE`
 #'   forces `sex = "insufficient_evidence"` regardless of the ratio,
 #'   letting extractors gate on modality-specific minimums (e.g. minimum
 #'   cells, minimum markers detected, minimum read depth) without touching
 #'   this function. Computation still proceeds normally either way --
 #'   `ratio` is always computed -- only the label changes.
 #'
-#' @return a tibble with columns `y_signal`, `x_signal`, `ratio`, `sex`
-#'   (one of `"M"`, `"F"`, `"ambiguous"`, or `"insufficient_evidence"`), and
-#'   `evidence_ok`.
+#' @return a tibble with columns `male_signal`, `female_signal`, `ratio`,
+#'   `sex` (one of `"M"`, `"F"`, `"ambiguous"`, or `"insufficient_evidence"`),
+#'   and `evidence_ok`.
 #'
 #' @details
-#' Different modalities may legitimately want different thresholds (Y/X
-#' fragment-count ratios and Y/X CPM ratios don't necessarily have the same
+#' Different modalities may legitimately want different thresholds
+#' (fragment-count ratios and CPM ratios don't necessarily have the same
 #' dynamic range) -- that's expected, and is handled by `predictSex()`
 #' passing modality-specific defaults into this same function. What should
 #' NOT differ across modalities is the shape of the decision rule itself;
@@ -49,25 +49,25 @@
 #' column.
 #'
 #' @examples
-#' classifySex(y_signal = c(500, 2, 0), x_signal = c(10, 800, 5))
+#' classifySex(male_signal = c(500, 2, 0), female_signal = c(10, 800, 5))
 #'
 #' @export
-classifySex <- function(y_signal,
-                          x_signal,
+classifySex <- function(male_signal,
+                          female_signal,
                           pseudocount = 1,
                           male_threshold = 1,
                           female_threshold = 0.1,
                           evidence_ok = TRUE) {
-  n <- length(y_signal)
-  if (length(x_signal) != n) {
-    stop("y_signal and x_signal must be the same length", call. = FALSE)
+  n <- length(male_signal)
+  if (length(female_signal) != n) {
+    stop("male_signal and female_signal must be the same length", call. = FALSE)
   }
   if (female_threshold >= male_threshold) {
     stop("female_threshold must be strictly less than male_threshold", call. = FALSE)
   }
 
   evidence_ok <- rep_len(evidence_ok, n)
-  ratio <- (y_signal + pseudocount) / (x_signal + pseudocount)
+  ratio <- (male_signal + pseudocount) / (female_signal + pseudocount)
 
   sex <- dplyr::case_when(
     !evidence_ok              ~ "insufficient_evidence",
@@ -78,8 +78,8 @@ classifySex <- function(y_signal,
   )
 
   tibble::tibble(
-    y_signal = y_signal,
-    x_signal = x_signal,
+    male_signal = male_signal,
+    female_signal = female_signal,
     ratio = ratio,
     sex = sex,
     evidence_ok = evidence_ok
