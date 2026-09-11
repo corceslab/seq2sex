@@ -23,12 +23,18 @@ build-independent, though still species-specific).}
 \value{
 a tibble of reference markers. Column layout depends on assay:
 \itemize{
-\item \code{rnaseq}: \code{gene}, \code{class} (\code{"x"} or \code{"y"})
-\item \code{atac}:   \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"x"} or \code{"y"}, inferred
-from \code{chrom}; the bed file is expected to contain only chrX/chrY
-regions -- no autosomal control region is used, see package README)
-\item \code{wgs}:    \code{chrom}, \code{class} (\code{"x"}, \code{"y"}, or \code{"autosome_control"})
+\item \code{rnaseq}: \code{gene}, \code{class} (\code{"female"} or \code{"male"})
+\item \code{atac}:   \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"},
+inferred from \code{chrom}; the bed file is expected to contain only
+chrX/chrY regions -- no autosomal control region is used, see
+package README)
+\item \code{wgs}:    \code{chrom}, \code{class} (\code{"female"}, \code{"male"}, or \code{"autosome_control"})
 }
+
+\code{class} values are \code{"female"}/\code{"male"}, not \code{"x"}/\code{"y"} -- a marker
+doesn't have to be X- or Y-linked to be informative for sex
+classification, so the label describes what it indicates rather than
+its chromosome.
 }
 \description{
 Markers are shipped as flat files under \verb{inst/extdata/markers/} rather

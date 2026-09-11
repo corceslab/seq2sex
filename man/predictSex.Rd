@@ -9,6 +9,8 @@ predictSex(
   modality = c("atac", "wgs", "rnaseq"),
   species = c("human", "mouse"),
   genome_build = NULL,
+  female_markers = NULL,
+  male_markers = NULL,
   male_threshold = NULL,
   female_threshold = NULL,
   pseudocount = 1,
@@ -31,12 +33,29 @@ what \code{object} means in those sibling packages.}
 
 \item{genome_build}{required for \code{"atac"}/\code{"wgs"} (e.g. \code{"hg38"}).}
 
+\item{female_markers, male_markers}{optional overrides for the shipped
+marker reference from \code{getSexMarkers()} -- see Details. Shape depends
+on \code{modality}:
+\itemize{
+\item \code{"rnaseq"}: character vector(s) of gene symbols.
+\item \code{"wgs"}: character vector(s) of chromosome names (e.g. \code{"chrX"}).
+\item \code{"atac"}: data frame(s) with \code{chrom}/\code{start}/\code{end} columns.
+}
+Supplying only one of the two keeps the shipped default for the
+other class. For WGS, the shipped \code{autosome_control} chroms are
+always kept regardless of these arguments, since they're a
+normalization reference, not a classification marker set. If you
+want full control over the combined tibble instead,
+\code{extractATAC()}/\code{extractRNA()}/\code{extractWGS()} still accept a
+\code{markers} tibble directly, bypassing this override mechanism and
+\code{getSexMarkers()} entirely.}
+
 \item{male_threshold, female_threshold, pseudocount}{passed to
 \code{classifySex()}. If left \code{NULL}, modality-specific defaults are used
 (see Details) -- pass explicit values to override.}
 
 \item{...}{passed through to the modality-specific extractor (e.g.
-\code{replicate_col}/\code{use_assay}/\code{min_nuclei} for rnaseq).}
+\code{replicate_col}/\code{use_assay}/\code{min_cells} for rnaseq).}
 }
 \value{
 a tibble combining the extractor's columns with \code{ratio} and
@@ -54,4 +73,13 @@ your own validation data suggests otherwise):
 \item \code{atac}:   male > 0.5, female <= 0.1
 \item \code{wgs}:    male > 0.5, female <= 0.1
 }
+
+\strong{Why \code{female_markers}/\code{male_markers} instead of one \code{markers}
+argument.} Thinking in terms of "here are my female markers, here are
+my male markers" is the more natural way to reach for a custom marker
+set than building a tibble with a \code{class} column by hand. It also
+avoids treating \code{"female"}/\code{"male"} as if they were fixed,
+chromosome-parallel categories -- a marker only has to indicate one sex
+or the other, it doesn't have to be X- or Y-linked, or even chromosomal
+at all (see \code{?getSexMarkers} and \code{?classifySex} Details).
 }

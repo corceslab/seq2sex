@@ -9,8 +9,8 @@ extractATAC(
   markers,
   sample_name = NULL,
   min_total_signal = 0,
-  min_x_regions_detected = 1,
-  min_y_regions_detected = 1
+  min_female_regions_detected = 1,
+  min_male_regions_detected = 1
 )
 }
 \arguments{
@@ -18,31 +18,31 @@ extractATAC(
 
 \item{markers}{a markers tibble from
 \code{getSexMarkers(assay = "atac", ...)}, with columns \code{chrom}, \code{start},
-\code{end}, \code{class} (\code{"x"}/\code{"y"} only -- no control region, see Details).}
+\code{end}, \code{class} (\code{"female"}/\code{"male"} only -- no control region, see Details).}
 
 \item{sample_name}{sample identifier for the output; defaults to
 \code{frag_file}'s basename with \code{.tsv.gz} stripped (matches the original
 script's prefix convention).}
 
-\item{min_total_signal}{minimum total fragments across all X+Y regions
-combined to trust a score (depth gate). Default 0 (off) -- the right
-value depends on your typical per-sample depth and region sizes, so
+\item{min_total_signal}{minimum total fragments across all female+male
+regions combined to trust a score (depth gate). Default 0 (off) -- the
+right value depends on your typical per-sample depth and region sizes, so
 it's left unset rather than guessed; set it once you've looked at the
 distribution of \code{total_signal} across a batch of real samples.}
 
-\item{min_x_regions_detected, min_y_regions_detected}{minimum number of
-individual X/Y regions (out of however many are in \code{markers}) with
-nonzero coverage to trust a score. Defaults: 1 and 1 (looser than the
-RNA-seq extractor's \code{min_x_genes = 1}/\code{min_y_genes = 2} -- ATAC has
-far more X regions than genes typically available in RNA-seq, so
-tighten these once you know your bed file's region count and typical
-depth).}
+\item{min_female_regions_detected, min_male_regions_detected}{minimum number
+of individual female/male regions (out of however many are in \code{markers})
+with nonzero coverage to trust a score. Defaults: 1 and 1 (looser than
+the RNA-seq extractor's \code{min_female_genes = 1}/\code{min_male_genes = 2} --
+ATAC has far more female regions than genes typically available in
+RNA-seq, so tighten these once you know your bed file's region count and
+typical depth).}
 }
 \value{
-a one-row tibble: \code{sample}, \code{y_signal}, \code{x_signal} (summed
-fragment counts), \code{total_signal}, \code{n_x_regions_detected},
-\code{n_y_regions_detected}, \code{evidence_ok}.
+a one-row tibble: \code{sample}, \code{male_signal}, \code{female_signal} (summed
+fragment counts), \code{total_signal}, \code{n_female_regions_detected},
+\code{n_male_regions_detected}, \code{evidence_ok}.
 }
 \description{
-Extract Y/X signal from an ATAC fragment file
+Extract male-associated/female-associated signal from an ATAC fragment file
 }

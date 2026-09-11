@@ -12,8 +12,8 @@ extractRNA(
   use_layer = NULL,
   min_cells = 10,
   min_library_size = 0,
-  min_y_genes = 2,
-  min_x_genes = 1,
+  min_male_genes = 2,
+  min_female_genes = 1,
   min_total_genes_present = 1
 )
 }
@@ -51,29 +51,31 @@ of \code{extractATAC()}'s \code{min_total_signal}. Default 0 (off). Unlike
 "how much sequencing depth does this replicate have" is meaningful
 either way.}
 
-\item{min_y_genes, min_x_genes}{\strong{Dataset-wide presence} checks, not
-per-sample -- see Details. Minimum number of Y-linked (or X-linked)
-marker genes that must be present as measured features (rows) in
-\code{object} at all -- nothing to do with expression values, purely
-whether the gene symbols exist. Defaults 2 and 1. If not met, this
-errors immediately: there is no signal to compute for that class on
-any sample without at least this many of its marker genes present.}
+\item{min_male_genes, min_female_genes}{\strong{Dataset-wide presence} checks,
+not per-sample -- see Details. Minimum number of male-associated (or
+female-associated) marker genes that must be present as measured
+features (rows) in \code{object} at all -- nothing to do with expression
+values, purely whether the gene symbols exist. Defaults 2 and 1. If
+not met, this errors immediately: there is no signal to compute for
+that class on any sample without at least this many of its marker
+genes present.}
 
 \item{min_total_genes_present}{\strong{Per-sample expression} gate, distinct
-from \code{min_y_genes}/\code{min_x_genes} above -- see Details. Minimum number
-of marker genes (Y and X combined) with nonzero expression required
-in a given sample to trust its score. Default 1. A sample that fails
-this is not dropped or skipped -- it's labeled \code{"insufficient_evidence"}
-by \code{classifySex()} rather than a confident \code{"M"}/\code{"F"}/\code{"ambiguous"} call.}
+from \code{min_male_genes}/\code{min_female_genes} above -- see Details. Minimum
+number of marker genes (male- and female-associated combined) with
+nonzero expression required in a given sample to trust its score.
+Default 1. A sample that fails this is not dropped or skipped -- it's
+labeled \code{"insufficient_evidence"} by \code{classifySex()} rather than a
+confident \code{"M"}/\code{"F"}/\code{"ambiguous"} call.}
 }
 \value{
-a tibble: \code{sample} (replicate/column name), \code{y_signal},
-\code{x_signal} (mean CPM across detected marker genes), \code{n_cells},
-\code{library_size}, \code{n_y_genes_present}, \code{n_x_genes_present},
+a tibble: \code{sample} (replicate/column name), \code{male_signal},
+\code{female_signal} (mean CPM across detected marker genes), \code{n_cells},
+\code{library_size}, \code{n_male_genes_present}, \code{n_female_genes_present},
 \code{n_total_genes_present}, \code{evidence_ok}.
 }
 \description{
-Extracts Y/X gene-expression signal from RNA-seq / snRNA-seq data
+Extracts male-associated/female-associated gene-expression signal from RNA-seq / snRNA-seq data
 }
 \details{
 \strong{No bulk_matrix/cell_matrix distinction.} A raw feature x sample
@@ -99,26 +101,26 @@ depend on depth, use \code{min_library_size} instead -- that gate is never
 skipped, since it's meaningful regardless of input granularity.
 
 \strong{Two different marker-presence checks, answering different questions.}
-\code{min_y_genes}/\code{min_x_genes} and \code{min_total_genes_present} sound similar
-but are checking entirely different things -- presence of a gene as a
-row vs. expression of that gene in a particular sample:
+\code{min_male_genes}/\code{min_female_genes} and \code{min_total_genes_present} sound
+similar but are checking entirely different things -- presence of a gene
+as a row vs. expression of that gene in a particular sample:
 \itemize{
-\item \code{min_y_genes}/\code{min_x_genes} ask "do these marker genes even
-EXIST as measured features in this object?" -- a structural
+\item \code{min_male_genes}/\code{min_female_genes} ask "do these marker genes
+even EXIST as measured features in this object?" -- a structural
 question, checked once across the whole dataset, that has nothing
-to do with expression values. If too few Y (or X) marker genes are
-present as rows at all, there's no way to compute a Y-linked (or
-X-linked) signal for ANY sample, so this stops immediately with an
-error rather than proceeding with a signal that can't exist. This
-can't be affected by whether a dataset happens to be single-sex --
-a real gene symbol is either a row in your matrix or it isn't,
-independent of what values it holds.
+to do with expression values. If too few male- (or female-)
+associated marker genes are present as rows at all, there's no way
+to compute that signal for ANY sample, so this stops immediately
+with an error rather than proceeding with a signal that can't
+exist. This can't be affected by whether a dataset happens to be
+single-sex -- a real gene symbol is either a row in your matrix or
+it isn't, independent of what values it holds.
 \item \code{min_total_genes_present} asks "given that the marker genes DO
 exist as rows, does THIS SPECIFIC SAMPLE show enough expression of
 them (from either class combined) to trust its own call?" --
 checked per sample, and does NOT require expression from both
-classes independently. A sample with two Y markers expressed and
-zero X markers expressed passes this fine (that's exactly the
+classes independently. A sample with two male markers expressed and
+zero female markers expressed passes this fine (that's exactly the
 expected pattern for a confidently male sample) -- it only fails a
 sample with near-total expression dropout across the marker genes,
 regardless of which class. Failing this doesn't stop anything or

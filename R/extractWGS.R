@@ -65,6 +65,9 @@ extractWGS <- function(bam_file, markers, sample_name = NULL) {
 #' @param bam_files character vector of BAM/CRAM paths.
 #' @export
 extractWGSBatch <- function(bam_files, markers, n_cores = NULL) {
+  if (!requireNamespace("pbmcapply", quietly = TRUE)) {
+    stop("Package 'pbmcapply' is required for extractWGSBatch() (install.packages('pbmcapply'))", call. = FALSE)
+  }
   if (is.null(n_cores)) {
     n_cores <- max(1, parallel::detectCores() - 2)
   }

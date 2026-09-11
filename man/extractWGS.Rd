@@ -2,7 +2,7 @@
 % Please edit documentation in R/extractWGS.R
 \name{extractWGS}
 \alias{extractWGS}
-\title{Extract Y/X/control signal from a WGS BAM/CRAM}
+\title{Extract male-associated/female-associated/control signal from a WGS BAM/CRAM}
 \usage{
 extractWGS(bam_file, markers, sample_name = NULL)
 }
@@ -10,12 +10,12 @@ extractWGS(bam_file, markers, sample_name = NULL)
 \item{bam_file}{path to an indexed BAM or CRAM file.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "wgs", ...)},
-with columns \code{chrom}, \code{class} (\code{"x"}, \code{"y"}, \code{"autosome_control"}).}
+with columns \code{chrom}, \code{class} (\code{"female"}, \code{"male"}, \code{"autosome_control"}).}
 
 \item{sample_name}{sample identifier; defaults to \code{bam_file}'s basename.}
 }
 \value{
-a one-row tibble: \code{sample}, \code{y_signal}, \code{x_signal},
+a one-row tibble: \code{sample}, \code{male_signal}, \code{female_signal},
 \code{control_signal} -- each the mean of (mapped reads / contig length)
 across that class's contigs, so chromosome-length differences don't
 bias the ratio the way raw read counts would.

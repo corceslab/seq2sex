@@ -25,14 +25,13 @@ predictSexBatch(
 \item{apply_fun}{mapping function, default \code{lapply}.}
 
 \item{...}{passed through to the modality-specific extractor (e.g.
-\code{replicate_col}/\code{use_assay}/\code{min_nuclei} for rnaseq).}
+\code{replicate_col}/\code{use_assay}/\code{min_cells} for rnaseq).}
 }
 \description{
 Convenience wrapper for the two file-based modalities. Each file is
 independent, so swap \code{apply_fun} for \code{parallel::mclapply()} (with
 \code{mc.cores}) or \code{furrr::future_map()} for local parallelism. This
 function has no knowledge of SGE/SLURM/any scheduler by design -- if you
-want cluster-level parallelism, submit one job per file/chunk yourself
-(each job just calls \code{predictSex()}); see \verb{inst/scripts/} for the
-original qsub/sbatch-based approach, kept outside the package.
+want cluster-level parallelism instead, submit one job per file/chunk
+yourself, with each job calling \code{predictSex()}.
 }

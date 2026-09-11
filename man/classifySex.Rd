@@ -2,11 +2,11 @@
 % Please edit documentation in R/classifySex.R
 \name{classifySex}
 \alias{classifySex}
-\title{Classify sex from Y-linked and X-linked signal}
+\title{Classify sex from male-associated and female-associated signal}
 \usage{
 classifySex(
-  y_signal,
-  x_signal,
+  male_signal,
+  female_signal,
   pseudocount = 1,
   male_threshold = 1,
   female_threshold = 0.1,
@@ -14,11 +14,11 @@ classifySex(
 )
 }
 \arguments{
-\item{y_signal}{numeric vector of Y-linked signal (counts, CPM, depth --
-whatever units the extractor produced).}
+\item{male_signal}{numeric vector of male-associated signal (counts, CPM,
+depth -- whatever units the extractor produced).}
 
-\item{x_signal}{numeric vector of X-linked signal, same units and same
-length as \code{y_signal}.}
+\item{female_signal}{numeric vector of female-associated signal, same
+units and same length as \code{male_signal}.}
 
 \item{pseudocount}{numeric added to numerator and denominator before
 taking the ratio, to avoid division by zero / instability at low
@@ -30,7 +30,7 @@ signal. Default 1 (matches both the original ATAC and RNA-seq scripts).}
 strictly between \code{female_threshold} and \code{male_threshold} are
 \code{"ambiguous"}.}
 
-\item{evidence_ok}{logical, recycled to \code{length(y_signal)}. \code{FALSE}
+\item{evidence_ok}{logical, recycled to \code{length(male_signal)}. \code{FALSE}
 forces \code{sex = "insufficient_evidence"} regardless of the ratio,
 letting extractors gate on modality-specific minimums (e.g. minimum
 cells, minimum markers detected, minimum read depth) without touching
@@ -38,19 +38,19 @@ this function. Computation still proceeds normally either way --
 \code{ratio} is always computed -- only the label changes.}
 }
 \value{
-a tibble with columns \code{y_signal}, \code{x_signal}, \code{ratio}, \code{sex}
-(one of \code{"M"}, \code{"F"}, \code{"ambiguous"}, or \code{"insufficient_evidence"}), and
-\code{evidence_ok}.
+a tibble with columns \code{male_signal}, \code{female_signal}, \code{ratio},
+\code{sex} (one of \code{"M"}, \code{"F"}, \code{"ambiguous"}, or \code{"insufficient_evidence"}),
+and \code{evidence_ok}.
 }
 \description{
 This is the one function every modality (ATAC, RNA-seq, WGS) shares.
 Extractors differ (fragment counts, gene expression, read depth) but all
-of them boil down to "how much Y-linked signal vs. X-linked signal", so
-the ratio-and-threshold logic lives here exactly once.
+of them boil down to "how much male-associated signal vs. female-associated
+signal", so the ratio-and-threshold logic lives here exactly once.
 }
 \details{
-Different modalities may legitimately want different thresholds (Y/X
-fragment-count ratios and Y/X CPM ratios don't necessarily have the same
+Different modalities may legitimately want different thresholds
+(fragment-count ratios and CPM ratios don't necessarily have the same
 dynamic range) -- that's expected, and is handled by \code{predictSex()}
 passing modality-specific defaults into this same function. What should
 NOT differ across modalities is the shape of the decision rule itself;
@@ -70,6 +70,6 @@ evidence gate aside, can always read it directly from the \code{ratio}
 column.
 }
 \examples{
-classifySex(y_signal = c(500, 2, 0), x_signal = c(10, 800, 5))
+classifySex(male_signal = c(500, 2, 0), female_signal = c(10, 800, 5))
 
 }

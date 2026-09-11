@@ -37,5 +37,5 @@ Histogram of marker gene CPM values, one facet per gene, generalizing
 the per-gene expression plots in \code{sex_detection_permuteAD.R}. Useful as
 a QC check that individual marker genes actually separate samples the
 way they're supposed to, rather than trusting the aggregate
-\code{y_signal}/\code{x_signal} alone.
+\code{male_signal}/\code{female_signal} alone.
 }

@@ -18,14 +18,20 @@ Imports:
     tibble,
     stats,
     tools,
-    utils
+    utils,
+    Matrix,
+    methods
 Suggests:
-    edgeR,
     Seurat,
     BPCells,
     SingleCellExperiment,
+    SummarizedExperiment,
+    S4Vectors,
     parallel,
     furrr,
+    pbmcapply,
+    ggplot2,
+    tidyr,
     knitr,
     rmarkdown,
     testthat (>= 3.0.0)

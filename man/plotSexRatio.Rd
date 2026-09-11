@@ -2,7 +2,7 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{plotSexRatio}
 \alias{plotSexRatio}
-\title{Plot the Y/X ratio distribution with classification thresholds}
+\title{Plot the male-associated/female-associated ratio distribution with classification thresholds}
 \usage{
 plotSexRatio(
   results,

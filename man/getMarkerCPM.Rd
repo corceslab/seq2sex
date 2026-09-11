@@ -25,20 +25,21 @@ or plain feature x sample/cell matrix of raw counts.}
 \item{use_layer}{as in \code{extractRNA()}.}
 }
 \value{
-a long-format tibble: \code{gene}, \code{class} (\code{"x"}/\code{"y"}), \code{sample},
-\code{cpm}.
+a long-format tibble: \code{gene}, \code{class} (\code{"female"}/\code{"male"}),
+\code{sample}, \code{cpm}.
 }
 \description{
 Exposes the gene-level detail that \code{extractRNA()} deliberately collapses
-into \code{y_signal}/\code{x_signal} means. Useful on its own (inspecting exactly
-which marker genes drove a call, or why one didn't clear
+into \code{male_signal}/\code{female_signal} means. Useful on its own (inspecting
+exactly which marker genes drove a call, or why one didn't clear
 \code{min_total_genes_present}) and is what \code{plotMarkerGenes()} is built on.
 }
 \details{
-Note this does NOT apply the \code{min_y_genes}/\code{min_x_genes} dataset-wide
-presence check that \code{extractRNA()} does -- that's deliberate. This
-function is precisely the tool you'd reach for to diagnose \emph{why} that
-check failed (e.g. to see whether Y-linked markers truly aren't present,
-or whether it's an assay/gene-symbol mismatch), so it shouldn't refuse
-to run in exactly the situation you'd want to investigate.
+Note this does NOT apply the \code{min_male_genes}/\code{min_female_genes}
+dataset-wide presence check that \code{extractRNA()} does -- that's
+deliberate. This function is precisely the tool you'd reach for to
+diagnose \emph{why} that check failed (e.g. to see whether male-associated
+markers truly aren't present, or whether it's an assay/gene-symbol
+mismatch), so it shouldn't refuse to run in exactly the situation you'd
+want to investigate.
 }

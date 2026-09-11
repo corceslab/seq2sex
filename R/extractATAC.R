@@ -89,6 +89,9 @@ extractATAC <- function(frag_file, markers, sample_name = NULL,
 #'   success) so one bad file doesn't halt the whole batch.
 #' @export
 extractATACBatch <- function(frag_files, markers, n_cores = NULL) {
+  if (!requireNamespace("pbmcapply", quietly = TRUE)) {
+    stop("Package 'pbmcapply' is required for extractATACBatch() (install.packages('pbmcapply'))", call. = FALSE)
+  }
   if (is.null(n_cores)) {
     n_cores <- max(1, parallel::detectCores() - 2)
   }
