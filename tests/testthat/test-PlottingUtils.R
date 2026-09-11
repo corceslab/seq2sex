@@ -190,7 +190,7 @@ test_that("plotSexHeatmap returns a ggplot with no known_sex_col", {
 
   comparison_df <- data.frame(
     sample = rep(c("s1", "s2"), each = 2),
-    modality = rep(c("atac", "rnaseq"), times = 2),
+    modality = rep(c("ATAC", "RNA"), times = 2),
     sex = c("M", "M", "F", "F")
   )
 
@@ -206,9 +206,9 @@ test_that("plotSexHeatmap adds a mismatch layer when disagreements exist", {
 
   comparison_df <- data.frame(
     sample = c("s1", "s1", "s2", "s2"),
-    modality = c("atac", "rnaseq", "atac", "rnaseq"),
+    modality = c("ATAC", "RNA", "ATAC", "RNA"),
     sex = c("M", "M", "F", "M"),          # s2 disagrees between modalities
-    reported_sex = c("M", "M", "F", "F")  # compare rnaseq call against reported
+    reported_sex = c("M", "M", "F", "F")  # compare RNA call against reported
   )
 
   p <- plotSexHeatmap(comparison_df, sample_col = "sample", group_col = "modality",
@@ -224,7 +224,7 @@ test_that("plotSexHeatmap adds no mismatch layer when there are no disagreements
 
   comparison_df <- data.frame(
     sample = c("s1", "s2"),
-    modality = c("atac", "atac"),
+    modality = c("ATAC", "ATAC"),
     sex = c("M", "F"),
     reported_sex = c("M", "F")
   )

@@ -6,7 +6,7 @@
 #' see `checkDependencies()`.
 #'
 #' @param bam_file path to an indexed BAM or CRAM file.
-#' @param markers a markers tibble from `getSexMarkers(assay = "wgs", ...)`,
+#' @param markers a markers tibble from `getSexMarkers(assay = "WGS", ...)`,
 #'   with columns `chrom`, `class` (`"female"`, `"male"`, `"autosome_control"`).
 #' @param sample_name sample identifier; defaults to `bam_file`'s basename.
 #'
@@ -17,7 +17,7 @@
 #'
 #' @export
 extractWGS <- function(bam_file, markers, sample_name = NULL) {
-  checkDependencies("wgs")
+  checkDependencies("WGS")
 
   if (is.null(sample_name)) {
     sample_name <- tools::file_path_sans_ext(basename(bam_file))

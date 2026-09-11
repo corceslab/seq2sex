@@ -23,7 +23,7 @@ plain feature (gene) x sample/cell matrix of \strong{raw counts} (base
 \code{matrix}, \code{dgCMatrix}, or a BPCells \code{IterableMatrix} -- all three work
 the same way, see Details). Type is detected via \code{methods::is()}.}
 
-\item{markers}{a markers tibble from \code{getSexMarkers(assay = "rnaseq", ...)}.}
+\item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
 \item{replicate_col}{For \code{Seurat}/\code{SingleCellExperiment} objects: either
 a single metadata column name, or a vector of length \code{ncol(object)}.

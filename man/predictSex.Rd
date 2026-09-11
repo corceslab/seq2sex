@@ -6,7 +6,7 @@
 \usage{
 predictSex(
   input,
-  modality = c("atac", "wgs", "rnaseq"),
+  modality = c("ATAC", "WGS", "RNA"),
   species = c("human", "mouse"),
   genome_build = NULL,
   female_markers = NULL,
@@ -18,28 +18,28 @@ predictSex(
 )
 }
 \arguments{
-\item{input}{for \code{modality = "atac"}: path to a fragment file. For
-\code{"wgs"}: path to an indexed BAM/CRAM. For \code{"rnaseq"}: a Seurat,
+\item{input}{for \code{modality = "ATAC"}: path to a fragment file. For
+\code{"WGS"}: path to an indexed BAM/CRAM. For \code{"RNA"}: a Seurat,
 SingleCellExperiment, or plain matrix object (see \code{extractRNA()}).
 Note \code{extractRNA()} itself calls this parameter \code{object}, matching
 the convention used for the same flexible-input concept in CHOIR and
 permuteDE; it's called \code{input} here because this function's first
-argument is sometimes a file path instead (atac/wgs), which isn't
+argument is sometimes a file path instead (ATAC/WGS), which isn't
 what \code{object} means in those sibling packages.}
 
-\item{modality}{one of \code{"atac"}, \code{"wgs"}, \code{"rnaseq"}.}
+\item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 
 \item{species}{one of \code{"human"}, \code{"mouse"}.}
 
-\item{genome_build}{required for \code{"atac"}/\code{"wgs"} (e.g. \code{"hg38"}).}
+\item{genome_build}{required for \code{"ATAC"}/\code{"WGS"} (e.g. \code{"hg38"}).}
 
 \item{female_markers, male_markers}{optional overrides for the shipped
 marker reference from \code{getSexMarkers()} -- see Details. Shape depends
 on \code{modality}:
 \itemize{
-\item \code{"rnaseq"}: character vector(s) of gene symbols.
-\item \code{"wgs"}: character vector(s) of chromosome names (e.g. \code{"chrX"}).
-\item \code{"atac"}: data frame(s) with \code{chrom}/\code{start}/\code{end} columns.
+\item \code{"RNA"}: character vector(s) of gene symbols.
+\item \code{"WGS"}: character vector(s) of chromosome names (e.g. \code{"chrX"}).
+\item \code{"ATAC"}: data frame(s) with \code{chrom}/\code{start}/\code{end} columns.
 }
 Supplying only one of the two keeps the shipped default for the
 other class. For WGS, the shipped \code{autosome_control} chroms are
@@ -55,7 +55,7 @@ want full control over the combined tibble instead,
 (see Details) -- pass explicit values to override.}
 
 \item{...}{passed through to the modality-specific extractor (e.g.
-\code{replicate_col}/\code{use_assay}/\code{min_cells} for rnaseq).}
+\code{replicate_col}/\code{use_assay}/\code{min_cells} for RNA).}
 }
 \value{
 a tibble combining the extractor's columns with \code{ratio} and
@@ -69,10 +69,14 @@ matching extractor, and classifies the result with \code{classifySex()}.
 Default thresholds (override via \code{male_threshold}/\code{female_threshold} if
 your own validation data suggests otherwise):
 \itemize{
-\item \code{rnaseq}: male > 1, female <= 0.1
-\item \code{atac}:   male > 0.5, female <= 0.1
-\item \code{wgs}:    male > 0.5, female <= 0.1
+\item \code{RNA}:  male > 1, female <= 0.1
+\item \code{ATAC}: male > 0.5, female <= 0.1
+\item \code{WGS}:  male > 0.5, female <= 0.1
 }
+
+\code{modality} is passed straight through to \code{getSexMarkers()}'s \code{assay}
+argument with no translation -- both use the same \code{"ATAC"}/\code{"WGS"}/\code{"RNA"}
+vocabulary.
 
 \strong{Why \code{female_markers}/\code{male_markers} instead of one \code{markers}
 argument.} Thinking in terms of "here are my female markers, here are

@@ -2,7 +2,7 @@
 % Please edit documentation in R/predictSex.R
 \name{predictSexBatch}
 \alias{predictSexBatch}
-\title{Run predictSex() over a manifest of files (atac/wgs)}
+\title{Run predictSex() over a manifest of files (ATAC/WGS)}
 \usage{
 predictSexBatch(
   files,
@@ -16,16 +16,16 @@ predictSexBatch(
 \arguments{
 \item{files}{character vector of file paths.}
 
-\item{modality}{one of \code{"atac"}, \code{"wgs"}, \code{"rnaseq"}.}
+\item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 
 \item{species}{one of \code{"human"}, \code{"mouse"}.}
 
-\item{genome_build}{required for \code{"atac"}/\code{"wgs"} (e.g. \code{"hg38"}).}
+\item{genome_build}{required for \code{"ATAC"}/\code{"WGS"} (e.g. \code{"hg38"}).}
 
 \item{apply_fun}{mapping function, default \code{lapply}.}
 
 \item{...}{passed through to the modality-specific extractor (e.g.
-\code{replicate_col}/\code{use_assay}/\code{min_cells} for rnaseq).}
+\code{replicate_col}/\code{use_assay}/\code{min_cells} for RNA).}
 }
 \description{
 Convenience wrapper for the two file-based modalities. Each file is

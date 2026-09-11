@@ -117,7 +117,7 @@ seq2sexPalette <- function() {
 #'
 #' @param object as in `extractRNA()`: a `Seurat`, `SingleCellExperiment`,
 #'   or plain feature x sample/cell matrix of raw counts.
-#' @param markers a markers tibble from `getSexMarkers(assay = "rnaseq", ...)`.
+#' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
 #' @param replicate_col as in `extractRNA()`.
 #' @param use_assay as in `extractRNA()`.
 #' @param use_layer as in `extractRNA()`.

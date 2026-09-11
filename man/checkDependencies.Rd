@@ -4,10 +4,10 @@
 \alias{checkDependencies}
 \title{Check that required external command-line tools are on PATH}
 \usage{
-checkDependencies(modality = c("atac", "wgs"))
+checkDependencies(modality = c("ATAC", "WGS"))
 }
 \arguments{
-\item{modality}{one of \code{"atac"}, \code{"wgs"}. (\code{"rnaseq"} has no external
+\item{modality}{one of \code{"ATAC"}, \code{"WGS"}. (\code{"RNA"} has no external
 dependencies -- it's pure R.)}
 }
 \value{

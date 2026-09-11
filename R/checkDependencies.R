@@ -5,17 +5,17 @@
 #' This gives a clear, actionable error instead of a cryptic `system2`
 #' failure when a tool is missing.
 #'
-#' @param modality one of `"atac"`, `"wgs"`. (`"rnaseq"` has no external
+#' @param modality one of `"ATAC"`, `"WGS"`. (`"RNA"` has no external
 #'   dependencies -- it's pure R.)
 #'
 #' @return invisibly `TRUE` if all required tools are found; errors otherwise.
 #' @export
-checkDependencies <- function(modality = c("atac", "wgs")) {
+checkDependencies <- function(modality = c("ATAC", "WGS")) {
   modality <- match.arg(modality)
 
   required <- switch(modality,
-    atac = c("bedtools", "tabix"),
-    wgs  = c("samtools")
+    ATAC = c("bedtools", "tabix"),
+    WGS  = c("samtools")
   )
 
   missing <- required[Sys.which(required) == ""]

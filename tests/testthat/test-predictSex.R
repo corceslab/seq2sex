@@ -4,25 +4,25 @@
 #
 # ATAC/WGS end-to-end calls need bedtools/samtools, which can't be assumed
 # available here, so most of this exercises .overrideMarkers() directly
-# (modality-agnostic, no external tools needed) plus one full RNA-seq
-# end-to-end path -- rnaseq is pure R, so predictSex() can be driven all
-# the way through. That RNA-seq test is also the only way to run
+# (modality-agnostic, no external tools needed) plus one full RNA
+# end-to-end path -- RNA is pure R, so predictSex() can be driven all
+# the way through. That RNA test is also the only way to run
 # predictSex() against the shared small test fixtures at all: the real
-# shipped human_rnaseq.tsv genes (XIST, DDX3Y, ...) don't exist in
+# shipped human_RNA.tsv genes (XIST, DDX3Y, ...) don't exist in
 # makeTestCounts(), so without female_markers/male_markers the dataset-wide
 # presence check would fail immediately -- overriding is the mechanism
 # that makes testing predictSex() with synthetic data possible.
 
 # ---------------------------------------------------------------------------
-# End-to-end: rnaseq
+# End-to-end: RNA
 # ---------------------------------------------------------------------------
 
-test_that("predictSex applies female_markers/male_markers for rnaseq end-to-end", {
+test_that("predictSex applies female_markers/male_markers for RNA end-to-end", {
   counts <- makeTestCounts()
 
   results <- predictSex(
     input = counts,
-    modality = "rnaseq",
+    modality = "RNA",
     species = "human",
     replicate_col = colnames(counts),
     male_markers = c("geneY1", "geneY2"),
@@ -48,7 +48,7 @@ test_that("predictSex: overriding only one side keeps the shipped default for th
   expect_error(
     predictSex(
       input = counts,
-      modality = "rnaseq",
+      modality = "RNA",
       species = "human",
       replicate_col = colnames(counts),
       male_markers = c("geneY1", "geneY2")
@@ -58,14 +58,14 @@ test_that("predictSex: overriding only one side keeps the shipped default for th
 })
 
 # ---------------------------------------------------------------------------
-# .overrideMarkers() -- rnaseq shape
+# .overrideMarkers() -- RNA shape
 # ---------------------------------------------------------------------------
 
-test_that(".overrideMarkers replaces both classes when both sides are supplied (rnaseq)", {
+test_that(".overrideMarkers replaces both classes when both sides are supplied (RNA)", {
   shipped <- tibble::tibble(gene = c("XIST", "TSIX", "DDX3Y"), class = c("female", "female", "male"))
 
   overridden <- seq2sex:::.overrideMarkers(
-    shipped, modality = "rnaseq",
+    shipped, modality = "RNA",
     female_markers = c("MY_FEMALE_GENE"),
     male_markers = c("MY_MALE_GENE1", "MY_MALE_GENE2")
   )
@@ -75,11 +75,11 @@ test_that(".overrideMarkers replaces both classes when both sides are supplied (
   expect_false("XIST" %in% overridden$gene)
 })
 
-test_that(".overrideMarkers keeps shipped rows for the class not supplied (rnaseq)", {
+test_that(".overrideMarkers keeps shipped rows for the class not supplied (RNA)", {
   shipped <- tibble::tibble(gene = c("XIST", "TSIX", "DDX3Y"), class = c("female", "female", "male"))
 
   overridden <- seq2sex:::.overrideMarkers(
-    shipped, modality = "rnaseq",
+    shipped, modality = "RNA",
     female_markers = c("MY_FEMALE_GENE"), male_markers = NULL
   )
 
@@ -88,17 +88,17 @@ test_that(".overrideMarkers keeps shipped rows for the class not supplied (rnase
 })
 
 # ---------------------------------------------------------------------------
-# .overrideMarkers() -- wgs shape
+# .overrideMarkers() -- WGS shape
 # ---------------------------------------------------------------------------
 
-test_that(".overrideMarkers builds correct rows for wgs and preserves autosome_control", {
+test_that(".overrideMarkers builds correct rows for WGS and preserves autosome_control", {
   shipped <- tibble::tibble(
     chrom = c("chrX", "chrY", "chr1", "chr2"),
     class = c("female", "male", "autosome_control", "autosome_control")
   )
 
   overridden <- seq2sex:::.overrideMarkers(
-    shipped, modality = "wgs",
+    shipped, modality = "WGS",
     female_markers = c("chrX_custom"), male_markers = c("chrY_custom")
   )
 
@@ -109,10 +109,10 @@ test_that(".overrideMarkers builds correct rows for wgs and preserves autosome_c
 })
 
 # ---------------------------------------------------------------------------
-# .overrideMarkers() -- atac shape
+# .overrideMarkers() -- ATAC shape
 # ---------------------------------------------------------------------------
 
-test_that(".overrideMarkers builds correct rows for atac and keeps the un-overridden class", {
+test_that(".overrideMarkers builds correct rows for ATAC and keeps the un-overridden class", {
   shipped <- tibble::tibble(
     chrom = c("chrX", "chrY"), start = c(1, 1), end = c(100, 100),
     class = c("female", "male")
@@ -120,7 +120,7 @@ test_that(".overrideMarkers builds correct rows for atac and keeps the un-overri
   custom_female <- data.frame(chrom = "chrX", start = 500, end = 600)
 
   overridden <- seq2sex:::.overrideMarkers(
-    shipped, modality = "atac",
+    shipped, modality = "ATAC",
     female_markers = custom_female, male_markers = NULL
   )
 
@@ -132,7 +132,7 @@ test_that(".overrideMarkers builds correct rows for atac and keeps the un-overri
   expect_equal(overridden$chrom[overridden$class == "male"], "chrY")
 })
 
-test_that(".overrideMarkers errors for atac when required columns are missing", {
+test_that(".overrideMarkers errors for ATAC when required columns are missing", {
   shipped <- tibble::tibble(
     chrom = c("chrX", "chrY"), start = c(1, 1), end = c(100, 100),
     class = c("female", "male")
@@ -140,7 +140,7 @@ test_that(".overrideMarkers errors for atac when required columns are missing", 
   bad_df <- data.frame(chrom = "chrX", pos = 500)  # missing start/end
 
   expect_error(
-    seq2sex:::.overrideMarkers(shipped, modality = "atac",
+    seq2sex:::.overrideMarkers(shipped, modality = "ATAC",
                                 female_markers = bad_df, male_markers = NULL),
     "chrom/start/end"
   )
@@ -154,7 +154,7 @@ test_that(".overrideMarkers errors when a marker appears in both female_markers 
   shipped <- tibble::tibble(gene = c("geneA", "geneB"), class = c("female", "male"))
 
   expect_error(
-    seq2sex:::.overrideMarkers(shipped, modality = "rnaseq",
+    seq2sex:::.overrideMarkers(shipped, modality = "RNA",
                                 female_markers = c("sharedGene"),
                                 male_markers = c("sharedGene")),
     "both female_markers and male_markers"

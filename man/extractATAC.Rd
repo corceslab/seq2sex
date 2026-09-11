@@ -17,7 +17,7 @@ extractATAC(
 \item{frag_file}{path to a bgzipped ATAC fragment file (\verb{*.tsv.gz}).}
 
 \item{markers}{a markers tibble from
-\code{getSexMarkers(assay = "atac", ...)}, with columns \code{chrom}, \code{start},
+\code{getSexMarkers(assay = "ATAC", ...)}, with columns \code{chrom}, \code{start},
 \code{end}, \code{class} (\code{"female"}/\code{"male"} only -- no control region, see Details).}
 
 \item{sample_name}{sample identifier for the output; defaults to

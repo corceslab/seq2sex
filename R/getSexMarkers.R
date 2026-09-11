@@ -5,19 +5,19 @@
 #' require touching extractor or classifier code, only adding a file here.
 #'
 #' @param species one of `"human"`, `"mouse"`.
-#' @param assay one of `"rnaseq"`, `"atac"`, `"wgs"`.
+#' @param assay one of `"RNA"`, `"ATAC"`, `"WGS"`.
 #' @param genome_build genome build string (e.g. `"hg38"`, `"mm10"`).
-#'   Required for `assay = "atac"` or `"wgs"` (genomic coordinates/contig
-#'   sets are build-specific); ignored for `"rnaseq"` (gene symbols are
+#'   Required for `assay = "ATAC"` or `"WGS"` (genomic coordinates/contig
+#'   sets are build-specific); ignored for `"RNA"` (gene symbols are
 #'   build-independent, though still species-specific).
 #'
 #' @return a tibble of reference markers. Column layout depends on assay:
-#'   - `rnaseq`: `gene`, `class` (`"female"` or `"male"`)
-#'   - `atac`:   `chrom`, `start`, `end`, `class` (`"female"` or `"male"`,
+#'   - `RNA`:  `gene`, `class` (`"female"` or `"male"`)
+#'   - `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`,
 #'      inferred from `chrom`; the bed file is expected to contain only
 #'      chrX/chrY regions -- no autosomal control region is used, see
 #'      package README)
-#'   - `wgs`:    `chrom`, `class` (`"female"`, `"male"`, or `"autosome_control"`)
+#'   - `WGS`:  `chrom`, `class` (`"female"`, `"male"`, or `"autosome_control"`)
 #'
 #' `class` values are `"female"`/`"male"`, not `"x"`/`"y"` -- a marker
 #' doesn't have to be X- or Y-linked to be informative for sex
@@ -26,12 +26,12 @@
 #'
 #' @export
 getSexMarkers <- function(species = c("human", "mouse"),
-                             assay = c("rnaseq", "atac", "wgs"),
+                             assay = c("RNA", "ATAC", "WGS"),
                              genome_build = NULL) {
   species <- match.arg(species)
   assay <- match.arg(assay)
 
-  if (assay %in% c("atac", "wgs") && is.null(genome_build)) {
+  if (assay %in% c("ATAC", "WGS") && is.null(genome_build)) {
     stop("genome_build is required for assay = '", assay, "' (e.g. 'hg38', 'mm10')",
          call. = FALSE)
   }
@@ -39,9 +39,9 @@ getSexMarkers <- function(species = c("human", "mouse"),
   marker_dir <- system.file("extdata", "markers", package = "seq2sex")
 
   fname <- switch(assay,
-    rnaseq = paste0(species, "_rnaseq.tsv"),
-    atac   = paste0(species, "_atac_", genome_build, ".bed"),
-    wgs    = paste0(species, "_wgs_", genome_build, ".tsv")
+    RNA  = paste0(species, "_RNA.tsv"),
+    ATAC = paste0(species, "_ATAC_", genome_build, ".bed"),
+    WGS  = paste0(species, "_WGS_", genome_build, ".tsv")
   )
   path <- file.path(marker_dir, fname)
 
@@ -56,7 +56,7 @@ getSexMarkers <- function(species = c("human", "mouse"),
     )
   }
 
-  if (assay == "atac") {
+  if (assay == "ATAC") {
     bed <- utils::read.delim(path, header = FALSE,
                               col.names = c("chrom", "start", "end"),
                               colClasses = c("character", "integer", "integer"))

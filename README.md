@@ -22,30 +22,30 @@ a new region set never requires touching an extractor or the classifier.
 ```r
 library(seq2sex)
 
-# ATAC (requires bedtools + tabix on PATH -- checkDependencies("atac"))
-markers <- getSexMarkers(species = "human", assay = "atac", genome_build = "hg38")
-predictSex("sample1.frag.tsv.gz", modality = "atac",
+# ATAC (requires bedtools + tabix on PATH -- checkDependencies("ATAC"))
+markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+predictSex("sample1.frag.tsv.gz", modality = "ATAC",
            species = "human", genome_build = "hg38")
 
 # RNA-seq, bulk/pseudobulk matrix (genes x samples, raw counts) --
 # object type is auto-detected, no data_format argument needed
-predictSex(count_matrix, modality = "rnaseq", species = "human",
+predictSex(count_matrix, modality = "RNA", species = "human",
            replicate_col = colnames(count_matrix))
 
 # RNA-seq, Seurat object with a donor/region metadata column
-predictSex(seurat_obj, modality = "rnaseq", species = "human",
+predictSex(seurat_obj, modality = "RNA", species = "human",
            replicate_col = "donor_region")
 
 # RNA-seq, SingleCellExperiment object -- same idea
-predictSex(sce_obj, modality = "rnaseq", species = "human",
+predictSex(sce_obj, modality = "RNA", species = "human",
            replicate_col = "donor_region")
 
 # WGS (requires samtools on PATH; BAM/CRAM must be indexed)
-predictSex("sample1.bam", modality = "wgs",
+predictSex("sample1.bam", modality = "WGS",
            species = "human", genome_build = "hg38")
 
 # Batch, parallelized locally
-predictSexBatch(frag_files, modality = "atac", species = "human",
+predictSexBatch(frag_files, modality = "ATAC", species = "human",
                  genome_build = "hg38", apply_fun = parallel::mclapply)
 ```
 
@@ -61,5 +61,5 @@ predictSexBatch(frag_files, modality = "atac", species = "human",
   needed beyond BPCells itself to have created the object in the first
   place.
 
-`checkDependencies("atac")` / `checkDependencies("wgs")` will tell you
+`checkDependencies("ATAC")` / `checkDependencies("WGS")` will tell you
 what's missing and how to install it.

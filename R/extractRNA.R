@@ -6,7 +6,7 @@
 #'   plain feature (gene) x sample/cell matrix of **raw counts** (base
 #'   `matrix`, `dgCMatrix`, or a BPCells `IterableMatrix` -- all three work
 #'   the same way, see Details). Type is detected via `methods::is()`.
-#' @param markers a markers tibble from `getSexMarkers(assay = "rnaseq", ...)`.
+#' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
 #' @param replicate_col For `Seurat`/`SingleCellExperiment` objects: either
 #'   a single metadata column name, or a vector of length `ncol(object)`.
 #'   For a plain matrix: a vector of length `ncol(object)` assigning each

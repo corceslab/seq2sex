@@ -6,29 +6,29 @@
 \usage{
 getSexMarkers(
   species = c("human", "mouse"),
-  assay = c("rnaseq", "atac", "wgs"),
+  assay = c("RNA", "ATAC", "WGS"),
   genome_build = NULL
 )
 }
 \arguments{
 \item{species}{one of \code{"human"}, \code{"mouse"}.}
 
-\item{assay}{one of \code{"rnaseq"}, \code{"atac"}, \code{"wgs"}.}
+\item{assay}{one of \code{"RNA"}, \code{"ATAC"}, \code{"WGS"}.}
 
 \item{genome_build}{genome build string (e.g. \code{"hg38"}, \code{"mm10"}).
-Required for \code{assay = "atac"} or \code{"wgs"} (genomic coordinates/contig
-sets are build-specific); ignored for \code{"rnaseq"} (gene symbols are
+Required for \code{assay = "ATAC"} or \code{"WGS"} (genomic coordinates/contig
+sets are build-specific); ignored for \code{"RNA"} (gene symbols are
 build-independent, though still species-specific).}
 }
 \value{
 a tibble of reference markers. Column layout depends on assay:
 \itemize{
-\item \code{rnaseq}: \code{gene}, \code{class} (\code{"female"} or \code{"male"})
-\item \code{atac}:   \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"},
+\item \code{RNA}:  \code{gene}, \code{class} (\code{"female"} or \code{"male"})
+\item \code{ATAC}: \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"},
 inferred from \code{chrom}; the bed file is expected to contain only
 chrX/chrY regions -- no autosomal control region is used, see
 package README)
-\item \code{wgs}:    \code{chrom}, \code{class} (\code{"female"}, \code{"male"}, or \code{"autosome_control"})
+\item \code{WGS}:  \code{chrom}, \code{class} (\code{"female"}, \code{"male"}, or \code{"autosome_control"})
 }
 
 \code{class} values are \code{"female"}/\code{"male"}, not \code{"x"}/\code{"y"} -- a marker

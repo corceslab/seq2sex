@@ -4,7 +4,7 @@
 #'
 #' @param frag_file path to a bgzipped ATAC fragment file (`*.tsv.gz`).
 #' @param markers a markers tibble from
-#'   `getSexMarkers(assay = "atac", ...)`, with columns `chrom`, `start`,
+#'   `getSexMarkers(assay = "ATAC", ...)`, with columns `chrom`, `start`,
 #'   `end`, `class` (`"female"`/`"male"` only -- no control region, see Details).
 #' @param sample_name sample identifier for the output; defaults to
 #'   `frag_file`'s basename with `.tsv.gz` stripped (matches the original
@@ -31,7 +31,7 @@ extractATAC <- function(frag_file, markers, sample_name = NULL,
                                  min_total_signal = 0,
                                  min_female_regions_detected = 1,
                                  min_male_regions_detected = 1) {
-  checkDependencies("atac")
+  checkDependencies("ATAC")
 
   if (is.null(sample_name)) {
     sample_name <- sub("\\.tsv\\.gz$", "", basename(frag_file))

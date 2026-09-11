@@ -9,7 +9,7 @@ extractWGS(bam_file, markers, sample_name = NULL)
 \arguments{
 \item{bam_file}{path to an indexed BAM or CRAM file.}
 
-\item{markers}{a markers tibble from \code{getSexMarkers(assay = "wgs", ...)},
+\item{markers}{a markers tibble from \code{getSexMarkers(assay = "WGS", ...)},
 with columns \code{chrom}, \code{class} (\code{"female"}, \code{"male"}, \code{"autosome_control"}).}
 
 \item{sample_name}{sample identifier; defaults to \code{bam_file}'s basename.}

@@ -3,24 +3,24 @@
 #' Single entry point: looks up the right marker reference, runs the
 #' matching extractor, and classifies the result with `classifySex()`.
 #'
-#' @param input for `modality = "atac"`: path to a fragment file. For
-#'   `"wgs"`: path to an indexed BAM/CRAM. For `"rnaseq"`: a Seurat,
+#' @param input for `modality = "ATAC"`: path to a fragment file. For
+#'   `"WGS"`: path to an indexed BAM/CRAM. For `"RNA"`: a Seurat,
 #'   SingleCellExperiment, or plain matrix object (see `extractRNA()`).
 #'   Note `extractRNA()` itself calls this parameter `object`, matching
 #'   the convention used for the same flexible-input concept in CHOIR and
 #'   permuteDE; it's called `input` here because this function's first
-#'   argument is sometimes a file path instead (atac/wgs), which isn't
+#'   argument is sometimes a file path instead (ATAC/WGS), which isn't
 #'   what `object` means in those sibling packages.
-#' @param modality one of `"atac"`, `"wgs"`, `"rnaseq"`.
+#' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"`.
 #' @param species one of `"human"`, `"mouse"`.
-#' @param genome_build required for `"atac"`/`"wgs"` (e.g. `"hg38"`).
+#' @param genome_build required for `"ATAC"`/`"WGS"` (e.g. `"hg38"`).
 #' @param female_markers,male_markers optional overrides for the shipped
 #'   marker reference from `getSexMarkers()` -- see Details. Shape depends
 #'   on `modality`:
 #'   \itemize{
-#'     \item `"rnaseq"`: character vector(s) of gene symbols.
-#'     \item `"wgs"`: character vector(s) of chromosome names (e.g. `"chrX"`).
-#'     \item `"atac"`: data frame(s) with `chrom`/`start`/`end` columns.
+#'     \item `"RNA"`: character vector(s) of gene symbols.
+#'     \item `"WGS"`: character vector(s) of chromosome names (e.g. `"chrX"`).
+#'     \item `"ATAC"`: data frame(s) with `chrom`/`start`/`end` columns.
 #'   }
 #'   Supplying only one of the two keeps the shipped default for the
 #'   other class. For WGS, the shipped `autosome_control` chroms are
@@ -34,7 +34,7 @@
 #'   `classifySex()`. If left `NULL`, modality-specific defaults are used
 #'   (see Details) -- pass explicit values to override.
 #' @param ... passed through to the modality-specific extractor (e.g.
-#'   `replicate_col`/`use_assay`/`min_cells` for rnaseq).
+#'   `replicate_col`/`use_assay`/`min_cells` for RNA).
 #'
 #' @return a tibble combining the extractor's columns with `ratio` and
 #'   `sex` from `classifySex()`.
@@ -42,9 +42,13 @@
 #' @details
 #' Default thresholds (override via `male_threshold`/`female_threshold` if
 #' your own validation data suggests otherwise):
-#' - `rnaseq`: male > 1, female <= 0.1
-#' - `atac`:   male > 0.5, female <= 0.1
-#' - `wgs`:    male > 0.5, female <= 0.1
+#' - `RNA`:  male > 1, female <= 0.1
+#' - `ATAC`: male > 0.5, female <= 0.1
+#' - `WGS`:  male > 0.5, female <= 0.1
+#'
+#' `modality` is passed straight through to `getSexMarkers()`'s `assay`
+#' argument with no translation -- both use the same `"ATAC"`/`"WGS"`/`"RNA"`
+#' vocabulary.
 #'
 #' **Why `female_markers`/`male_markers` instead of one `markers`
 #' argument.** Thinking in terms of "here are my female markers, here are
@@ -57,7 +61,7 @@
 #'
 #' @export
 predictSex <- function(input,
-                         modality = c("atac", "wgs", "rnaseq"),
+                         modality = c("ATAC", "WGS", "RNA"),
                          species = c("human", "mouse"),
                          genome_build = NULL,
                          female_markers = NULL,
@@ -70,9 +74,9 @@ predictSex <- function(input,
   species <- match.arg(species)
 
   defaults <- list(
-    rnaseq = list(male = 1,   female = 0.1),
-    atac   = list(male = 0.5, female = 0.1),
-    wgs    = list(male = 0.5, female = 0.1)
+    RNA  = list(male = 1,   female = 0.1),
+    ATAC = list(male = 0.5, female = 0.1),
+    WGS  = list(male = 0.5, female = 0.1)
   )
   if (is.null(male_threshold))   male_threshold   <- defaults[[modality]]$male
   if (is.null(female_threshold)) female_threshold <- defaults[[modality]]$female
@@ -84,9 +88,9 @@ predictSex <- function(input,
   }
 
   signal <- switch(modality,
-    atac   = extractATAC(input, markers, ...),
-    wgs    = extractWGS(input, markers, ...),
-    rnaseq = extractRNA(object = input, markers = markers, ...)
+    ATAC = extractATAC(input, markers, ...),
+    WGS  = extractWGS(input, markers, ...),
+    RNA  = extractRNA(object = input, markers = markers, ...)
   )
 
   evidence_ok <- if (!is.null(signal[["evidence_ok"]])) signal[["evidence_ok"]] else TRUE
@@ -115,15 +119,15 @@ predictSex <- function(input,
 
   build_rows <- function(x, cls) {
     if (is.null(x)) return(NULL)
-    if (modality == "atac") {
+    if (modality == "ATAC") {
       if (!is.data.frame(x) || !all(c("chrom", "start", "end") %in% names(x))) {
-        stop("For modality = 'atac', female_markers/male_markers must be data ",
+        stop("For modality = 'ATAC', female_markers/male_markers must be data ",
              "frames with chrom/start/end columns.", call. = FALSE)
       }
       x <- x[, c("chrom", "start", "end")]
       x$class <- cls
       x
-    } else if (modality == "wgs") {
+    } else if (modality == "WGS") {
       tibble::tibble(chrom = as.character(x), class = cls)
     } else {
       tibble::tibble(gene = as.character(x), class = cls)
@@ -136,7 +140,7 @@ predictSex <- function(input,
   if (is.null(female_rows)) female_rows <- markers[markers$class == "female", , drop = FALSE]
   if (is.null(male_rows))   male_rows   <- markers[markers$class == "male", , drop = FALSE]
 
-  id_col <- if (modality == "rnaseq") "gene" else "chrom"
+  id_col <- if (modality == "RNA") "gene" else "chrom"
   overlap <- intersect(female_rows[[id_col]], male_rows[[id_col]])
   if (length(overlap) > 0) {
     stop("The following marker(s) appear in both female_markers and ",
@@ -147,7 +151,7 @@ predictSex <- function(input,
   tibble::as_tibble(dplyr::bind_rows(other_rows, female_rows, male_rows))
 }
 
-#' Run predictSex() over a manifest of files (atac/wgs)
+#' Run predictSex() over a manifest of files (ATAC/WGS)
 #'
 #' Convenience wrapper for the two file-based modalities. Each file is
 #' independent, so swap `apply_fun` for `parallel::mclapply()` (with
@@ -163,7 +167,7 @@ predictSex <- function(input,
 #' @export
 predictSexBatch <- function(files, modality, species, genome_build = NULL,
                                apply_fun = lapply, ...) {
-  modality <- match.arg(modality, c("atac", "wgs"))
+  modality <- match.arg(modality, c("ATAC", "WGS"))
   results <- apply_fun(files, function(f) {
     tryCatch(
       predictSex(f, modality = modality, species = species,

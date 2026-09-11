@@ -16,7 +16,7 @@ getMarkerCPM(
 \item{object}{as in \code{extractRNA()}: a \code{Seurat}, \code{SingleCellExperiment},
 or plain feature x sample/cell matrix of raw counts.}
 
-\item{markers}{a markers tibble from \code{getSexMarkers(assay = "rnaseq", ...)}.}
+\item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
 \item{replicate_col}{as in \code{extractRNA()}.}
 
