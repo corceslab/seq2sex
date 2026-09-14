@@ -24,9 +24,15 @@
   n_female_regions_detected <- sum(counts$class == "female" & counts$n_frags > 0, na.rm = TRUE)
   n_male_regions_detected <- sum(counts$class == "male" & counts$n_frags > 0, na.rm = TRUE)
   
+  # OR, not AND, across the two classes: a confident single-sex sample
+  # correctly shows zero signal on the OTHER class's regions -- that's
+  # the informative result, not a sign of insufficient evidence. Only
+  # total_signal is required unconditionally, since that's asking "did
+  # we see any real depth at all," not "did we see depth on one specific
+  # side."
   evidence_ok <- total_signal >= min_total_signal &
-    n_female_regions_detected >= min_female_regions_detected &
-    n_male_regions_detected >= min_male_regions_detected
+    (n_female_regions_detected >= min_female_regions_detected |
+       n_male_regions_detected >= min_male_regions_detected)
   
   tibble::tibble(
     sample = sample_name,
@@ -62,9 +68,10 @@
     n_female_regions_detected <- length(unique(sub$region_id[sub$class == "female"]))
     n_male_regions_detected <- length(unique(sub$region_id[sub$class == "male"]))
 
+    # See the matching comment in .summariseATAC() -- same OR-not-AND fix.
     evidence_ok <- total_signal >= min_total_signal &
-      n_female_regions_detected >= min_female_regions_detected &
-      n_male_regions_detected >= min_male_regions_detected
+      (n_female_regions_detected >= min_female_regions_detected |
+         n_male_regions_detected >= min_male_regions_detected)
 
     tibble::tibble(
       sample = rep,

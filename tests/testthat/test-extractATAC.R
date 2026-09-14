@@ -107,21 +107,33 @@ test_that(".summariseATACByReplicate gives a zero-signal row for a replicate wit
   expect_false(no_frags_row$evidence_ok)
 })
 
-test_that(".summariseATACByReplicate's evidence_ok respects the region-count thresholds", {
+test_that(".summariseATACByReplicate's evidence_ok requires just ONE class to clear its threshold, not both", {
+  # 1 of 1 male region detected, 0 female regions detected -- this should
+  # PASS, since the two region-count thresholds are OR'd, not AND'd. A
+  # real single-sex donor correctly shows nothing on the other class's
+  # regions; requiring both would penalize exactly the clearest calls.
   hits <- data.frame(
     barcode = "a", region_id = "chrY:1-10", class = "male",
     replicate_label = "donor1", stringsAsFactors = FALSE
   )
 
-  lenient <- seq2sex:::.summariseATACByReplicate(
-    hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_female_regions_detected = 0, min_male_regions_detected = 1
-  )
-  strict <- seq2sex:::.summariseATACByReplicate(
+  result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = "donor1",
     min_total_signal = 0, min_female_regions_detected = 1, min_male_regions_detected = 1
   )
 
-  expect_true(lenient$evidence_ok)
-  expect_false(strict$evidence_ok)
+  expect_true(result$evidence_ok)
+})
+
+test_that(".summariseATACByReplicate's evidence_ok fails only when NEITHER class clears its threshold", {
+  hits <- data.frame(barcode = character(0), region_id = character(0),
+                     class = character(0), replicate_label = character(0),
+                     stringsAsFactors = FALSE)
+
+  result <- seq2sex:::.summariseATACByReplicate(
+    hits, replicate_labels = "donor1",
+    min_total_signal = 0, min_female_regions_detected = 1, min_male_regions_detected = 1
+  )
+
+  expect_false(result$evidence_ok)
 })

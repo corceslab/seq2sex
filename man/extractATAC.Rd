@@ -57,7 +57,11 @@ right value depends on your typical per-sample depth and region sizes.}
 
 \item{min_female_regions_detected, min_male_regions_detected}{minimum number
 of individual female/male regions (out of however many are in \code{markers})
-with nonzero coverage to trust a score. Defaults: 1 and 1.}
+with nonzero coverage to trust a score. Defaults: 1 and 1. These two are
+OR'd together, not AND'd -- a confident single-sex sample correctly
+shows zero on the other class's regions, so requiring both would
+penalize exactly the samples with the clearest signal. \code{min_total_signal}
+is the one gate applied unconditionally.}
 }
 \value{
 Without \code{cell_metadata}: a one-row tibble. With \code{cell_metadata}:

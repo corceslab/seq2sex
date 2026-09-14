@@ -39,7 +39,11 @@
 #'   right value depends on your typical per-sample depth and region sizes.
 #' @param min_female_regions_detected,min_male_regions_detected minimum number
 #'   of individual female/male regions (out of however many are in `markers`)
-#'   with nonzero coverage to trust a score. Defaults: 1 and 1.
+#'   with nonzero coverage to trust a score. Defaults: 1 and 1. These two are
+#'   OR'd together, not AND'd -- a confident single-sex sample correctly
+#'   shows zero on the other class's regions, so requiring both would
+#'   penalize exactly the samples with the clearest signal. `min_total_signal`
+#'   is the one gate applied unconditionally.
 #'
 #' @return Without `cell_metadata`: a one-row tibble. With `cell_metadata`:
 #'   one row per unique `replicate_label`. Columns: `sample`, `male_signal`,
@@ -148,13 +152,14 @@ extractATAC <- function(frag_file,
   has_index <- file.exists(paste0(frag_file, ".tbi"))
   frags_file <- tempfile(fileext = ".frags.bed")
   on.exit(unlink(frags_file), add = TRUE)
+  fetch_tool <- if (has_index) "tabix" else "cat"
   fetch_cmd <- if (has_index) {
     sprintf("tabix %s -R %s > %s", shQuote(frag_file), shQuote(bed_file), shQuote(frags_file))
   } else {
     sprintf("cat %s > %s", shQuote(frag_file), shQuote(frags_file))
   }
   if (system(fetch_cmd) != 0) {
-    stop("tabix command failed for ", frag_file, call. = FALSE)
+    stop(fetch_tool, " command failed for ", frag_file, call. = FALSE)
   }
 
   intersect_file <- tempfile(fileext = ".intersect.txt")
@@ -200,7 +205,12 @@ extractATAC <- function(frag_file,
                                       min_female_regions_detected, min_male_regions_detected)
 
   if ("reported_sex" %in% names(cell_metadata)) {
-    rs <- tapply(cell_metadata$reported_sex, cell_metadata$replicate_label, function(x) x[1])
+    # as.character() first: if reported_sex came in as a factor (common
+    # when read from a .h5ad's categorical obs columns), tapply()'s
+    # internal simplification silently collapses it to its underlying
+    # integer codes rather than its actual labels -- forcing character
+    # up front keeps the real "M"/"F" values intact.
+    rs <- tapply(as.character(cell_metadata$reported_sex), cell_metadata$replicate_label, function(x) x[1])
     result$reported_sex <- unname(rs[result$sample])
   }
 
