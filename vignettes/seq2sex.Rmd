@@ -114,17 +114,19 @@ The output is a one-row tibble containing:
 * `ratio`, `predicted_sex`, `evidence_ok` -- the classification itself
 
 ```{r, eval = FALSE}
-# Batch processing over a manifest of fragment files, parallelized locally
-predictSexBatch(
-  files = frag_files,
+# Batch processing over a manifest of fragment files, parallelized locally --
+# pass a vector of paths as `input` instead of a single file, and set
+# n_cores to parallelize via pbmcapply::pbmclapply()
+predictSex(
+  input = frag_files,
   modality = "ATAC",
   species = "human",
   genome_build = "hg38",
-  apply_fun = parallel::mclapply
+  n_cores = 4
 )
 ```
 
-`predictSexBatch()` has no knowledge of any job scheduler -- it's a plain `lapply`-style loop by default. If you want cluster-level (SGE/SLURM) parallelism instead of local, submit one job per file/chunk yourself, with each job calling `predictSex()`.
+In batch mode (a vector `input`), `reported_sex` and `replicate_labels` can also be supplied as vectors the same length as `input`, matched positionally (not by name) -- see [Custom sample identifiers](#custom-sample-identifiers) below. A file that fails doesn't stop the batch; it comes back as a row of `NA`s plus an `error` column with the failure message, so one bad file doesn't cost you the rest. `predictSex()` has no knowledge of any job scheduler -- `n_cores` parallelizes locally only. If you want cluster-level (SGE/SLURM) parallelism instead, submit one job per file/chunk yourself, with each job calling `predictSex()` on a single file.
 
 ## Predicting sex from RNA-seq data
 
@@ -181,6 +183,33 @@ predictSex(
 The BAM/CRAM must already be indexed (`.bai`/`.crai`). Requires `samtools` on `PATH` -- check via `checkDependencies("WGS")`.
 
 **This modality is new and has not yet been validated against samples of known sex.** Unlike the ATAC and RNA-seq extractors, there was no prior script to base it on -- treat its default thresholds as a starting point, not a validated cutoff.
+
+## Custom sample identifiers
+
+For `"ATAC"`/`"WGS"`, the output's `sample` column is derived from each file's name by default (e.g. `"sample1.bam"` becomes `"sample1"`). `replicate_labels` overrides this, if the file name isn't the identifier you actually want:
+
+```{r, eval = FALSE}
+# Single file: a single replacement label
+predictSex(
+  input = "sample1.bam",
+  modality = "WGS",
+  species = "human",
+  genome_build = "hg38",
+  replicate_labels = "donor42"
+)
+
+# Batch: a vector the same length as input, matched positionally
+predictSex(
+  input = bam_files,
+  modality = "WGS",
+  species = "human",
+  genome_build = "hg38",
+  replicate_labels = c("donor1", "donor2", "donor3"),
+  reported_sex = c("M", "F", "F")
+)
+```
+
+`reported_sex` in batch mode works the same way: a vector the same length as `input`, matched by position, not by name -- unlike the metadata-column-name and named-vector matching available for RNA (see [Comparing sex calls against a reported/known sex](#comparing-sex-calls-against-a-reportedknown-sex)), since ATAC/WGS files have no metadata object to resolve a name against.
 
 ------
 

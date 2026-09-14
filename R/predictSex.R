@@ -2,10 +2,15 @@
 #'
 #' Single entry point: looks up the right marker reference, runs the
 #' matching extractor, and classifies the result with `classifySex()`.
+#' Accepts either a single input, or -- for `"ATAC"`/`"WGS"` only -- a
+#' vector of file paths to process as a batch, optionally in parallel.
 #'
-#' @param input for `modality = "ATAC"`: path to a fragment file. For
-#'   `"WGS"`: path to an indexed BAM/CRAM. For `"RNA"`: a Seurat,
-#'   SingleCellExperiment, or plain matrix object (see `extractRNA()`).
+#' @param input for `modality = "ATAC"`: path to a fragment file, or a
+#'   character vector of paths to process as a batch. For `"WGS"`: path
+#'   to an indexed BAM/CRAM, or a vector of paths. For `"RNA"`: a single
+#'   Seurat, SingleCellExperiment, or plain matrix object (see
+#'   `extractRNA()`) -- RNA doesn't support a vector `input`, since one
+#'   call already handles many samples via `replicate_labels`.
 #' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"`.
 #' @param species one of `"human"`, `"mouse"`.
 #' @param genome_build required for `"ATAC"`/`"WGS"` (e.g. `"hg38"`).
@@ -29,16 +34,30 @@
 #'   against, adding `reported_sex` and `sex_mismatch` columns to the
 #'   output. Values are matched loosely (first letter, case-insensitive), so 
 #'   `"M"`/`"F"` and `"male"`/`"female"` both work. Default `NULL` skips the 
-#'   check entirely.
+#'   check entirely. When `input` is a vector (batch mode), `reported_sex`
+#'   must be `NULL` or a vector the same length as `input`, in the same
+#'   order -- matched positionally, not by name.
+#' @param replicate_labels for `"RNA"`, passed straight to `extractRNA()`
+#'   as usual (a metadata column name, or a vector of replicate labels).
+#'   For `"ATAC"`/`"WGS"`, overrides the sample identifier that would
+#'   otherwise be derived from each file's name: a single value for a
+#'   single `input`, or a vector the same length as `input` (in the same
+#'   order) for batch mode.
+#' @param n_cores batch mode only (`"ATAC"`/`"WGS"` with a vector
+#'   `input`): number of cores to parallelize across via
+#'   `pbmcapply::pbmclapply()`. Default `1` (serial). Ignored otherwise.
 #' @param ... passed through to the modality-specific extractor (e.g.
-#'   `replicate_labels`/`use_assay`/`min_cells` for RNA).
+#'   `use_assay`/`min_cells` for RNA).
 #'
 #' @return a tibble combining the extractor's columns with `ratio` and
 #'   `predicted_sex` from `classifySex()`. If `reported_sex` is supplied,
 #'   also `reported_sex` (the resolved, matched value) and `sex_mismatch`
 #'   (logical -- `NA` rather than `TRUE`/`FALSE` when `predicted_sex`
 #'   itself is `"ambiguous"`/`"insufficient_evidence"`, since comparing a
-#'   non-confident call against a reported sex isn't a meaningful "mismatch").
+#'   non-confident call against a reported sex isn't a meaningful
+#'   "mismatch"). In batch mode, one row per input file; a file that
+#'   errors gets a row of `NA`s plus an `error` column with the failure
+#'   message, rather than stopping the whole batch.
 #'
 #' @details
 #' Default thresholds (override via `male_threshold`/`female_threshold` if
@@ -58,10 +77,20 @@ predictSex <- function(input,
                          female_threshold = NULL,
                          pseudocount = 1,
                          reported_sex = NULL,
+                         replicate_labels = NULL,
+                         n_cores = 1,
                          ...) {
   modality <- match.arg(modality)
   species <- match.arg(species)
 
+  # Resolved once here, regardless of single vs. batch mode -- neither
+  # depends on which specific file is being processed, so resolving them
+  # per file (as a naive per-file loop would) means re-reading the shipped
+  # marker file from disk, and rebuilding any female_markers/male_markers
+  # override, once per file for no reason. In batch mode, `markers` is
+  # captured by the per-file closure below and shared across
+  # pbmcapply::pbmclapply()'s forked workers via copy-on-write, not
+  # recomputed by each one.
   defaults <- list(
     RNA  = list(male = 1,   female = 0.1),
     ATAC = list(male = 0.5, female = 0.1),
@@ -71,15 +100,85 @@ predictSex <- function(input,
   if (is.null(female_threshold)) female_threshold <- defaults[[modality]]$female
 
   markers <- getSexMarkers(species = species, assay = modality, genome_build = genome_build)
-
   if (!is.null(female_markers) || !is.null(male_markers)) {
     markers <- .overrideMarkers(markers, modality, female_markers, male_markers)
   }
 
+  is_batch <- modality %in% c("ATAC", "WGS") && length(input) > 1
+
+  if (!is_batch) {
+    if (!is.null(replicate_labels) && length(replicate_labels) > 1 && modality != "RNA") {
+      stop("replicate_labels must be a single value for a single input (length ",
+           length(replicate_labels), " given) -- did you mean to pass a vector ",
+           "of files as input too?", call. = FALSE)
+    }
+    return(.predictSexOne(
+      input = input, modality = modality, markers = markers,
+      male_threshold = male_threshold, female_threshold = female_threshold,
+      pseudocount = pseudocount, reported_sex = reported_sex,
+      replicate_labels = replicate_labels, ...
+    ))
+  }
+
+  # --- Batch mode: modality is "ATAC" or "WGS", input is a vector of files ---
+  n <- length(input)
+
+  if (!is.null(reported_sex) && length(reported_sex) != n) {
+    stop("reported_sex must be the same length as input (", n, " files), got ",
+         length(reported_sex), ". Batch mode matches reported_sex to input ",
+         "positionally, not by name.", call. = FALSE)
+  }
+  if (!is.null(replicate_labels) && length(replicate_labels) != n) {
+    stop("replicate_labels must be the same length as input (", n, " files), got ",
+         length(replicate_labels), ".", call. = FALSE)
+  }
+
+  run_one <- function(i) {
+    this_reported_sex <- if (is.null(reported_sex)) NULL else reported_sex[[i]]
+    this_replicate_label <- if (is.null(replicate_labels)) NULL else replicate_labels[[i]]
+    tryCatch(
+      .predictSexOne(
+        input = input[[i]], modality = modality, markers = markers,
+        male_threshold = male_threshold, female_threshold = female_threshold,
+        pseudocount = pseudocount, reported_sex = this_reported_sex,
+        replicate_labels = this_replicate_label, ...
+      ),
+      error = function(e) tibble::tibble(
+        sample = if (!is.null(this_replicate_label)) this_replicate_label
+                 else tools::file_path_sans_ext(basename(input[[i]])),
+        male_signal = NA_real_, female_signal = NA_real_,
+        ratio = NA_real_, predicted_sex = NA_character_,
+        error = conditionMessage(e)
+      )
+    )
+  }
+
+  if (n_cores > 1) {
+    if (!requireNamespace("pbmcapply", quietly = TRUE)) {
+      stop("Package 'pbmcapply' is required for n_cores > 1 (install.packages('pbmcapply'))", call. = FALSE)
+    }
+    results <- pbmcapply::pbmclapply(seq_len(n), run_one, mc.cores = n_cores)
+  } else {
+    results <- lapply(seq_len(n), run_one)
+  }
+
+  dplyr::bind_rows(results)
+}
+
+# Runs predictSex() for a single input (one file, or one RNA object) --
+# extraction, classification, and the optional reported_sex mismatch
+# check, given already-resolved markers/thresholds. Shared by both the
+# single-input and per-file batch code paths in predictSex() above, so
+# that logic isn't duplicated between them. Deliberately does NOT resolve
+# markers or thresholds itself -- predictSex() does that once, up front,
+# so a batch doesn't repeat that work once per file.
+.predictSexOne <- function(input, modality, markers,
+                           male_threshold, female_threshold, pseudocount,
+                           reported_sex, replicate_labels, ...) {
   signal <- switch(modality,
-    ATAC = extractATAC(input, markers, ...),
-    WGS  = extractWGS(input, markers, ...),
-    RNA  = extractRNA(object = input, markers = markers, ...)
+    ATAC = extractATAC(input, markers, sample_name = replicate_labels, ...),
+    WGS  = extractWGS(input, markers, sample_name = replicate_labels, ...),
+    RNA  = extractRNA(object = input, markers = markers, replicate_labels = replicate_labels, ...)
   )
 
   evidence_ok <- if (!is.null(signal[["evidence_ok"]])) signal[["evidence_ok"]] else TRUE
@@ -96,7 +195,7 @@ predictSex <- function(input,
   output <- dplyr::bind_cols(signal, cls[, c("ratio", "predicted_sex")])
 
   if (!is.null(reported_sex)) {
-    output <- .addSexMismatch(output, input, modality, reported_sex, ...)
+    output <- .addSexMismatch(output, input, modality, reported_sex, replicate_labels)
   }
 
   output
@@ -106,12 +205,9 @@ predictSex <- function(input,
 # columns. Mirrors permuteDE's runDE() convention: labels can be given as
 # either a metadata column name (resolved from the object) or a plain
 # vector, not just one or the other -- see .resolveMetadataColumn() below.
-.addSexMismatch <- function(output, input, modality, reported_sex, ...) {
-  dots <- list(...)
-
+.addSexMismatch <- function(output, input, modality, reported_sex, replicate_labels = NULL) {
   resolved <- if (is.character(reported_sex) && length(reported_sex) == 1 &&
                   modality == "RNA" && .hasMetadataColumn(input, reported_sex)) {
-    replicate_labels <- dots[["replicate_labels"]]
     if (is.null(replicate_labels)) {
       stop("reported_sex was given as a metadata column name, but replicate_labels ",
            "wasn't supplied -- reported_sex needs it to know how to collapse ",
@@ -206,34 +302,4 @@ predictSex <- function(input,
   }
 
   tibble::as_tibble(dplyr::bind_rows(female_rows, male_rows))
-}
-
-#' Run predictSex() over a manifest of files (ATAC/WGS)
-#'
-#' Convenience wrapper for the two file-based modalities. Each file is
-#' independent, so swap `apply_fun` for `parallel::mclapply()` (with
-#' `mc.cores`) or `furrr::future_map()` for local parallelism. This
-#' function has no knowledge of SGE/SLURM/any scheduler by design -- if you
-#' want cluster-level parallelism instead, submit one job per file/chunk
-#' yourself, with each job calling `predictSex()`.
-#'
-#' @inheritParams predictSex
-#' @param files character vector of file paths.
-#' @param apply_fun mapping function, default `lapply`.
-#'
-#' @export
-predictSexBatch <- function(files, modality, species, genome_build = NULL,
-                               apply_fun = lapply, ...) {
-  modality <- match.arg(modality, c("ATAC", "WGS"))
-  results <- apply_fun(files, function(f) {
-    tryCatch(
-      predictSex(f, modality = modality, species = species,
-                  genome_build = genome_build, ...),
-      error = function(e) tibble::tibble(
-        sample = basename(f), male_signal = NA_real_, female_signal = NA_real_,
-        ratio = NA_real_, predicted_sex = NA_character_, error = conditionMessage(e)
-      )
-    )
-  })
-  dplyr::bind_rows(results)
 }

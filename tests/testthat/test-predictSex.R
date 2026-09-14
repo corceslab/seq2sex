@@ -297,3 +297,129 @@ test_that(".addSexMismatch marks sex_mismatch NA for ambiguous/insufficient_evid
   expect_equal(out2$reported_sex, c("M", "F", "M"))
   expect_equal(out2$sex_mismatch, c(FALSE, NA, NA))
 })
+
+# ---------------------------------------------------------------------------
+# predictSex() batch mode (ATAC/WGS with a vector input)
+# ---------------------------------------------------------------------------
+#
+# Real ATAC/WGS extraction needs bedtools/samtools, which can't be assumed
+# available here (same constraint noted in the file header above). These
+# tests use nonexistent file paths on purpose: every per-file call is
+# guaranteed to fail one way or another (missing external tool, missing
+# file, or both), landing in the tryCatch error path -- which is enough to
+# test the batch dispatch logic itself (length validation, per-file
+# matching, one row per file with NAs on failure) without needing a real
+# extraction to actually succeed.
+
+test_that("predictSex batch mode errors when reported_sex length doesn't match input", {
+  expect_error(
+    predictSex(
+      input = c("a.bam", "b.bam", "c.bam"), modality = "WGS", species = "human",
+      genome_build = "hg38", reported_sex = c("M", "F")
+    ),
+    "same length as input"
+  )
+})
+
+test_that("predictSex batch mode errors when replicate_labels length doesn't match input", {
+  expect_error(
+    predictSex(
+      input = c("a.bam", "b.bam", "c.bam"), modality = "WGS", species = "human",
+      genome_build = "hg38", replicate_labels = c("s1", "s2")
+    ),
+    "same length as input"
+  )
+})
+
+test_that("predictSex batch mode returns one row per file, with NA values and an error column on failure", {
+  results <- predictSex(
+    input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
+    species = "human", genome_build = "hg38"
+  )
+
+  expect_equal(nrow(results), 2)
+  expect_true(all(c("sample", "male_signal", "female_signal", "ratio", "predicted_sex", "error") %in% names(results)))
+  expect_true(all(is.na(results$predicted_sex)))
+  expect_true(all(!is.na(results$error)))
+})
+
+test_that("predictSex batch mode uses replicate_labels for the sample name, even on failure", {
+  results <- predictSex(
+    input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
+    species = "human", genome_build = "hg38",
+    replicate_labels = c("donor1", "donor2")
+  )
+
+  expect_equal(results$sample, c("donor1", "donor2"))
+})
+
+test_that("predictSex batch mode falls back to file-derived sample names when replicate_labels is absent", {
+  results <- predictSex(
+    input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
+    species = "human", genome_build = "hg38"
+  )
+
+  expect_equal(results$sample, c("nonexistent_a", "nonexistent_b"))
+})
+
+test_that("predictSex treats a length-1 vector input as non-batch, still validating replicate_labels length", {
+  # Length 1 means is_batch is FALSE -- this should hit the single-input
+  # "must be a single value" check before ever attempting file access, so
+  # it doesn't depend on bedtools/samtools or the file existing.
+  expect_error(
+    predictSex(
+      input = "single.bam", modality = "WGS", species = "human",
+      genome_build = "hg38", replicate_labels = c("a", "b")
+    ),
+    "must be a single value"
+  )
+})
+
+test_that("predictSex batch mode with n_cores > 1 requires pbmcapply", {
+  testthat::skip_if(requireNamespace("pbmcapply", quietly = TRUE),
+                    "pbmcapply is installed -- this test only applies when it's absent")
+  expect_error(
+    predictSex(
+      input = c("a.bam", "b.bam"), modality = "WGS", species = "human",
+      genome_build = "hg38", n_cores = 2
+    ),
+    "pbmcapply"
+  )
+})
+
+test_that("predictSex batch mode with n_cores > 1 produces the same shape of result as serial", {
+  testthat::skip_if_not_installed("pbmcapply")
+  results <- predictSex(
+    input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
+    species = "human", genome_build = "hg38", n_cores = 2
+  )
+
+  expect_equal(nrow(results), 2)
+  expect_true(all(is.na(results$predicted_sex)))
+})
+
+test_that("predictSex batch mode resolves markers once per call, not once per file", {
+  # Regression test for a real inefficiency: an earlier version resolved
+  # getSexMarkers()/.overrideMarkers() inside the per-file code path, so a
+  # batch of N files re-read the shipped marker file (and rebuilt any
+  # female_markers/male_markers override) N times, even though none of
+  # that depends on which file is being processed. Requires a reasonably
+  # recent testthat (local_mocked_bindings() needs >= 3.1.4) -- if this
+  # test errors specifically on local_mocked_bindings() not existing,
+  # that's an environment issue, not a real failure.
+  call_count <- 0
+  testthat::local_mocked_bindings(
+    getSexMarkers = function(...) {
+      call_count <<- call_count + 1
+      tibble::tibble(chrom = c("chrX", "chrY"), class = c("female", "male"))
+    },
+    .package = "seq2sex"
+  )
+
+  predictSex(
+    input = c("nonexistent_a.bam", "nonexistent_b.bam", "nonexistent_c.bam"),
+    modality = "WGS", species = "human", genome_build = "hg38"
+  )
+
+  expect_equal(call_count, 1)
+})

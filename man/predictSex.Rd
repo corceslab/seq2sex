@@ -15,13 +15,18 @@ predictSex(
   female_threshold = NULL,
   pseudocount = 1,
   reported_sex = NULL,
+  replicate_labels = NULL,
+  n_cores = 1,
   ...
 )
 }
 \arguments{
-\item{input}{for \code{modality = "ATAC"}: path to a fragment file. For
-\code{"WGS"}: path to an indexed BAM/CRAM. For \code{"RNA"}: a Seurat,
-SingleCellExperiment, or plain matrix object (see \code{extractRNA()}).}
+\item{input}{for \code{modality = "ATAC"}: path to a fragment file, or a
+character vector of paths to process as a batch. For \code{"WGS"}: path
+to an indexed BAM/CRAM, or a vector of paths. For \code{"RNA"}: a single
+Seurat, SingleCellExperiment, or plain matrix object (see
+\code{extractRNA()}) -- RNA doesn't support a vector \code{input}, since one
+call already handles many samples via \code{replicate_labels}.}
 
 \item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 
@@ -51,10 +56,23 @@ instead, \code{extractATAC()}/\code{extractRNA()}/\code{extractWGS()} still acce
 against, adding \code{reported_sex} and \code{sex_mismatch} columns to the
 output. Values are matched loosely (first letter, case-insensitive), so
 \code{"M"}/\code{"F"} and \code{"male"}/\code{"female"} both work. Default \code{NULL} skips the
-check entirely.}
+check entirely. When \code{input} is a vector (batch mode), \code{reported_sex}
+must be \code{NULL} or a vector the same length as \code{input}, in the same
+order -- matched positionally, not by name.}
+
+\item{replicate_labels}{for \code{"RNA"}, passed straight to \code{extractRNA()}
+as usual (a metadata column name, or a vector of replicate labels).
+For \code{"ATAC"}/\code{"WGS"}, overrides the sample identifier that would
+otherwise be derived from each file's name: a single value for a
+single \code{input}, or a vector the same length as \code{input} (in the same
+order) for batch mode.}
+
+\item{n_cores}{batch mode only (\code{"ATAC"}/\code{"WGS"} with a vector
+\code{input}): number of cores to parallelize across via
+\code{pbmcapply::pbmclapply()}. Default \code{1} (serial). Ignored otherwise.}
 
 \item{...}{passed through to the modality-specific extractor (e.g.
-\code{replicate_labels}/\code{use_assay}/\code{min_cells} for RNA).}
+\code{use_assay}/\code{min_cells} for RNA).}
 }
 \value{
 a tibble combining the extractor's columns with \code{ratio} and
@@ -62,11 +80,16 @@ a tibble combining the extractor's columns with \code{ratio} and
 also \code{reported_sex} (the resolved, matched value) and \code{sex_mismatch}
 (logical -- \code{NA} rather than \code{TRUE}/\code{FALSE} when \code{predicted_sex}
 itself is \code{"ambiguous"}/\code{"insufficient_evidence"}, since comparing a
-non-confident call against a reported sex isn't a meaningful "mismatch").
+non-confident call against a reported sex isn't a meaningful
+"mismatch"). In batch mode, one row per input file; a file that
+errors gets a row of \code{NA}s plus an \code{error} column with the failure
+message, rather than stopping the whole batch.
 }
 \description{
 Single entry point: looks up the right marker reference, runs the
 matching extractor, and classifies the result with \code{classifySex()}.
+Accepts either a single input, or -- for \code{"ATAC"}/\code{"WGS"} only -- a
+vector of file paths to process as a batch, optionally in parallel.
 }
 \details{
 Default thresholds (override via \code{male_threshold}/\code{female_threshold} if

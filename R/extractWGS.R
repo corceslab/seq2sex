@@ -56,35 +56,3 @@ extractWGS <- function(bam_file,
     female_signal = get_class("female")
   )
 }
-
-#' Run extractWGS() over a manifest of BAM/CRAM files
-#'
-#' One row per file. Each file is independent, so this parallelizes via
-#' `pbmcapply::pbmclapply()`.
-#'
-#' @inheritParams extractATACBatch
-#' @param bam_files character vector of BAM/CRAM paths.
-#' @export
-extractWGSBatch <- function(bam_files,
-                            markers, 
-                            n_cores = NULL) {
-  if (!requireNamespace("pbmcapply", quietly = TRUE)) {
-    stop("Package 'pbmcapply' is required for extractWGSBatch() (install.packages('pbmcapply'))", call. = FALSE)
-  }
-  if (is.null(n_cores)) {
-    n_cores <- max(1, parallel::detectCores() - 2)
-  }
-  
-  results <- pbmcapply::pbmclapply(bam_files, FUN = function(f) {
-    tryCatch(
-      dplyr::mutate(extractWGS(f, markers), error = NA_character_),
-      error = function(e) tibble::tibble(
-        sample = tools::file_path_sans_ext(basename(f)),
-        male_signal = NA_real_, female_signal = NA_real_,
-        error = conditionMessage(e)
-      )
-    )
-  }, mc.cores = n_cores)
-  
-  dplyr::bind_rows(results)
-}
