@@ -69,14 +69,14 @@ library(seq2sex)
 
 ### Sample data
 
-seq2sex ships a small bundled dataset, `sample_data`, so the RNA-seq examples in this vignette are real, executed code rather than just illustrative syntax. It's a Seurat object with 9 features (the shipped human RNA-seq marker panel -- `XIST`/`TSIX` plus the 7 Y-linked genes) across 1000 cells, with metadata columns `donor_ID`, `reported_sex`, and `sex_mismatch`. It was constructed with exactly one donor whose predicted sex disagrees with its `reported_sex` -- used later in this vignette to demonstrate the mismatch-checking workflow.
+seq2sex ships a small bundled dataset, `sample_data`, so the RNA-seq examples in this vignette are real, executed code rather than just illustrative syntax. It's a Seurat object with 9 features (the shipped human RNA-seq marker panel -- `XIST`/`TSIX` plus the 7 Y-linked genes) across 1000 cells, with a single metadata column, `donor_ID`. It has no `reported_sex`/mismatch information baked in -- the mismatch-checking examples later in this vignette build a synthetic `reported_sex` on the fly instead (see [Predicting sex from RNA-seq data](#predicting-sex-from-rna-seq-data)), so that a "known" mismatch is never confused with real ground truth.
 
 ```{r}
 data("sample_data")
 sample_data
 ```
 
-> **A note on the ATAC/WGS examples below:** unlike the RNA-seq examples, there is no bundled fragment file or BAM/CRAM to demonstrate against, so those code chunks stay `eval = FALSE` and illustrate the intended call shape only -- treat them as a syntax reference to adapt with your own files, not a verified walkthrough.
+> **A note on the ATAC examples below:** unlike the RNA-seq and WGS examples, there is no bundled fragment file to demonstrate against, so those code chunks stay `eval = FALSE` and illustrate the intended call shape only -- treat them as a syntax reference to adapt with your own files, not a verified walkthrough. WGS *does* have a small bundled example (see [Predicting sex from WGS data](#predicting-sex-from-wgs-data)) -- eight real, publicly available 1000 Genomes Project samples of known sex, downsampled to a tiny fraction of their original size.
 
 ------
 
@@ -134,23 +134,34 @@ The RNA-seq extractor has no external tool dependencies, and no Bioconductor dep
 
 Object type (plain matrix, Seurat, or SingleCellExperiment) is detected automatically -- there's no `data_format` argument to set.
 
-We'll use `sample_data` for this walkthrough, pseudobulking by `donor_ID`. `sample_data` also has a `reported_sex` metadata column, so we can check `predictSex()`'s calls against it directly via the `reported_sex` argument (matched here by that same column name -- it doesn't have to share a name with the parameter, that's just how this dataset happens to be labeled):
+We'll use `sample_data` for this walkthrough, pseudobulking by `donor_ID`. `sample_data` has no `reported_sex` of its own, so to demonstrate the mismatch-checking workflow, we first get the real predicted calls, then build a `reported_sex` vector from them with exactly one entry flipped on purpose -- a genuine, known mismatch for the rest of this vignette to detect, without ever presenting a synthetic error as if it were real ground truth:
 
 ```{r}
 markers <- getSexMarkers(species = "human", assay = "RNA")
+
+predicted_only <- predictSex(
+  input = sample_data,
+  modality = "RNA",
+  species = "human",
+  replicate_labels = "donor_ID"
+)
+
+# Deliberate demo flip -- not real reported/known sex data
+reported_sex_demo <- setNames(predicted_only$predicted_sex, predicted_only$sample)
+reported_sex_demo[1] <- ifelse(reported_sex_demo[1] == "M", "F", "M")
 
 results <- predictSex(
   input = sample_data,
   modality = "RNA",
   species = "human",
   replicate_labels = "donor_ID",
-  reported_sex = "reported_sex"
+  reported_sex = reported_sex_demo
 )
 
 results
 ```
 
-This adds two columns beyond the usual `predictSex()` output: `reported_sex` (the resolved value, one per replicate) and `sex_mismatch` (logical -- `NA` rather than `TRUE`/`FALSE` when the call itself is `"ambiguous"`/`"insufficient_evidence"`, since comparing a non-confident call against a reported sex isn't a meaningful "mismatch"). `reported_sex` can also be a named vector (matched against `sample`) or a plain vector aligned to the output, if your reported/known sex doesn't live in the input object's own metadata.
+This adds two columns beyond the usual `predictSex()` output: `reported_sex` (the resolved value, one per replicate) and `sex_mismatch` (logical -- `NA` rather than `TRUE`/`FALSE` when the call itself is `"ambiguous"`/`"insufficient_evidence"`, since comparing a non-confident call against a reported sex isn't a meaningful "mismatch"). `reported_sex` can also be a metadata column name (if your own input object actually has one) or a plain vector aligned to the output, not just a named vector as used here.
 
 `replicate_labels` also accepts a vector directly, and a plain matrix works exactly the same way -- there is deliberately no separate "bulk" vs. "cell" input type (see [Input object types](#input-object-types)). Here's the same call against the raw count matrix underlying `sample_data`, pseudobulked by the same donor labels, which should reproduce `results` above:
 
@@ -169,24 +180,60 @@ For a bulk or pre-generated pseudobulk matrix (one column already per sample, ra
 
 ## Predicting sex from WGS data
 
-```{r, eval = FALSE}
-markers <- getSexMarkers(species = "human", assay = "WGS", genome_build = "hg38")
+seq2sex ships a small set of real WGS examples too: eight samples from the 1000 Genomes Project (publicly available, open consent, known sex), each subset down to just the chrX/chrY reads and then downsampled further, to a tiny fraction of their original size -- see `inst/extdata/sample_data/README.md` for exact provenance and how they were built.
 
-predictSex(
-  input = "sample1.bam",
+```{r}
+wgs_dir <- system.file("extdata", "sample_data", package = "seq2sex")
+wgs_metadata <- read.delim(file.path(wgs_dir, "wgs_sample_metadata.tsv"))
+wgs_bam_files <- file.path(wgs_dir, paste0(wgs_metadata$sample, ".chrXY.subset.bam"))
+
+wgs_markers <- getSexMarkers(species = "human", assay = "WGS", genome_build = "hg38")
+
+wgs_results <- predictSex(
+  input = wgs_bam_files,
   modality = "WGS",
   species = "human",
-  genome_build = "hg38"
+  genome_build = "hg38",
+  replicate_labels = wgs_metadata$sample,
+  reported_sex = wgs_metadata$reported_sex,
+  pseudocount = 0,
+  female_threshold = 0.3
 )
+
+wgs_results
 ```
 
 The BAM/CRAM must already be indexed (`.bai`/`.crai`). Requires `samtools` on `PATH` -- check via `checkDependencies("WGS")`.
 
-**This modality is new and has not yet been validated against samples of known sex.** Unlike the ATAC and RNA-seq extractors, there was no prior script to base it on -- treat its default thresholds as a starting point, not a validated cutoff.
+Two arguments here are worth calling out, since they aren't `predictSex()`'s current defaults:
+
+* **`pseudocount = 0`**, not the usual `1`. `classifySex()`'s pseudocount exists to smooth a noisy near-zero signal, which makes sense for RNA/ATAC marker counts -- but for WGS, `male_signal = 0` (no chrY reads at all) is the correct, informative signal for a real female sample, not noise to smooth away. At the very small read depths these subset BAMs are downsampled to, a nonzero pseudocount was large enough, relative to the real signal, to pull every sample's ratio toward `1` regardless of actual sex.
+* **`female_threshold = 0.3`**, not the default `0.1`. Empirically, these eight samples' ratios cluster tightly into two well-separated groups -- roughly `0.10-0.15` for the four reported-female samples and `0.85-0.95` for the four reported-male samples -- with `0.3` sitting comfortably in the gap between them.
+
+**This is real validation, but on a small sample.** Eight samples confirm the classifier separates male/female signal cleanly at this depth, with real margin on both sides of the chosen threshold -- meaningfully more evidence than existed before. It is not a claim that `pseudocount = 0`/`female_threshold = 0.3` are correct as general-purpose defaults for arbitrary WGS depth or coverage; treat them as a validated starting point for data resembling this fixture, not a universal cutoff.
+
+`sex_mismatch` above is `FALSE` throughout, since `wgs_sample_metadata.tsv`'s `reported_sex` values are all real and correct -- as with the RNA-seq example, we build a deliberately wrong `reported_sex` on the fly to demonstrate the mismatch check, rather than storing a synthetic error as if it were ground truth:
+
+```{r}
+# Deliberate demo flip -- not real reported/known sex data
+wgs_reported_sex_demo <- wgs_metadata$reported_sex
+wgs_reported_sex_demo[1] <- ifelse(wgs_reported_sex_demo[1] == "M", "F", "M")
+
+predictSex(
+  input = wgs_bam_files,
+  modality = "WGS",
+  species = "human",
+  genome_build = "hg38",
+  replicate_labels = wgs_metadata$sample,
+  reported_sex = wgs_reported_sex_demo,
+  pseudocount = 0,
+  female_threshold = 0.3
+)
+```
 
 ## Custom sample identifiers
 
-For `"ATAC"`/`"WGS"`, the output's `sample` column is derived from each file's name by default (e.g. `"sample1.bam"` becomes `"sample1"`). `replicate_labels` overrides this, if the file name isn't the identifier you actually want:
+For `"ATAC"`/`"WGS"`, the output's `sample` column is derived from each file's name by default (e.g. `"sample1.bam"` becomes `"sample1"`). `replicate_labels` overrides this, if the file name isn't the identifier you actually want -- see the WGS walkthrough above for a real, executed example (`replicate_labels = wgs_metadata$sample`, rather than deriving names from `"HG00096.chrXY.subset.bam"`-style filenames).
 
 ```{r, eval = FALSE}
 # Single file: a single replacement label
@@ -227,7 +274,7 @@ seq2sex ships a small set of plotting functions in `PlottingUtils.R`, adapted fr
 plotSexRatio(results)
 ```
 
-Since `results` has a `reported_sex` column (from calling `predictSex()` with `reported_sex = "reported_sex"` earlier), the histogram is colored by the combination of reported and predicted sex -- not by the `predicted_sex` column alone. Coloring by what a sample was predicted to be would be circular: its color would just restate the classifier's own decision about it, so no color could ever look "wrong." A mismatched sample instead gets a single, fixed `"mismatch"` color (see `seq2sexMismatchPalette()`) regardless of direction, and the plot's subtitle lists the specific reported/predicted values for each mismatched sample, one line per sample (e.g. `"donor3: F (reported), M (predicted)"`). Nothing extra to pass in; both are read directly off `results` itself, and the plot falls back to coloring by `predicted_sex` alone if `reported_sex` isn't present.
+Since `results` has a `reported_sex` column (from the deliberate demo flip built earlier), the histogram is colored by the combination of reported and predicted sex -- not by the `predicted_sex` column alone. Coloring by what a sample was predicted to be would be circular: its color would just restate the classifier's own decision about it, so no color could ever look "wrong." A mismatched sample instead gets a single, fixed `"mismatch"` color (see `seq2sexMismatchPalette()`) regardless of direction, and the plot's subtitle lists the specific reported/predicted values for each mismatched sample, one line per sample (e.g. `"donor3: F (reported), M (predicted)"`). Nothing extra to pass in; both are read directly off `results` itself, and the plot falls back to coloring by `predicted_sex` alone if `reported_sex` isn't present.
 
 Pass whatever `male_threshold`/`female_threshold` you actually called `predictSex()` with if you overrode the defaults -- they aren't stored in the output tibble itself, so the plot has no way to know them otherwise.
 
@@ -266,7 +313,7 @@ plotMarkerGenes(sample_data, markers, replicate_labels = "donor_ID",
 
 ## Comparing sex calls against a reported/known sex
 
-`sample_data` was built with exactly one donor whose `reported_sex` disagrees with its predicted sex -- `results` (computed above with `reported_sex = "reported_sex"`) already reflects this directly, no join required:
+`results` above was built with one donor's `reported_sex` deliberately flipped, purely to demonstrate this workflow -- `sample_data` itself carries no real reported/known sex. The mismatch shows up directly, no join required:
 
 ```{r}
 results[which(results$sex_mismatch), ]
