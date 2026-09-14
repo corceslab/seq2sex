@@ -7,7 +7,7 @@
 extractRNA(
   object,
   markers,
-  replicate_col = NULL,
+  replicate_labels = NULL,
   use_assay = NULL,
   use_layer = NULL,
   min_cells = 10,
@@ -25,11 +25,10 @@ the same way, see Details). Type is detected via \code{methods::is()}.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
-\item{replicate_col}{For \code{Seurat}/\code{SingleCellExperiment} objects: either
+\item{replicate_labels}{For \code{Seurat}/\code{SingleCellExperiment} objects: either
 a single metadata column name, or a vector of length \code{ncol(object)}.
 For a plain matrix: a vector of length \code{ncol(object)} assigning each
-column to a pseudobulk replicate. There is deliberately no separate
-bulk-matrix mode -- see Details.}
+column to a pseudobulk replicate.}
 
 \item{use_assay}{For \code{Seurat}/\code{SingleCellExperiment} objects, which assay
 to pull counts from. Default \code{NULL} uses the active assay (Seurat) or
@@ -41,8 +40,7 @@ whether that layer is a plain matrix or a BPCells-backed
 \code{IterableMatrix} (Seurat v5 assays can be backed by either).}
 
 \item{min_cells}{minimum cells per replicate to trust a score. Default
-10. \strong{Automatically not enforced for bulk data} -- see Details; there's
-no need to override this yourself just because your input is bulk.}
+10. Automatically not enforced for bulk data -- see Details.}
 
 \item{min_library_size}{minimum total counts (across every gene, not
 just markers) per replicate to trust a score -- the RNA-seq analogue
@@ -75,82 +73,33 @@ a tibble: \code{sample} (replicate/column name), \code{male_signal},
 \code{n_total_genes_present}, \code{evidence_ok}.
 }
 \description{
-Extracts male-associated/female-associated gene-expression signal from RNA-seq / snRNA-seq data
+Extracts male-associated/female-associated gene-expression signal from
+RNA-seq / snRNA-seq data.
 }
 \details{
-\strong{No bulk_matrix/cell_matrix distinction.} A raw feature x sample
-matrix and a raw feature x cell matrix are typically the same R class --
-there's nothing on the object to distinguish them, so seq2sex doesn't
-try to. Both go through \code{.pseudobulkMatrix()} (in \code{HelperUtils.R}),
-which groups columns by \code{replicate_col} and sums counts within each
-group. For an already-bulk matrix, pass \code{replicate_col = colnames(object)}
-and the grouping is a no-op (every group has exactly one member); for a
-cell matrix, pass a many-to-one mapping (e.g. donor ID per cell) and it
-actually pseudobulks.
+\strong{No bulk_matrix/cell_matrix distinction.} For an already-bulk matrix, pass
+\code{replicate_labels = colnames(object)} for every group to have exactly one
+member; for a cell matrix, pass a many-to-one mapping (e.g. donor ID per
+cell) to pseudobulk.
 
 \strong{\code{min_cells} and bulk data.} When every replicate has exactly one
 column mapped to it (the bulk case above), \code{n_cells} is 1 everywhere --
-there's no meaningful sense in which a directly-sequenced bulk sample
-has "too few cells." Rather than requiring you to remember to override
-\code{min_cells} every time your input happens to be bulk, \code{extractRNA()}
-detects this automatically (every replicate having exactly 1 column
-mapped to it) and skips the \code{min_cells} gate entirely in that case. It
-only applies once real many-to-one aggregation has happened for at
-least one replicate. If your evidence-gating needs for bulk data still
-depend on depth, use \code{min_library_size} instead -- that gate is never
-skipped, since it's meaningful regardless of input granularity.
+the \code{min_cells} gate is skipped entirely in that case.
 
 \strong{Two different marker-presence checks, answering different questions.}
 \code{min_male_genes}/\code{min_female_genes} and \code{min_total_genes_present} sound
 similar but are checking entirely different things -- presence of a gene
 as a row vs. expression of that gene in a particular sample:
 \itemize{
-\item \code{min_male_genes}/\code{min_female_genes} ask "do these marker genes
-even EXIST as measured features in this object?" -- a structural
-question, checked once across the whole dataset, that has nothing
-to do with expression values. If too few male- (or female-)
-associated marker genes are present as rows at all, there's no way
-to compute that signal for ANY sample, so this stops immediately
-with an error rather than proceeding with a signal that can't
-exist. This can't be affected by whether a dataset happens to be
-single-sex -- a real gene symbol is either a row in your matrix or
-it isn't, independent of what values it holds.
-\item \code{min_total_genes_present} asks "given that the marker genes DO
-exist as rows, does THIS SPECIFIC SAMPLE show enough expression of
-them (from either class combined) to trust its own call?" --
-checked per sample, and does NOT require expression from both
-classes independently. A sample with two male markers expressed and
-zero female markers expressed passes this fine (that's exactly the
-expected pattern for a confidently male sample) -- it only fails a
-sample with near-total expression dropout across the marker genes,
-regardless of which class. Failing this doesn't stop anything or
+\item \code{min_male_genes}/\code{min_female_genes} ask whether these marker genes
+exist as measured features in this object. If too few male- (or female-)
+associated marker genes are present as rows at all, stops immediately
+with an error.
+\item \code{min_total_genes_present} asks whether a specific sample shows
+enough expression of marker genes (from either class combined) to be
+reliably called. Failing this doesn't stop anything or
 skip the sample -- computation proceeds normally, and the only
-effect is that \code{classifySex()} labels that sample's \code{sex} as
+effect is that \code{classifySex()} labels that sample's \code{predicted_sex} as
 \code{"insufficient_evidence"} instead of \code{"M"}/\code{"F"}/\code{"ambiguous"}.
 }
-An earlier version of this conflated the two: a single per-sample check
-required detectable expression from both classes, which meant every
-sample in a single-sex dataset failed evidence gating by construction,
-even when the calls themselves were unambiguous. Splitting "do the
-genes exist" (dataset-wide, hard stop) from "does this sample express
-them" (per-sample, soft label) fixes that: a genuinely single-sex
-dataset, where the marker genes are still present as measured features
-just not expressed for the absent sex, now proceeds normally with no
-error and no per-sample penalty.
-
-\strong{BPCells support.} A BPCells \code{IterableMatrix} needs no special
-handling here -- like in permuteDE, it's just the generic matrix
-fallback. What makes it practical rather than merely "not blocked":
-\code{.pseudobulkMatrix()} computes library size from the \emph{full} matrix
-first (a cheap column-sum reduction that BPCells implements natively),
-then subsets down to the handful of marker genes \emph{before} the
-expensive aggregation-by-replicate multiply. permuteDE's own
-\code{getPseudobulk()} can't do this subsetting trick -- differential
-expression needs every gene -- so it instead manages memory via row
-chunking and forces sequential (non-parallel) processing for on-disk
-matrices. Sex prediction only ever needs ~10 genes, so the aggregation
-step here never touches the full feature set at all, on any backend.
-
-\strong{SingleCellExperiment} is fully supported, matching how both sibling
-packages treat it as first-class alongside Seurat.
 }

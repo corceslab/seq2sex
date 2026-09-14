@@ -13,7 +13,7 @@ a named character vector of hex colors.
 A small, fixed, named palette covering the exact label set
 \code{classifySex()} produces (\code{"M"}, \code{"F"}, \code{"ambiguous"},
 \code{"insufficient_evidence"}), used as the default fill scale in
-\code{plotSexRatio()} and \code{plotSexHeatmap()}. Unlike permuteDE's
+\code{plotSexRatio()} and \code{plotMarkerGenes()}. Unlike permuteDE's
 \code{permuteDEpalette()}, this doesn't generate arbitrary-length discrete
 palettes -- seq2sex only ever needs to color a fixed, small set of sex
 categories, so a generic many-category generator isn't useful here.

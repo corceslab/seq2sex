@@ -2,17 +2,21 @@
 
 Naming convention read by `getSexMarkers()`:
 - RNA:  `<species>_RNA.tsv` (columns: gene, class)
-- ATAC: `<species>_ATAC_<genome_build>.bed` (columns: chrom, start, end -- no
-  header, no class column; class is inferred from chrom: chrX -> "female",
-  chrY -> "male". Only chrX/chrY regions are expected -- any other chrom
-  will error at load time, see below)
+- ATAC: `<species>_ATAC_<genome_build>.bed` (columns: chrom, start, end,
+  class -- no header. `class` is read directly from the file, not
+  inferred from `chrom` -- regions don't have to be chrX/chrY)
 - WGS:  `<species>_WGS_<genome_build>.tsv` (columns: chrom, class)
 
-`class` values are `"female"`/`"male"` (plus `"autosome_control"` for WGS),
-not `"x"`/`"y"` -- a marker doesn't have to be X- or Y-linked to be
-informative for sex classification, so the label describes what it
-indicates rather than its chromosome. See `?getSexMarkers` and
-`?classifySex` for the full reasoning.
+`class` values are `"female"`/`"male"`, not `"x"`/`"y"` -- a marker doesn't
+have to be X- or Y-linked to be informative for sex classification, so the
+label describes what it indicates rather than its chromosome. See
+`?getSexMarkers` and `?classifySex` for the full reasoning.
+
+There's no `"autosome_control"` (or equivalent) class for any modality.
+Earlier versions used one for WGS, but it was never actually used in the
+ratio/classification (`ratio = (male_signal + pseudocount) / (female_signal
++ pseudocount)` -- no `control_signal` term anywhere in that), so it was
+just a reported column with no functional role. Dropped as dead weight.
 
 ## human_ATAC_hg38.bed
 
@@ -28,12 +32,10 @@ see `extractATAC()`'s evidence-gating params
 for the sturdier depth/detection checks used instead, built from the same
 female/male regions already being counted.
 
-If you add more regions later, keep them chrX/chrY only -- `getSexMarkers()`
-will error if it sees any other chrom, on purpose, since there's no
-"control" class for ATAC anymore.
+If you add more regions later, they don't have to be chrX/chrY -- `class`
+is just whatever you put in the 4th column, for any chrom.
 
 ## Missing: mouse_ATAC_mm10.bed (or any other species/build)
 
-Same idea -- add a 3-column BED (chrom, start, end) with the regions you
-want to use for that species/build. No code changes required; the class
-inference happens automatically at load time.
+Same idea -- add a 4-column BED (chrom, start, end, class) with the
+regions you want to use for that species/build. No code changes required.

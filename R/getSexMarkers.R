@@ -1,8 +1,6 @@
 #' Get reference sex markers for a species/assay/genome build
 #'
-#' Markers are shipped as flat files under `inst/extdata/markers/` rather
-#' than hardcoded in R -- adding a species or genome build should never
-#' require touching extractor or classifier code, only adding a file here.
+#' Default markers are shipped as flat files under `inst/extdata/markers/`.
 #'
 #' @param species one of `"human"`, `"mouse"`.
 #' @param assay one of `"RNA"`, `"ATAC"`, `"WGS"`.
@@ -13,16 +11,8 @@
 #'
 #' @return a tibble of reference markers. Column layout depends on assay:
 #'   - `RNA`:  `gene`, `class` (`"female"` or `"male"`)
-#'   - `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`,
-#'      inferred from `chrom`; the bed file is expected to contain only
-#'      chrX/chrY regions -- no autosomal control region is used, see
-#'      package README)
-#'   - `WGS`:  `chrom`, `class` (`"female"`, `"male"`, or `"autosome_control"`)
-#'
-#' `class` values are `"female"`/`"male"`, not `"x"`/`"y"` -- a marker
-#' doesn't have to be X- or Y-linked to be informative for sex
-#' classification, so the label describes what it indicates rather than
-#' its chromosome.
+#'   - `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`)
+#'   - `WGS`:  `chrom`, `class` (`"female"` or `"male"`)
 #'
 #' @export
 getSexMarkers <- function(species = c("human", "mouse"),
@@ -58,22 +48,8 @@ getSexMarkers <- function(species = c("human", "mouse"),
 
   if (assay == "ATAC") {
     bed <- utils::read.delim(path, header = FALSE,
-                              col.names = c("chrom", "start", "end"),
-                              colClasses = c("character", "integer", "integer"))
-    bed$class <- dplyr::case_when(
-      bed$chrom == "chrX" ~ "female",
-      bed$chrom == "chrY" ~ "male",
-      TRUE ~ NA_character_
-    )
-    if (anyNA(bed$class)) {
-      stop(
-        "'", path, "' contains chrom(s) other than chrX/chrY: ",
-        paste(unique(bed$chrom[is.na(bed$class)]), collapse = ", "), ".\n",
-        "ATAC markers are expected to be chrX/chrY regions only (no ",
-        "autosomal control region) -- see package README for why.",
-        call. = FALSE
-      )
-    }
+                              col.names = c("chrom", "start", "end", "class"),
+                              colClasses = c("character", "integer", "integer", "character"))
     tibble::as_tibble(bed)
   } else {
     tibble::as_tibble(utils::read.delim(path, colClasses = "character"))

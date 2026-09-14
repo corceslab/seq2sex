@@ -7,35 +7,61 @@
 plotMarkerGenes(
   object,
   markers,
-  replicate_col = NULL,
+  replicate_labels = NULL,
   use_assay = NULL,
   use_layer = NULL,
-  sex = NULL,
+  reported_sex = NULL,
+  predicted_sex = NULL,
+  plot_type = c("histogram", "dotplot"),
   log_transform = TRUE,
-  bins = 30
+  bins = 30,
+  title = NULL,
+  subtitle = NULL
 )
 }
 \arguments{
-\item{object, markers, replicate_col, use_assay, use_layer}{passed to
+\item{object, markers, replicate_labels, use_assay, use_layer}{passed to
 \code{getMarkerCPM()}.}
 
-\item{sex}{optional named vector (or same length/order as the resulting
-samples) of sex calls -- typically the \code{sex} column from
-\code{predictSex()}/\code{classifySex()} output -- used to color the histogram.
-If named, matched by name; if unnamed, matched by position against the
-samples as they appear in \code{getMarkerCPM()}'s output.}
+\item{reported_sex, predicted_sex}{optional named vectors (or vectors in
+the same order as the resulting samples) of reported and predicted
+sex -- typically the \code{reported_sex} and \code{predicted_sex} columns from
+\code{predictSex()} output. Matched by name if named, else by position.
+Values are matched loosely (first letter, case-insensitive), so
+\code{"M"}/\code{"F"} and \code{"male"}/\code{"female"} both work.}
 
-\item{log_transform}{Whether to plot \code{log1p(cpm)} (default) or raw CPM.}
+\item{plot_type}{one of \code{"histogram"} (default) or \code{"dotplot"}.
+\code{"dotplot"} (requires \code{ggbeeswarm}, and \code{ggrepel} for labels) shows
+each sample as its own point, arranged in a beeswarm -- useful since a
+histogram bins samples together and can't show individual samples as
+clearly.}
 
-\item{bins}{Number of histogram bins.}
+\item{log_transform}{Plot \code{log1p(cpm)} (default) or raw CPM.}
+
+\item{bins}{Number of histogram bins. Only used for
+\code{plot_type = "histogram"}.}
+
+\item{title, subtitle}{Optional plot title/subtitle. If \code{subtitle} is
+\code{NULL} and any sample mismatches, one is generated automatically
+listing each mismatched sample.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Histogram of marker gene CPM values, one facet per gene, generalizing
-the per-gene expression plots in \code{sex_detection_permuteAD.R}. Useful as
-a QC check that individual marker genes actually separate samples the
-way they're supposed to, rather than trusting the aggregate
-\code{male_signal}/\code{female_signal} alone.
+One panel per gene. Useful as a QC check that individual marker genes
+separate samples the way they're supposed to, rather than trusting the
+aggregate \code{male_signal}/\code{female_signal} alone.
+}
+\details{
+If both \code{reported_sex} and \code{predicted_sex} are supplied, the plot is
+colored by their combination, so a mismatched sample shows up as a
+distinct color (see \code{seq2sexMismatchPalette()}). The specific reported
+vs. predicted values for each mismatched sample are listed in the plot
+subtitle, one line per sample, rather than in the color itself or an
+in-plot label. With only \code{reported_sex}, it's colored by that alone
+with no mismatch detection. With neither, no coloring is applied.
+
+For \code{plot_type = "dotplot"}, mismatched samples are also labeled
+directly on the plot (via \code{ggrepel}), in addition to the subtitle.
 }

@@ -7,7 +7,7 @@
 getMarkerCPM(
   object,
   markers,
-  replicate_col = NULL,
+  replicate_labels = NULL,
   use_assay = NULL,
   use_layer = NULL
 )
@@ -18,7 +18,7 @@ or plain feature x sample/cell matrix of raw counts.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
-\item{replicate_col}{as in \code{extractRNA()}.}
+\item{replicate_labels}{as in \code{extractRNA()}.}
 
 \item{use_assay}{as in \code{extractRNA()}.}
 

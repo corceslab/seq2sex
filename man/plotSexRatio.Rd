@@ -2,7 +2,7 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{plotSexRatio}
 \alias{plotSexRatio}
-\title{Plot the male-associated/female-associated ratio distribution with classification thresholds}
+\title{Plot the male-associated/female-associated ratio distribution}
 \usage{
 plotSexRatio(
   results,
@@ -15,30 +15,38 @@ plotSexRatio(
 )
 }
 \arguments{
-\item{results}{a tibble with \code{ratio} and \code{sex} columns -- the output of
-\code{classifySex()} or \code{predictSex()} (any modality).}
+\item{results}{a tibble with \code{ratio} and \code{predicted_sex} columns (any
+modality's \code{classifySex()}/\code{predictSex()} output). \code{reported_sex}/\code{sample}
+columns, if present, enable mismatch coloring and the subtitle listing.}
 
-\item{male_threshold, female_threshold}{the thresholds actually used to
-generate \code{results} -- these aren't stored in the output tibble itself,
-so pass whatever you called \code{predictSex()}/\code{classifySex()} with (or
-leave at the defaults if you didn't override them).}
+\item{male_threshold, female_threshold}{thresholds used to generate
+\code{results} -- pass whatever you called \code{predictSex()}/\code{classifySex()}
+with, since they aren't stored in \code{results} itself.}
 
-\item{log_scale}{Whether to plot \code{log10(ratio)} (default, matches the
-original script) or raw \code{ratio}.}
+\item{log_scale}{Plot \code{log10(ratio)} (default) or raw \code{ratio}.}
 
 \item{bins}{Number of histogram bins.}
 
-\item{title, subtitle}{Optional plot title/subtitle.}
+\item{title, subtitle}{Optional plot title/subtitle. If \code{subtitle} is
+\code{NULL} and any sample mismatches, one is generated automatically
+listing each mismatched sample.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Histogram of \code{ratio} from \code{classifySex()}/\code{predictSex()} output, colored
-by predicted sex, with vertical dashed lines marking \code{male_threshold}
-and \code{female_threshold}. Works on output from any modality (ATAC, WGS,
-RNA-seq) since they all share the same \code{ratio}/\code{sex} columns -- this is
-the one plot that's genuinely modality-agnostic, not RNA-specific.
-Adapted directly from the "sex score distribution" plot in
-\code{sex_detection_permuteAD.R}.
+Histogram of \code{ratio} from \code{classifySex()}/\code{predictSex()} output, with
+dashed lines marking \code{male_threshold}/\code{female_threshold}. Works on any
+modality's output, since they all share the same \code{ratio}/\code{predicted_sex}
+columns.
+}
+\details{
+If \code{results} has a \code{reported_sex} column, the histogram is colored by
+the combination of reported and predicted sex, so a mismatched sample
+shows up as a distinct color (see \code{seq2sexMismatchPalette()}) instead of
+blending into its reported group. The specific reported vs. predicted
+values for each mismatched sample are listed in the plot subtitle, one
+line per sample, rather than in the color itself or an in-plot label.
+Falls back to coloring by \code{predicted_sex} alone if \code{reported_sex} isn't
+present.
 }

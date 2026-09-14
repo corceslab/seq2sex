@@ -14,18 +14,14 @@ predictSex(
   male_threshold = NULL,
   female_threshold = NULL,
   pseudocount = 1,
+  reported_sex = NULL,
   ...
 )
 }
 \arguments{
 \item{input}{for \code{modality = "ATAC"}: path to a fragment file. For
 \code{"WGS"}: path to an indexed BAM/CRAM. For \code{"RNA"}: a Seurat,
-SingleCellExperiment, or plain matrix object (see \code{extractRNA()}).
-Note \code{extractRNA()} itself calls this parameter \code{object}, matching
-the convention used for the same flexible-input concept in CHOIR and
-permuteDE; it's called \code{input} here because this function's first
-argument is sometimes a file path instead (ATAC/WGS), which isn't
-what \code{object} means in those sibling packages.}
+SingleCellExperiment, or plain matrix object (see \code{extractRNA()}).}
 
 \item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 
@@ -42,11 +38,8 @@ on \code{modality}:
 \item \code{"ATAC"}: data frame(s) with \code{chrom}/\code{start}/\code{end} columns.
 }
 Supplying only one of the two keeps the shipped default for the
-other class. For WGS, the shipped \code{autosome_control} chroms are
-always kept regardless of these arguments, since they're a
-normalization reference, not a classification marker set. If you
-want full control over the combined tibble instead,
-\code{extractATAC()}/\code{extractRNA()}/\code{extractWGS()} still accept a
+other class. If you want full control over the combined tibble
+instead, \code{extractATAC()}/\code{extractRNA()}/\code{extractWGS()} still accept a
 \code{markers} tibble directly, bypassing this override mechanism and
 \code{getSexMarkers()} entirely.}
 
@@ -54,12 +47,22 @@ want full control over the combined tibble instead,
 \code{classifySex()}. If left \code{NULL}, modality-specific defaults are used
 (see Details) -- pass explicit values to override.}
 
+\item{reported_sex}{optional -- a known/reported sex to check the call
+against, adding \code{reported_sex} and \code{sex_mismatch} columns to the
+output. Values are matched loosely (first letter, case-insensitive), so
+\code{"M"}/\code{"F"} and \code{"male"}/\code{"female"} both work. Default \code{NULL} skips the
+check entirely.}
+
 \item{...}{passed through to the modality-specific extractor (e.g.
-\code{replicate_col}/\code{use_assay}/\code{min_cells} for RNA).}
+\code{replicate_labels}/\code{use_assay}/\code{min_cells} for RNA).}
 }
 \value{
 a tibble combining the extractor's columns with \code{ratio} and
-\code{sex} from \code{classifySex()}.
+\code{predicted_sex} from \code{classifySex()}. If \code{reported_sex} is supplied,
+also \code{reported_sex} (the resolved, matched value) and \code{sex_mismatch}
+(logical -- \code{NA} rather than \code{TRUE}/\code{FALSE} when \code{predicted_sex}
+itself is \code{"ambiguous"}/\code{"insufficient_evidence"}, since comparing a
+non-confident call against a reported sex isn't a meaningful "mismatch").
 }
 \description{
 Single entry point: looks up the right marker reference, runs the
@@ -73,17 +76,4 @@ your own validation data suggests otherwise):
 \item \code{ATAC}: male > 0.5, female <= 0.1
 \item \code{WGS}:  male > 0.5, female <= 0.1
 }
-
-\code{modality} is passed straight through to \code{getSexMarkers()}'s \code{assay}
-argument with no translation -- both use the same \code{"ATAC"}/\code{"WGS"}/\code{"RNA"}
-vocabulary.
-
-\strong{Why \code{female_markers}/\code{male_markers} instead of one \code{markers}
-argument.} Thinking in terms of "here are my female markers, here are
-my male markers" is the more natural way to reach for a custom marker
-set than building a tibble with a \code{class} column by hand. It also
-avoids treating \code{"female"}/\code{"male"} as if they were fixed,
-chromosome-parallel categories -- a marker only has to indicate one sex
-or the other, it doesn't have to be X- or Y-linked, or even chromosomal
-at all (see \code{?getSexMarkers} and \code{?classifySex} Details).
 }

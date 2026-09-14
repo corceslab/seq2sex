@@ -111,7 +111,7 @@ The output is a one-row tibble containing:
 
 * `male_signal`, `female_signal` -- summed fragment counts in the chrY/chrX marker regions
 * `total_signal`, `n_female_regions_detected`, `n_male_regions_detected` -- evidence-gate diagnostics
-* `ratio`, `sex`, `evidence_ok` -- the classification itself
+* `ratio`, `predicted_sex`, `evidence_ok` -- the classification itself
 
 ```{r, eval = FALSE}
 # Batch processing over a manifest of fragment files, parallelized locally
@@ -132,7 +132,7 @@ The RNA-seq extractor has no external tool dependencies, and no Bioconductor dep
 
 Object type (plain matrix, Seurat, or SingleCellExperiment) is detected automatically -- there's no `data_format` argument to set.
 
-We'll use `sample_data` for this walkthrough, pseudobulking by `donor_ID`:
+We'll use `sample_data` for this walkthrough, pseudobulking by `donor_ID`. `sample_data` also has a `reported_sex` metadata column, so we can check `predictSex()`'s calls against it directly via the `reported_sex` argument (matched here by that same column name -- it doesn't have to share a name with the parameter, that's just how this dataset happens to be labeled):
 
 ```{r}
 markers <- getSexMarkers(species = "human", assay = "RNA")
@@ -141,13 +141,16 @@ results <- predictSex(
   input = sample_data,
   modality = "RNA",
   species = "human",
-  replicate_col = "donor_ID"
+  replicate_labels = "donor_ID",
+  reported_sex = "reported_sex"
 )
 
 results
 ```
 
-`replicate_col` also accepts a vector directly, and a plain matrix works exactly the same way -- there is deliberately no separate "bulk" vs. "cell" input type (see [Input object types](#input-object-types)). Here's the same call against the raw count matrix underlying `sample_data`, pseudobulked by the same donor labels, which should reproduce `results` above:
+This adds two columns beyond the usual `predictSex()` output: `reported_sex` (the resolved value, one per replicate) and `sex_mismatch` (logical -- `NA` rather than `TRUE`/`FALSE` when the call itself is `"ambiguous"`/`"insufficient_evidence"`, since comparing a non-confident call against a reported sex isn't a meaningful "mismatch"). `reported_sex` can also be a named vector (matched against `sample`) or a plain vector aligned to the output, if your reported/known sex doesn't live in the input object's own metadata.
+
+`replicate_labels` also accepts a vector directly, and a plain matrix works exactly the same way -- there is deliberately no separate "bulk" vs. "cell" input type (see [Input object types](#input-object-types)). Here's the same call against the raw count matrix underlying `sample_data`, pseudobulked by the same donor labels, which should reproduce `results` above:
 
 ```{r}
 counts_matrix <- as.matrix(Seurat::GetAssayData(sample_data, layer = "counts"))
@@ -156,11 +159,11 @@ predictSex(
   input = counts_matrix,
   modality = "RNA",
   species = "human",
-  replicate_col = sample_data$donor_ID
+  replicate_labels = sample_data$donor_ID
 )
 ```
 
-For a bulk or pre-generated pseudobulk matrix (one column already per sample, rather than per cell), pass `replicate_col = colnames(count_matrix)` instead -- a 1:1 mapping, so no real aggregation happens.
+For a bulk or pre-generated pseudobulk matrix (one column already per sample, rather than per cell), pass `replicate_labels = colnames(count_matrix)` instead -- a 1:1 mapping, so no real aggregation happens.
 
 ## Predicting sex from WGS data
 
@@ -189,66 +192,62 @@ seq2sex ships a small set of plotting functions in `PlottingUtils.R`, adapted fr
 
 ## Sex ratio distribution
 
-`plotSexRatio()` is the one plot that works on output from **any modality** (ATAC, WGS, or RNA-seq), since they all share the same `ratio`/`sex` columns from `classifySex()`/`predictSex()`. It's a histogram of the male-/female-associated ratio with dashed lines marking the classification thresholds -- a direct visualization of the decision boundary `classifySex()` actually uses, adapted from the "sex score distribution" plot in `sex_detection_permuteAD.R`. Reusing `results` from the RNA-seq walkthrough above:
+`plotSexRatio()` is the one plot that works on output from **any modality** (ATAC, WGS, or RNA-seq), since they all share the same `ratio`/`predicted_sex` columns from `classifySex()`/`predictSex()`. It's a histogram of the male-/female-associated ratio with dashed lines marking the classification thresholds -- a direct visualization of the decision boundary `classifySex()` actually uses, adapted from the "sex score distribution" plot in `sex_detection_permuteAD.R`. Reusing `results` from the RNA-seq walkthrough above:
 
-```{r, fig.height = 4}
+```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexRatio(results)
 ```
+
+Since `results` has a `reported_sex` column (from calling `predictSex()` with `reported_sex = "reported_sex"` earlier), the histogram is colored by the combination of reported and predicted sex -- not by the `predicted_sex` column alone. Coloring by what a sample was predicted to be would be circular: its color would just restate the classifier's own decision about it, so no color could ever look "wrong." A mismatched sample instead gets a single, fixed `"mismatch"` color (see `seq2sexMismatchPalette()`) regardless of direction, and the plot's subtitle lists the specific reported/predicted values for each mismatched sample, one line per sample (e.g. `"donor3: F (reported), M (predicted)"`). Nothing extra to pass in; both are read directly off `results` itself, and the plot falls back to coloring by `predicted_sex` alone if `reported_sex` isn't present.
 
 Pass whatever `male_threshold`/`female_threshold` you actually called `predictSex()` with if you overrode the defaults -- they aren't stored in the output tibble itself, so the plot has no way to know them otherwise.
 
 ## Per-marker-gene expression (RNA-seq)
 
-`getMarkerCPM()` exposes the gene-level detail that `extractRNA()` collapses into `male_signal`/`female_signal` means -- useful on its own when you want to see exactly which marker genes drove (or failed to support) a call, not just as plotting plumbing. `plotMarkerGenes()` builds a faceted histogram on top of it, one panel per gene, colored here by `results`' predicted sex:
+`getMarkerCPM()` exposes the gene-level detail that `extractRNA()` collapses into `male_signal`/`female_signal` means -- useful on its own when you want to see exactly which marker genes drove (or failed to support) a call, not just as plotting plumbing. `plotMarkerGenes()` builds a plot on top of it, one panel per gene. Passing both `reported_sex` and `predicted_sex` colors it by their combination, the same way as `plotSexRatio()` above, with the same subtitle listing any mismatched samples by name. It supports two `plot_type`s:
 
-```{r, fig.height = 6}
+```{r, fig.height = 6, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)}
 # Per-gene CPM as a tibble, if you just want the numbers
-getMarkerCPM(sample_data, markers, replicate_col = "donor_ID")
+getMarkerCPM(sample_data, markers, replicate_labels = "donor_ID")
 
-# Or as a plot
-sex_calls <- setNames(results$sex, results$sample)
-plotMarkerGenes(sample_data, markers, replicate_col = "donor_ID", sex = sex_calls)
+reported_sex_calls  <- setNames(results$reported_sex, results$sample)
+predicted_sex_calls <- setNames(results$predicted_sex, results$sample)
+
+# plot_type = "histogram" (default): the mismatched donor gets the
+# "mismatch" color, and is named in the subtitle
+plotMarkerGenes(sample_data, markers, replicate_labels = "donor_ID",
+                 reported_sex = reported_sex_calls, predicted_sex = predicted_sex_calls)
+```
+
+```{r, fig.height = 6, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE) && requireNamespace("ggbeeswarm", quietly = TRUE) && requireNamespace("ggrepel", quietly = TRUE)}
+# plot_type = "dotplot": every sample is its own point (arranged in a
+# beeswarm by reported sex), avoiding the histogram's fundamental
+# limitation that individual samples aren't identifiable once binned.
+# The mismatched donor is both labeled directly on the plot (via
+# ggrepel, so the label doesn't overlap nearby points -- adapted from
+# the same beeswarm + ggrepel labeling pattern permuteDE's plotFeature()
+# uses) and named in the subtitle, same as histogram mode above.
+# Requires the ggbeeswarm package, and ggrepel for the in-plot label.
+plotMarkerGenes(sample_data, markers, replicate_labels = "donor_ID",
+                 reported_sex = reported_sex_calls, predicted_sex = predicted_sex_calls,
+                 plot_type = "dotplot")
 ```
 
 `getMarkerCPM()` deliberately does **not** apply the `min_male_genes`/`min_female_genes` dataset-wide presence check that `extractRNA()` enforces -- it's precisely the tool you'd reach for to diagnose *why* that check failed (wrong gene symbols, wrong species, an assay that doesn't capture these transcripts), so it shouldn't refuse to run in exactly the situation you'd want to investigate.
 
 ## Comparing sex calls against a reported/known sex
 
-`plotSexHeatmap()` is adapted from the donor x dataset/celltype/region tile plot in `sex_detection_permuteAD.R`, generalized beyond RNA-seq. It takes any data frame with one row per (sample, group) combination and plots predicted sex as a tile heatmap, with an optional "X" marker over any cell that disagrees with a supplied comparison column -- useful for checking agreement across modalities (ATAC vs. RNA vs. WGS calls for the same donors), across batches, or, as here, against a reported/known sex.
-
-`sample_data` was built with exactly one donor whose `reported_sex` disagrees with its predicted sex -- this is what its `sex_mismatch` metadata column flags, and what we'd like `plotSexHeatmap()` to surface. First, build a one-row-per-donor comparison table by joining `results` against `sample_data`'s own reported sex (normalizing on just the first letter, so this works regardless of whether `reported_sex` is stored as e.g. `"male"`/`"female"` or `"M"`/`"F"`):
+`sample_data` was built with exactly one donor whose `reported_sex` disagrees with its predicted sex -- `results` (computed above with `reported_sex = "reported_sex"`) already reflects this directly, no join required:
 
 ```{r}
-donor_reported <- unique(sample_data@meta.data[, c("donor_ID", "reported_sex")])
-
-comparison <- dplyr::left_join(results, donor_reported, by = c("sample" = "donor_ID"))
-comparison$reported_sex_std <- toupper(substr(comparison$reported_sex, 1, 1))
-
-# The one deliberate mismatch in this dataset:
-comparison[comparison$sex != comparison$reported_sex_std, ]
+results[which(results$sex_mismatch), ]
 ```
 
-`plotSexHeatmap()` expects a `group_col` (typically the dimension you're comparing across, e.g. modality) -- with only one modality here, that's just a constant label, so every donor gets a single row and the mismatch shows up as one "X" marker in an otherwise uniform strip:
-
-```{r, fig.height = 3}
-comparison$modality <- "RNA"
-
-plotSexHeatmap(
-  comparison,
-  sample_col = "sample",
-  group_col = "modality",
-  sex_col = "sex",
-  known_sex_col = "reported_sex_std"
-)
-```
-
-With more than one modality's calls for the same donors (e.g. also running the ATAC or WGS extractor on the same samples), the same `comparison` data frame just gets more rows -- one per (sample, modality) pair -- and the heatmap grows taller accordingly, rather than needing any different call shape.
-
-If `known_sex_col` is omitted, the heatmap is drawn with no mismatch markers -- useful just to eyeball calls across a batch without a ground truth to compare against.
+Both `plotSexRatio()` and `plotMarkerGenes()` already show this visually -- the mismatched sample gets the `"mismatch"` color and is named in the subtitle (and, for `plotMarkerGenes(plot_type = "dotplot")`, labeled directly on the plot too) -- see the two plots above. There's no separate cross-sample comparison plot in seq2sex; if you're comparing calls across multiple modalities for the same donors (e.g. ATAC vs. RNA vs. WGS), build the comparison table the same way (one row per sample, a `sex_mismatch`-style column per modality) and inspect it directly, or hand it to your own `ggplot2` code styled with `seq2sexTheme()`/`seq2sexMismatchPalette()` (see below).
 
 ## Shared theme and palette
 
-`seq2sexTheme()` and `seq2sexPalette()` are used by all three plotting functions above, and are also exported directly in case you want to build your own plots in the same visual style. `seq2sexPalette()` returns a small, fixed, named palette covering exactly the four labels `classifySex()` can produce (`"M"`, `"F"`, `"ambiguous"`, `"insufficient_evidence"`) -- unlike permuteDE's `permuteDEpalette()`, it isn't a generic many-category generator, since seq2sex only ever needs to color this fixed set.
+`seq2sexTheme()`, `seq2sexPalette()`, and `seq2sexMismatchPalette()` are used by both plotting functions above, and are also exported directly in case you want to build your own plots in the same visual style. `seq2sexPalette()` returns a small, fixed, named palette covering the four labels `classifySex()` can produce (`"M"`, `"F"`, `"ambiguous"`, `"insufficient_evidence"`). `seq2sexMismatchPalette()` extends it with one more category, `"mismatch"`, for when both reported and predicted sex are available -- deliberately a single color regardless of mismatch direction, since which sex was reported vs. predicted is spelled out in the subtitle text instead.
 
 ------
 
@@ -262,20 +261,20 @@ If `known_sex_col` is omitted, the heatmap is drawn with no mismatch markers -- 
 
 ### Plain matrix
 
-A numeric matrix (or `dgCMatrix`), genes (rownames) x samples/cells (colnames), raw counts. Requires `replicate_col`: a vector of length `ncol(input)` assigning each column to a pseudobulk replicate.
+A numeric matrix (or `dgCMatrix`), genes (rownames) x samples/cells (colnames), raw counts. Requires `replicate_labels`: a vector of length `ncol(input)` assigning each column to a pseudobulk replicate.
 
-There is deliberately no separate "bulk_matrix" vs. "cell_matrix" input type. A raw feature x sample matrix and a raw feature x cell matrix are typically the same R class -- nothing on the object distinguishes them. Both go through the same aggregation step, which groups columns by `replicate_col` and sums counts within each group:
+There is deliberately no separate "bulk_matrix" vs. "cell_matrix" input type. A raw feature x sample matrix and a raw feature x cell matrix are typically the same R class -- nothing on the object distinguishes them. Both go through the same aggregation step, which groups columns by `replicate_labels` and sums counts within each group:
 
-* For an already-bulk matrix (one column per sample), pass `replicate_col = colnames(input)` and the grouping is a no-op, since every group has exactly one member.
+* For an already-bulk matrix (one column per sample), pass `replicate_labels = colnames(input)` and the grouping is a no-op, since every group has exactly one member.
 * For a cell matrix, pass a many-to-one mapping (e.g. donor ID per cell, or `paste(donor, region)` for more granular splits) and it actually pseudobulks -- this is exactly what the `counts_matrix` example above does, using `sample_data$donor_ID` as that mapping.
 
 ### Seurat
 
-A Seurat object, as used throughout this vignette via `sample_data`. `replicate_col` may be either a metadata column name (a single string) or a vector of length `ncol(input)`, same semantics as a plain matrix. `use_assay` (default: the active assay) and `use_layer` (default: `"counts"`) select which data to pull. Works whether that layer is a plain matrix or a BPCells-backed `IterableMatrix` -- Seurat v5 assays can be backed by either, and seq2sex doesn't need to know which.
+A Seurat object, as used throughout this vignette via `sample_data`. `replicate_labels` may be either a metadata column name (a single string) or a vector of length `ncol(input)`, same semantics as a plain matrix. `use_assay` (default: the active assay) and `use_layer` (default: `"counts"`) select which data to pull. Works whether that layer is a plain matrix or a BPCells-backed `IterableMatrix` -- Seurat v5 assays can be backed by either, and seq2sex doesn't need to know which.
 
 ### SingleCellExperiment
 
-Fully supported, matching how both sibling lab packages (CHOIR, permuteDE) treat it as first-class alongside Seurat. `replicate_col` works the same way as for Seurat (a `colData` column name, or a vector). `use_assay` defaults to `"counts"`.
+Fully supported, matching how both sibling lab packages (CHOIR, permuteDE) treat it as first-class alongside Seurat. `replicate_labels` works the same way as for Seurat (a `colData` column name, or a vector). `use_assay` defaults to `"counts"`.
 
 ### BPCells
 
@@ -294,13 +293,13 @@ predictSex(
   input = sample_data,
   modality = "RNA",
   species = "human",
-  replicate_col = "donor_ID",
+  replicate_labels = "donor_ID",
   female_markers = c("XIST", "TSIX"),
   male_markers = c("DDX3Y", "KDM5D")
 )
 ```
 
-Shape depends on `modality`: character vectors of gene symbols for `"RNA"`, character vectors of chromosome names (e.g. `"chrX"`) for `"WGS"`, or data frames with `chrom`/`start`/`end` columns for `"ATAC"`. Supplying only one of `female_markers`/`male_markers` keeps the shipped default for the other class -- overriding one side doesn't blind the classifier to the other. For WGS, the shipped `autosome_control` chroms are always kept regardless, since they're a normalization reference, not a classification marker set.
+Shape depends on `modality`: character vectors of gene symbols for `"RNA"`, character vectors of chromosome names (e.g. `"chrX"`) for `"WGS"`, or data frames with `chrom`/`start`/`end` columns for `"ATAC"`. Supplying only one of `female_markers`/`male_markers` keeps the shipped default for the other class -- overriding one side doesn't blind the classifier to the other.
 
 These two arguments are deliberately separate rather than one combined markers tibble with a `class` column, both for ergonomics (nobody starts from "let me build a tibble with a class column") and because a combined `class` column invites treating `"female"`/`"male"` as fixed, chromosome-parallel categories, which is exactly the assumption `getSexMarkers()` and `classifySex()` avoid -- a marker only has to indicate one sex or the other, not be X- or Y-linked, or even chromosomal at all (see `?getSexMarkers` and `?classifySex` Details).
 
@@ -315,13 +314,13 @@ predictSex(
   input = sample_data,
   modality = "RNA",
   species = "human",
-  replicate_col = "donor_ID",
+  replicate_labels = "donor_ID",
   male_threshold = 2,
   female_threshold = 0.05
 )
 ```
 
-Each extractor also supports evidence gating -- forcing `sex = "insufficient_evidence"` rather than a confident-looking call when there isn't enough signal to trust the ratio:
+Each extractor also supports evidence gating -- forcing `predicted_sex = "insufficient_evidence"` rather than a confident-looking call when there isn't enough signal to trust the ratio:
 
 * ATAC: `min_total_signal`, `min_female_regions_detected`, `min_male_regions_detected` (all default loose/off -- tune against your own fragment-count distributions)
-* RNA-seq: `min_cells`, `min_library_size`, `min_male_genes`/`min_female_genes`, `min_total_genes_present`. `min_cells` (default 10) is automatically **not enforced** when every replicate has exactly one column mapped to it -- i.e. a bulk matrix, where "cells per replicate" isn't a meaningful concept at all -- so you don't need to remember to override it just because your input is bulk. `min_library_size` (default 0, off) is the RNA-seq analogue of ATAC's `min_total_signal`: a depth-based gate that applies equally to bulk and single-cell data, since sequencing depth is meaningful either way. `min_male_genes`/`min_female_genes` are a **dataset-wide presence** check (defaults 2 and 1) -- checked once, and about whether the marker genes exist as measured features (rows) at all, nothing to do with expression values. If too few marker genes of a class are present as rows, `extractRNA()` errors immediately: there's no signal to compute for that class on any sample without them. This is deliberately separate from `min_total_genes_present` (default 1), the **per-sample expression** gate -- given the marker rows are known to exist, does a specific sample show enough expression of them (male- and female-associated combined, not required from each independently) to trust its own score? Failing this doesn't stop anything; that sample's `sex` is labeled `"insufficient_evidence"` by `classifySex()` instead of a confident `"M"`/`"F"`/`"ambiguous"` call. The split exists specifically so a single-sex dataset -- where the marker genes are still present as measured features, just not expressed for the absent sex -- proceeds normally with no error and no per-sample penalty, while a dataset where the marker genes are missing entirely (wrong species, wrong gene-symbol convention) still fails loudly and immediately. See `?extractRNA` Details for the full reasoning.
+* RNA-seq: `min_cells`, `min_library_size`, `min_male_genes`/`min_female_genes`, `min_total_genes_present`. `min_cells` (default 10) is automatically **not enforced** when every replicate has exactly one column mapped to it -- i.e. a bulk matrix, where "cells per replicate" isn't a meaningful concept at all -- so you don't need to remember to override it just because your input is bulk. `min_library_size` (default 0, off) is the RNA-seq analogue of ATAC's `min_total_signal`: a depth-based gate that applies equally to bulk and single-cell data, since sequencing depth is meaningful either way. `min_male_genes`/`min_female_genes` are a **dataset-wide presence** check (defaults 2 and 1) -- checked once, and about whether the marker genes exist as measured features (rows) at all, nothing to do with expression values. If too few marker genes of a class are present as rows, `extractRNA()` errors immediately: there's no signal to compute for that class on any sample without them. This is deliberately separate from `min_total_genes_present` (default 1), the **per-sample expression** gate -- given the marker rows are known to exist, does a specific sample show enough expression of them (male- and female-associated combined, not required from each independently) to trust its own score? Failing this doesn't stop anything; that sample's `predicted_sex` is labeled `"insufficient_evidence"` by `classifySex()` instead of a confident `"M"`/`"F"`/`"ambiguous"` call. The split exists specifically so a single-sex dataset -- where the marker genes are still present as measured features, just not expressed for the absent sex -- proceeds normally with no error and no per-sample penalty, while a dataset where the marker genes are missing entirely (wrong species, wrong gene-symbol convention) still fails loudly and immediately. See `?extractRNA` Details for the full reasoning.

@@ -11,7 +11,7 @@ test_that("extractRNA computes correct CPM-based signal from a bulk matrix", {
   markers <- makeTestMarkers()
 
   output <- extractRNA(object = counts, markers = markers,
-                        replicate_col = colnames(counts))
+                        replicate_labels = colnames(counts))
 
   expected <- expectedRNASignal()
   expect_equal(output$sample, expected$sample)
@@ -23,7 +23,7 @@ test_that("extractRNA computes correct CPM-based signal from a bulk matrix", {
 })
 
 test_that("bulk matrix: min_cells gate is skipped automatically (n_cells = 1 everywhere)", {
-  # A bulk matrix with replicate_col = colnames(object) means every column
+  # A bulk matrix with replicate_labels = colnames(object) means every column
   # is a unique factor level, so n_cells is 1 for every sample -- this is
   # detected automatically, and the min_cells gate is skipped entirely
   # rather than failing every bulk sample by construction. min_total_genes_present
@@ -34,7 +34,7 @@ test_that("bulk matrix: min_cells gate is skipped automatically (n_cells = 1 eve
   markers <- makeTestMarkers()
 
   output <- extractRNA(object = counts, markers = markers,
-                        replicate_col = colnames(counts),
+                        replicate_labels = colnames(counts),
                         min_total_genes_present = 0)
 
   expect_equal(output$n_cells, rep(1L, 4))
@@ -50,13 +50,13 @@ test_that("min_library_size gate applies to bulk data (unlike min_cells)", {
   markers <- makeTestMarkers()
 
   output_pass <- extractRNA(object = counts, markers = markers,
-                             replicate_col = colnames(counts),
+                             replicate_labels = colnames(counts),
                              min_library_size = 500, min_total_genes_present = 0)
   expect_equal(output_pass$library_size, rep(1000, 4))
   expect_true(all(output_pass$evidence_ok))
 
   output_fail <- extractRNA(object = counts, markers = markers,
-                             replicate_col = colnames(counts),
+                             replicate_labels = colnames(counts),
                              min_library_size = 2000, min_total_genes_present = 0)
   expect_true(all(!output_fail$evidence_ok))
 })
@@ -66,7 +66,7 @@ test_that("bulk matrix passes evidence gating by default", {
   markers <- makeTestMarkers()
 
   output <- extractRNA(object = counts, markers = markers,
-                        replicate_col = colnames(counts))
+                        replicate_labels = colnames(counts))
 
   expect_equal(output$n_total_genes_present, c(2L, 2L, 1L, 1L))
   expect_true(all(output$evidence_ok))
@@ -80,7 +80,7 @@ test_that("dataset-wide presence check doesn't error when both classes are prese
   markers <- makeTestMarkers()
 
   expect_error(
-    extractRNA(object = counts, markers = markers, replicate_col = colnames(counts)),
+    extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
     NA
   )
 })
@@ -107,7 +107,7 @@ test_that("single-sex dataset (markers present as rows, just not expressed) proc
   )
   markers <- makeTestMarkers()
 
-  output <- extractRNA(object = counts, markers = markers, replicate_col = colnames(counts))
+  output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts))
 
   expect_equal(output$n_male_genes_present, rep(0L, 4))
   expect_equal(output$n_female_genes_present, rep(1L, 4))
@@ -131,7 +131,7 @@ test_that("dataset-wide check errors when a marker class is entirely missing as 
   markers <- makeTestMarkers()  # still references geneY1/geneY2, which aren't rows here
 
   expect_error(
-    extractRNA(object = counts, markers = markers, replicate_col = colnames(counts)),
+    extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
     "male-associated"
   )
 })
@@ -149,7 +149,7 @@ test_that("dataset-wide check errors when a marker class is entirely missing as 
   markers <- makeTestMarkers()  # still references geneX1, which isn't a row here
 
   expect_error(
-    extractRNA(object = counts, markers = markers, replicate_col = colnames(counts)),
+    extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
     "female-associated"
   )
 })
@@ -163,7 +163,7 @@ test_that("dataset-wide check is about row presence, not row count -- partial ma
   markers <- makeTestMarkers()
 
   expect_error(
-    extractRNA(object = counts_partial, markers = markers, replicate_col = colnames(counts_partial)),
+    extractRNA(object = counts_partial, markers = markers, replicate_labels = colnames(counts_partial)),
     "Only 1 of 2 male-associated"
   )
 })
@@ -178,7 +178,7 @@ test_that("min_total_genes_present catches per-sample total marker dropout", {
   counts["geneY2", "s1"] <- 0
   markers <- makeTestMarkers()
 
-  output <- extractRNA(object = counts, markers = markers, replicate_col = colnames(counts))
+  output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts))
 
   expect_equal(output$n_total_genes_present[output$sample == "s1"], 0L)
   expect_false(output$evidence_ok[output$sample == "s1"])
@@ -196,7 +196,7 @@ test_that("extractRNA aggregates a cell matrix into replicates correctly", {
   reps <- makeTestCellReplicates()
 
   output <- extractRNA(object = counts, markers = markers,
-                        replicate_col = reps, min_cells = 1)
+                        replicate_labels = reps, min_cells = 1)
 
   expected <- expectedRNASignalCell()
   expect_equal(output$sample, expected$sample)
@@ -217,13 +217,13 @@ test_that("min_cells gate still applies to real (non-bulk) aggregation", {
   markers <- makeTestMarkers()
   reps <- makeTestCellReplicates()
 
-  output_default <- extractRNA(object = counts, markers = markers, replicate_col = reps,
+  output_default <- extractRNA(object = counts, markers = markers, replicate_labels = reps,
                                 min_total_genes_present = 0)
   expect_equal(output_default$n_cells, c(2L, 2L))
   expect_true(all(!output_default$evidence_ok))  # blocked by n_cells (2 < 10)
 
   output_relaxed <- extractRNA(object = counts, markers = markers,
-                                replicate_col = reps, min_cells = 2,
+                                replicate_labels = reps, min_cells = 2,
                                 min_total_genes_present = 0)
   expect_true(all(output_relaxed$evidence_ok))
 })
@@ -232,19 +232,19 @@ test_that("min_cells gate still applies to real (non-bulk) aggregation", {
 # Errors
 # ---------------------------------------------------------------------------
 
-test_that("extractRNA errors clearly when replicate_col is missing", {
+test_that("extractRNA errors clearly when replicate_labels is missing", {
   counts <- makeTestCounts()
   expect_error(
     extractRNA(object = counts, markers = makeTestMarkers()),
-    "replicate_col is required"
+    "replicate_labels is required"
   )
 })
 
-test_that("extractRNA errors clearly when replicate_col length doesn't match", {
+test_that("extractRNA errors clearly when replicate_labels length doesn't match", {
   counts <- makeTestCounts()
   expect_error(
     extractRNA(object = counts, markers = makeTestMarkers(),
-               replicate_col = c("a", "b")),
+               replicate_labels = c("a", "b")),
     "must have length ncol"
   )
 })
@@ -254,7 +254,7 @@ test_that("extractRNA errors clearly when no marker genes are present", {
   bad_markers <- tibble::tibble(gene = c("notReal1", "notReal2"), class = c("male", "female"))
   expect_error(
     extractRNA(object = counts, markers = bad_markers,
-               replicate_col = colnames(counts)),
+               replicate_labels = colnames(counts)),
     "None of the marker genes were found"
   )
 })
@@ -277,7 +277,7 @@ test_that("extractRNA works with SingleCellExperiment input", {
   )
 
   output <- extractRNA(object = object, markers = makeTestMarkers(),
-                        replicate_col = "replicate", min_cells = 1)
+                        replicate_labels = "replicate", min_cells = 1)
 
   expected <- expectedRNASignalCell()
   expect_equal(output$sample, expected$sample)
@@ -300,7 +300,7 @@ test_that("extractRNA works with Seurat input", {
   )
 
   output <- extractRNA(object = object, markers = makeTestMarkers(),
-                        replicate_col = "replicate", min_cells = 1)
+                        replicate_labels = "replicate", min_cells = 1)
 
   expected <- expectedRNASignalCell()
   expect_equal(output$sample, expected$sample)
@@ -334,7 +334,7 @@ test_that("extractRNA works with a BPCells-backed Seurat object", {
   )
 
   output <- extractRNA(object = object, markers = makeTestMarkers(),
-                        replicate_col = "replicate", min_cells = 1)
+                        replicate_labels = "replicate", min_cells = 1)
 
   expected <- expectedRNASignalCell()
   expect_equal(output$sample, expected$sample)
@@ -343,16 +343,16 @@ test_that("extractRNA works with a BPCells-backed Seurat object", {
   expect_equal(output$n_cells, expected$n_cells)
 })
 
-test_that("extractRNA respects an explicit replicate_col vector for Seurat input", {
+test_that("extractRNA respects an explicit replicate_labels vector for Seurat input", {
   testthat::skip_if_not_installed("Seurat")
 
   counts <- makeTestCellCounts()
   object <- suppressWarnings(Seurat::CreateSeuratObject(counts = counts))
 
-  # replicate_col supplied directly as a vector rather than a metadata
+  # replicate_labels supplied directly as a vector rather than a metadata
   # column name -- should work identically.
   output <- extractRNA(object = object, markers = makeTestMarkers(),
-                        replicate_col = makeTestCellReplicates(), min_cells = 1)
+                        replicate_labels = makeTestCellReplicates(), min_cells = 1)
 
   expect_equal(output$sample, c("rep1", "rep2"))
 })
@@ -369,15 +369,15 @@ test_that("extractRNA respects an explicit replicate_col vector for Seurat input
 test_that(".getMatrix dispatches a plain matrix to .getMatrix.matrix", {
   counts <- makeTestCounts()
   output <- seq2sex:::.getMatrix(object = counts, markers = makeTestMarkers(),
-                                  replicate_col = colnames(counts))
+                                  replicate_labels = colnames(counts))
   expect_equal(output$sample, expectedRNASignal()$sample)
 })
 
-test_that(".pseudobulkMatrix errors informatively when replicate_col is NULL", {
+test_that(".pseudobulkMatrix errors informatively when replicate_labels is NULL", {
   counts <- makeTestCounts()
   expect_error(
     seq2sex:::.pseudobulkMatrix(counts, NULL, makeTestMarkers()$gene),
-    "replicate_col is required"
+    "replicate_labels is required"
   )
 })
 

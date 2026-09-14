@@ -24,20 +24,10 @@ build-independent, though still species-specific).}
 a tibble of reference markers. Column layout depends on assay:
 \itemize{
 \item \code{RNA}:  \code{gene}, \code{class} (\code{"female"} or \code{"male"})
-\item \code{ATAC}: \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"},
-inferred from \code{chrom}; the bed file is expected to contain only
-chrX/chrY regions -- no autosomal control region is used, see
-package README)
-\item \code{WGS}:  \code{chrom}, \code{class} (\code{"female"}, \code{"male"}, or \code{"autosome_control"})
+\item \code{ATAC}: \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"})
+\item \code{WGS}:  \code{chrom}, \code{class} (\code{"female"} or \code{"male"})
 }
-
-\code{class} values are \code{"female"}/\code{"male"}, not \code{"x"}/\code{"y"} -- a marker
-doesn't have to be X- or Y-linked to be informative for sex
-classification, so the label describes what it indicates rather than
-its chromosome.
 }
 \description{
-Markers are shipped as flat files under \verb{inst/extdata/markers/} rather
-than hardcoded in R -- adding a species or genome build should never
-require touching extractor or classifier code, only adding a file here.
+Default markers are shipped as flat files under \verb{inst/extdata/markers/}.
 }

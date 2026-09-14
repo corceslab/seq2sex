@@ -1,25 +1,22 @@
 #' Check that required external command-line tools are on PATH
 #'
-#' ATAC and WGS extraction shell out to bedtools/tabix/samtools rather than
-#' reimplementing region counting in R -- see the package README for why.
-#' This gives a clear, actionable error instead of a cryptic `system2`
-#' failure when a tool is missing.
+#' ATAC and WGS extraction shell out to bedtools/tabix/samtools. This gives an 
+#' error when a tool is missing.
 #'
-#' @param modality one of `"ATAC"`, `"WGS"`. (`"RNA"` has no external
-#'   dependencies -- it's pure R.)
+#' @param modality one of `"ATAC"`, `"WGS"`.
 #'
 #' @return invisibly `TRUE` if all required tools are found; errors otherwise.
 #' @export
 checkDependencies <- function(modality = c("ATAC", "WGS")) {
   modality <- match.arg(modality)
-
+  
   required <- switch(modality,
-    ATAC = c("bedtools", "tabix"),
-    WGS  = c("samtools")
+                     ATAC = c("bedtools", "tabix"),
+                     WGS  = c("samtools")
   )
-
+  
   missing <- required[Sys.which(required) == ""]
-
+  
   if (length(missing) > 0) {
     stop(
       "Required external tool(s) not found on PATH: ", paste(missing, collapse = ", "), ".\n",
@@ -30,6 +27,6 @@ checkDependencies <- function(modality = c("ATAC", "WGS")) {
       call. = FALSE
     )
   }
-
+  
   invisible(TRUE)
 }

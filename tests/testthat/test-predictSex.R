@@ -24,17 +24,17 @@ test_that("predictSex applies female_markers/male_markers for RNA end-to-end", {
     input = counts,
     modality = "RNA",
     species = "human",
-    replicate_col = colnames(counts),
+    replicate_labels = colnames(counts),
     male_markers = c("geneY1", "geneY2"),
     female_markers = c("geneX1")
   )
 
   expect_equal(results$sample, c("s1", "s2", "s3", "s4"))
-  expect_true(all(c("male_signal", "female_signal", "ratio", "sex") %in% names(results)))
+  expect_true(all(c("male_signal", "female_signal", "ratio", "predicted_sex") %in% names(results)))
   # s1/s2 are male-like (high male-associated signal, none female) in this
   # fixture; s3/s4 are the reverse -- see helper-test-data.R.
-  expect_equal(results$sex[results$sample %in% c("s1", "s2")], c("M", "M"))
-  expect_equal(results$sex[results$sample %in% c("s3", "s4")], c("F", "F"))
+  expect_equal(results$predicted_sex[results$sample %in% c("s1", "s2")], c("M", "M"))
+  expect_equal(results$predicted_sex[results$sample %in% c("s3", "s4")], c("F", "F"))
 })
 
 test_that("predictSex: overriding only one side keeps the shipped default for the other class", {
@@ -50,7 +50,7 @@ test_that("predictSex: overriding only one side keeps the shipped default for th
       input = counts,
       modality = "RNA",
       species = "human",
-      replicate_col = colnames(counts),
+      replicate_labels = colnames(counts),
       male_markers = c("geneY1", "geneY2")
     ),
     "female-associated"
@@ -91,10 +91,10 @@ test_that(".overrideMarkers keeps shipped rows for the class not supplied (RNA)"
 # .overrideMarkers() -- WGS shape
 # ---------------------------------------------------------------------------
 
-test_that(".overrideMarkers builds correct rows for WGS and preserves autosome_control", {
+test_that(".overrideMarkers builds correct rows for WGS when both sides are supplied", {
   shipped <- tibble::tibble(
-    chrom = c("chrX", "chrY", "chr1", "chr2"),
-    class = c("female", "male", "autosome_control", "autosome_control")
+    chrom = c("chrX", "chrY"),
+    class = c("female", "male")
   )
 
   overridden <- seq2sex:::.overrideMarkers(
@@ -104,8 +104,9 @@ test_that(".overrideMarkers builds correct rows for WGS and preserves autosome_c
 
   expect_setequal(overridden$chrom[overridden$class == "female"], "chrX_custom")
   expect_setequal(overridden$chrom[overridden$class == "male"], "chrY_custom")
-  # autosome_control rows are not classification markers -- always preserved
-  expect_setequal(overridden$chrom[overridden$class == "autosome_control"], c("chr1", "chr2"))
+  # No third class exists anymore -- overriding both sides should leave
+  # exactly these two rows, nothing else passed through
+  expect_equal(nrow(overridden), 2)
 })
 
 # ---------------------------------------------------------------------------
@@ -159,4 +160,140 @@ test_that(".overrideMarkers errors when a marker appears in both female_markers 
                                 male_markers = c("sharedGene")),
     "both female_markers and male_markers"
   )
+})
+
+# ---------------------------------------------------------------------------
+# predictSex()'s reported_sex / sex_mismatch check
+# ---------------------------------------------------------------------------
+#
+# NOTE: the docs for .addSexMismatch() describe a "replicate_labels wasn't
+# supplied" error for the metadata-column-name path. That path turns out
+# to be unreachable in practice for modality = "RNA": extractRNA()'s own
+# .pseudobulkMatrix() already requires replicate_labels and errors first,
+# before predictSex() ever reaches .addSexMismatch(). Left as a defensive
+# check in the code (harmless, and future-proofs against extractRNA()
+# someday making replicate_labels optional), but there's no test for it here
+# since there's no way to construct that scenario without hitting the
+# earlier, unrelated error instead.
+
+test_that("predictSex adds no reported_sex/sex_mismatch columns when reported_sex is omitted", {
+  counts <- makeTestCounts()
+  results <- predictSex(
+    input = counts, modality = "RNA", species = "human",
+    replicate_labels = colnames(counts),
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
+  )
+  expect_false("reported_sex" %in% names(results))
+  expect_false("sex_mismatch" %in% names(results))
+})
+
+test_that("predictSex flags a mismatch with an unnamed reported_sex vector, aligned by position", {
+  counts <- makeTestCounts()
+  # s1/s2 predicted M, s3/s4 predicted F (see helper-test-data.R) -- flip
+  # s2's reported value on purpose to create one deliberate mismatch.
+  results <- predictSex(
+    input = counts, modality = "RNA", species = "human",
+    replicate_labels = colnames(counts),
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    reported_sex = c("M", "F", "F", "F")
+  )
+
+  expect_equal(results$reported_sex, c("M", "F", "F", "F"))
+  expect_equal(results$sex_mismatch, c(FALSE, TRUE, FALSE, FALSE))
+})
+
+test_that("predictSex errors when an unnamed reported_sex vector's length doesn't match the output", {
+  counts <- makeTestCounts()
+  expect_error(
+    predictSex(
+      input = counts, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts),
+      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+      reported_sex = c("M", "F")
+    ),
+    "same length as the output"
+  )
+})
+
+test_that("predictSex matches a named reported_sex vector by sample, regardless of order", {
+  counts <- makeTestCounts()
+  results <- predictSex(
+    input = counts, modality = "RNA", species = "human",
+    replicate_labels = colnames(counts),
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    reported_sex = c(s3 = "F", s1 = "M", s4 = "F", s2 = "M")
+  )
+
+  expect_equal(results$reported_sex, c("M", "M", "F", "F"))
+  expect_true(all(!results$sex_mismatch))
+})
+
+test_that("predictSex normalizes lenient reported_sex spellings for comparison, but stores them as-given", {
+  counts <- makeTestCounts()
+  results <- predictSex(
+    input = counts, modality = "RNA", species = "human",
+    replicate_labels = colnames(counts),
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    reported_sex = c("male", "male", "female", "female")
+  )
+
+  expect_equal(results$reported_sex, c("male", "male", "female", "female"))
+  expect_true(all(!results$sex_mismatch))
+})
+
+test_that("predictSex marks sex_mismatch NA, not TRUE, when the call is insufficient_evidence", {
+  # Zero out both male markers for s1 specifically -- total marker dropout
+  # for that one sample (see test-extractRNA.R for the same pattern).
+  counts <- makeTestCounts()
+  counts["geneY1", "s1"] <- 0
+  counts["geneY2", "s1"] <- 0
+
+  results <- predictSex(
+    input = counts, modality = "RNA", species = "human",
+    replicate_labels = colnames(counts),
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    reported_sex = c("M", "M", "F", "F")
+  )
+
+  expect_equal(results$predicted_sex[results$sample == "s1"], "insufficient_evidence")
+  expect_true(is.na(results$sex_mismatch[results$sample == "s1"]))
+  # Unaffected samples still get a real TRUE/FALSE
+  expect_false(is.na(results$sex_mismatch[results$sample == "s2"]))
+})
+
+test_that("predictSex resolves reported_sex from a Seurat metadata column, collapsed to one value per replicate", {
+  testthat::skip_if_not_installed("Seurat")
+
+  counts <- makeTestCellCounts()
+  reps <- makeTestCellReplicates()  # c("rep1", "rep1", "rep2", "rep2")
+  reported <- c("M", "M", "F", "F")  # constant within each replicate
+
+  object <- suppressWarnings(
+    Seurat::CreateSeuratObject(
+      counts = counts,
+      meta.data = data.frame(replicate = reps, reported = reported,
+                              row.names = colnames(counts))
+    )
+  )
+
+  results <- predictSex(
+    input = object, modality = "RNA", species = "human",
+    replicate_labels = "replicate", min_cells = 1,
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    reported_sex = "reported"
+  )
+
+  expect_equal(results$reported_sex, c("M", "F"))
+  expect_equal(results$predicted_sex, c("M", "F"))
+  expect_true(all(!results$sex_mismatch))
+})
+
+test_that(".addSexMismatch marks sex_mismatch NA for ambiguous/insufficient_evidence calls (direct)", {
+  output <- tibble::tibble(sample = c("a", "b", "c"), predicted_sex = c("M", "ambiguous", "insufficient_evidence"))
+
+  out2 <- seq2sex:::.addSexMismatch(output, input = NULL, modality = "RNA",
+                                     reported_sex = c("M", "F", "M"))
+
+  expect_equal(out2$reported_sex, c("M", "F", "M"))
+  expect_equal(out2$sex_mismatch, c(FALSE, NA, NA))
 })

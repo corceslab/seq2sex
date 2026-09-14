@@ -14,11 +14,9 @@ classifySex(
 )
 }
 \arguments{
-\item{male_signal}{numeric vector of male-associated signal (counts, CPM,
-depth -- whatever units the extractor produced).}
+\item{male_signal}{numeric vector of male-associated signal.}
 
-\item{female_signal}{numeric vector of female-associated signal, same
-units and same length as \code{male_signal}.}
+\item{female_signal}{numeric vector of female-associated signal.}
 
 \item{pseudocount}{numeric added to numerator and denominator before
 taking the ratio, to avoid division by zero / instability at low
@@ -30,44 +28,17 @@ signal. Default 1 (matches both the original ATAC and RNA-seq scripts).}
 strictly between \code{female_threshold} and \code{male_threshold} are
 \code{"ambiguous"}.}
 
-\item{evidence_ok}{logical, recycled to \code{length(male_signal)}. \code{FALSE}
-forces \code{sex = "insufficient_evidence"} regardless of the ratio,
-letting extractors gate on modality-specific minimums (e.g. minimum
-cells, minimum markers detected, minimum read depth) without touching
-this function. Computation still proceeds normally either way --
-\code{ratio} is always computed -- only the label changes.}
+\item{evidence_ok}{logical, for internal use when function is run within
+\code{predictSex()}.}
 }
 \value{
 a tibble with columns \code{male_signal}, \code{female_signal}, \code{ratio},
-\code{sex} (one of \code{"M"}, \code{"F"}, \code{"ambiguous"}, or \code{"insufficient_evidence"}),
-and \code{evidence_ok}.
+\code{predicted_sex} (one of \code{"M"}, \code{"F"}, \code{"ambiguous"}, or
+\code{"insufficient_evidence"}), and \code{evidence_ok}.
 }
 \description{
-This is the one function every modality (ATAC, RNA-seq, WGS) shares.
-Extractors differ (fragment counts, gene expression, read depth) but all
-of them boil down to "how much male-associated signal vs. female-associated
-signal", so the ratio-and-threshold logic lives here exactly once.
-}
-\details{
-Different modalities may legitimately want different thresholds
-(fragment-count ratios and CPM ratios don't necessarily have the same
-dynamic range) -- that's expected, and is handled by \code{predictSex()}
-passing modality-specific defaults into this same function. What should
-NOT differ across modalities is the shape of the decision rule itself;
-if you find yourself writing a second ratio-threshold implementation
-for a new modality, that's a sign it should route through this one
-instead.
-
-\strong{\code{"ambiguous"} and \code{"insufficient_evidence"} are different failure
-modes, not synonyms.} \code{"ambiguous"} means there was enough evidence to
-trust the ratio, but the ratio itself landed in the inconclusive zone
-between the two thresholds. \code{"insufficient_evidence"} means the
-opposite: regardless of what the ratio says, there wasn't enough
-signal (per whatever \code{evidence_ok} gate the calling extractor applied)
-to trust it at all. Since this function still computes \code{ratio} in both
-cases, callers who want to see what the ratio \emph{would have} suggested,
-evidence gate aside, can always read it directly from the \code{ratio}
-column.
+Shared function across every modality (ATAC, RNA, WGS) to compare how much
+male-associated signal vs. female-associated signal there is.
 }
 \examples{
 classifySex(male_signal = c(500, 2, 0), female_signal = c(10, 800, 5))

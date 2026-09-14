@@ -25,7 +25,7 @@ predictSexBatch(
 \item{apply_fun}{mapping function, default \code{lapply}.}
 
 \item{...}{passed through to the modality-specific extractor (e.g.
-\code{replicate_col}/\code{use_assay}/\code{min_cells} for RNA).}
+\code{replicate_labels}/\code{use_assay}/\code{min_cells} for RNA).}
 }
 \description{
 Convenience wrapper for the two file-based modalities. Each file is

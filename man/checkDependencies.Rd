@@ -7,15 +7,12 @@
 checkDependencies(modality = c("ATAC", "WGS"))
 }
 \arguments{
-\item{modality}{one of \code{"ATAC"}, \code{"WGS"}. (\code{"RNA"} has no external
-dependencies -- it's pure R.)}
+\item{modality}{one of \code{"ATAC"}, \code{"WGS"}.}
 }
 \value{
 invisibly \code{TRUE} if all required tools are found; errors otherwise.
 }
 \description{
-ATAC and WGS extraction shell out to bedtools/tabix/samtools rather than
-reimplementing region counting in R -- see the package README for why.
-This gives a clear, actionable error instead of a cryptic \code{system2}
-failure when a tool is missing.
+ATAC and WGS extraction shell out to bedtools/tabix/samtools. This gives an
+error when a tool is missing.
 }
