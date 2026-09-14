@@ -39,6 +39,47 @@
   )
 }
 
+# ATAC signal summary, one row per replicate ---------------------------
+#
+# Internal helper for extractATAC()'s cell_metadata path. Same logic as
+# .summariseATAC() above, just grouped by replicate_label instead of
+# collapsing every fragment into one row. hits is one row per
+# fragment-region overlap that survived the barcode join to cell_metadata
+# (barcode, region_id, class, replicate_label).
+
+.summariseATACByReplicate <- function(hits,
+                                      replicate_labels,
+                                      min_total_signal,
+                                      min_female_regions_detected,
+                                      min_male_regions_detected) {
+  rows <- lapply(replicate_labels, function(rep) {
+    sub <- hits[hits$replicate_label == rep, , drop = FALSE]
+
+    male_signal <- sum(sub$class == "male")
+    female_signal <- sum(sub$class == "female")
+    total_signal <- male_signal + female_signal
+
+    n_female_regions_detected <- length(unique(sub$region_id[sub$class == "female"]))
+    n_male_regions_detected <- length(unique(sub$region_id[sub$class == "male"]))
+
+    evidence_ok <- total_signal >= min_total_signal &
+      n_female_regions_detected >= min_female_regions_detected &
+      n_male_regions_detected >= min_male_regions_detected
+
+    tibble::tibble(
+      sample = rep,
+      male_signal = male_signal,
+      female_signal = female_signal,
+      total_signal = total_signal,
+      n_female_regions_detected = n_female_regions_detected,
+      n_male_regions_detected = n_male_regions_detected,
+      evidence_ok = evidence_ok
+    )
+  })
+
+  dplyr::bind_rows(rows)
+}
+
 # RNA-seq signal summary + per-object-type matrix builders ---------------------------
 #
 # Internal helpers for extractRNA(). .summariseRNA() is the shared step every

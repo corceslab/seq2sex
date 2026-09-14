@@ -8,6 +8,7 @@ extractATAC(
   frag_file,
   markers,
   sample_name = NULL,
+  cell_metadata = NULL,
   min_total_signal = 0,
   min_female_regions_detected = 1,
   min_male_regions_detected = 1
@@ -22,7 +23,33 @@ extractATAC(
 
 \item{sample_name}{sample identifier for the output; defaults to
 \code{frag_file}'s basename with \code{.tsv.gz} stripped (matches the original
-script's prefix convention).}
+script's prefix convention). Must be \code{NULL} when \code{cell_metadata} is
+supplied -- see below.}
+
+\item{cell_metadata}{optional data frame for a \strong{pooled, multi-donor}
+fragment file (e.g. a \verb{cellranger-atac aggr}-aggregated file, as
+CellxGene ATAC datasets typically are) -- splits that one file's
+fragments into one pseudobulked row per donor/replicate, mirroring
+\code{extractRNA()}'s \code{replicate_labels} pseudobulking for a single-cell
+object. Required columns:
+\itemize{
+\item \code{barcode}: cell barcode, exactly as it appears in the fragment
+file's own barcode column.
+\item \code{replicate_label}: which output row (donor, sample, etc.)
+that barcode belongs to.
+}
+Optional column:
+\itemize{
+\item \code{reported_sex}: a known/reported sex per barcode, collapsed to
+one value per \code{replicate_label} (first value seen) and returned as
+a \code{reported_sex} column. \code{predictSex()} picks this up automatically
+to compute \code{sex_mismatch}, the same as passing \code{reported_sex} to it
+directly.
+}
+Barcodes present in the fragment file but absent from \code{cell_metadata}
+(e.g. cells that didn't pass QC) are silently dropped, not counted
+toward any replicate. Every \code{replicate_label} in \code{cell_metadata}
+appears in the output, even one with zero overlapping fragments.}
 
 \item{min_total_signal}{minimum total fragments across all female+male
 regions combined to trust a score (depth gate). Default 0 (off) -- the
@@ -33,9 +60,12 @@ of individual female/male regions (out of however many are in \code{markers})
 with nonzero coverage to trust a score. Defaults: 1 and 1.}
 }
 \value{
-a one-row tibble: \code{sample}, \code{male_signal}, \code{female_signal} (summed
-fragment counts), \code{total_signal}, \code{n_female_regions_detected},
-\code{n_male_regions_detected}, \code{evidence_ok}.
+Without \code{cell_metadata}: a one-row tibble. With \code{cell_metadata}:
+one row per unique \code{replicate_label}. Columns: \code{sample}, \code{male_signal},
+\code{female_signal} (summed fragment counts), \code{total_signal},
+\code{n_female_regions_detected}, \code{n_male_regions_detected}, \code{evidence_ok},
+and (with \code{cell_metadata}, if it has a \code{reported_sex} column)
+\code{reported_sex}.
 }
 \description{
 Extract male-associated/female-associated signal from an ATAC fragment file.

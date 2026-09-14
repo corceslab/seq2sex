@@ -65,14 +65,20 @@ as usual (a metadata column name, or a vector of replicate labels).
 For \code{"ATAC"}/\code{"WGS"}, overrides the sample identifier that would
 otherwise be derived from each file's name: a single value for a
 single \code{input}, or a vector the same length as \code{input} (in the same
-order) for batch mode.}
+order) for batch mode. Leave \code{NULL} when using ATAC's \code{cell_metadata}
+(passed via \code{...}) -- that produces multiple output rows from one
+file, so there's no single name to assign; see \code{extractATAC()}.}
 
 \item{n_cores}{batch mode only (\code{"ATAC"}/\code{"WGS"} with a vector
 \code{input}): number of cores to parallelize across via
 \code{pbmcapply::pbmclapply()}. Default \code{1} (serial). Ignored otherwise.}
 
-\item{...}{passed through to the modality-specific extractor (e.g.
-\code{use_assay}/\code{min_cells} for RNA).}
+\item{...}{passed through to the modality-specific extractor -- e.g.
+\code{use_assay}/\code{min_cells} for RNA, or \code{cell_metadata} for ATAC (splits
+one pooled, multi-donor fragment file into one row per donor; see
+\code{extractATAC()}). If \code{cell_metadata} has a \code{reported_sex} column,
+\code{sex_mismatch} is computed from it automatically, the same as passing
+\code{reported_sex} directly.}
 }
 \value{
 a list, mirroring permuteDE's \code{runDE()}:

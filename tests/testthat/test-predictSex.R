@@ -491,3 +491,80 @@ test_that("predictSex batch mode resolves markers once per call, not once per fi
 
   expect_equal(call_count, 1)
 })
+
+# ---------------------------------------------------------------------------
+# predictSex() auto-detecting a reported_sex column baked into the
+# extractor's output (extractATAC()'s cell_metadata path)
+# ---------------------------------------------------------------------------
+#
+# extractATAC()'s cell_metadata path needs real bedtools/tabix and a real
+# pooled fragment file, so extractATAC() itself is mocked here -- this
+# tests .predictSexOne()'s auto-detection logic specifically, not the
+# extraction itself (covered separately, at the validation level, in
+# test-extractATAC.R).
+
+test_that("predictSex auto-detects a reported_sex column baked into extractATAC()'s output", {
+  testthat::local_mocked_bindings(
+    extractATAC = function(...) {
+      tibble::tibble(
+        sample = c("donor1", "donor2"),
+        male_signal = c(500, 1),
+        female_signal = c(10, 500),
+        reported_sex = c("F", "F")
+      )
+    },
+    .package = "seq2sex"
+  )
+
+  output <- predictSex(
+    input = "pooled.frag.tsv.gz", modality = "ATAC", species = "human", genome_build = "hg38"
+  )
+
+  # donor1: reported F, predicted M (ratio ~45.5 clears ATAC's 0.5 male_threshold) -- mismatch
+  # donor2: reported F, predicted F (ratio ~0.004) -- concordant
+  expect_equal(output$results$reported_sex, c("F", "F"))
+  expect_equal(output$results$sex_mismatch, c(TRUE, FALSE))
+})
+
+test_that("predictSex's own reported_sex argument overrides a baked-in reported_sex column", {
+  testthat::local_mocked_bindings(
+    extractATAC = function(...) {
+      tibble::tibble(
+        sample = c("donor1", "donor2"),
+        male_signal = c(500, 1),
+        female_signal = c(10, 500),
+        reported_sex = c("F", "F")
+      )
+    },
+    .package = "seq2sex"
+  )
+
+  output <- predictSex(
+    input = "pooled.frag.tsv.gz", modality = "ATAC", species = "human", genome_build = "hg38",
+    reported_sex = c("M", "F")
+  )
+
+  expect_equal(output$results$reported_sex, c("M", "F"))
+  expect_equal(output$results$sex_mismatch, c(FALSE, FALSE))
+})
+
+test_that("predictSex drops the extractor's raw reported_sex column, leaving only the resolved one", {
+  testthat::local_mocked_bindings(
+    extractATAC = function(...) {
+      tibble::tibble(
+        sample = c("donor1"),
+        male_signal = 500,
+        female_signal = 10,
+        reported_sex = "F"
+      )
+    },
+    .package = "seq2sex"
+  )
+
+  output <- predictSex(
+    input = "pooled.frag.tsv.gz", modality = "ATAC", species = "human", genome_build = "hg38"
+  )
+
+  # Exactly one reported_sex column -- not duplicated by binding it twice
+  expect_equal(sum(names(output$results) == "reported_sex"), 1)
+})

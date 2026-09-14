@@ -42,12 +42,18 @@
 #'   For `"ATAC"`/`"WGS"`, overrides the sample identifier that would
 #'   otherwise be derived from each file's name: a single value for a
 #'   single `input`, or a vector the same length as `input` (in the same
-#'   order) for batch mode.
+#'   order) for batch mode. Leave `NULL` when using ATAC's `cell_metadata`
+#'   (passed via `...`) -- that produces multiple output rows from one
+#'   file, so there's no single name to assign; see `extractATAC()`.
 #' @param n_cores batch mode only (`"ATAC"`/`"WGS"` with a vector
 #'   `input`): number of cores to parallelize across via
 #'   `pbmcapply::pbmclapply()`. Default `1` (serial). Ignored otherwise.
-#' @param ... passed through to the modality-specific extractor (e.g.
-#'   `use_assay`/`min_cells` for RNA).
+#' @param ... passed through to the modality-specific extractor -- e.g.
+#'   `use_assay`/`min_cells` for RNA, or `cell_metadata` for ATAC (splits
+#'   one pooled, multi-donor fragment file into one row per donor; see
+#'   `extractATAC()`). If `cell_metadata` has a `reported_sex` column,
+#'   `sex_mismatch` is computed from it automatically, the same as passing
+#'   `reported_sex` directly.
 #'
 #' @return a list, mirroring permuteDE's `runDE()`:
 #'   \describe{
@@ -204,6 +210,17 @@ predictSex <- function(input,
     WGS  = extractWGS(input, markers, sample_name = replicate_labels, ...),
     RNA  = extractRNA(object = input, markers = markers, replicate_labels = replicate_labels, ...)
   )
+
+  # ATAC's cell_metadata path (pooled multi-donor fragment files) can bake
+  # a reported_sex column directly into the extractor's own output,
+  # already collapsed to one value per replicate. If the caller didn't
+  # ALSO pass reported_sex explicitly, treat that baked-in column as if
+  # they had, so sex_mismatch still gets computed -- an explicit
+  # reported_sex argument always wins if both are supplied.
+  if (is.null(reported_sex) && "reported_sex" %in% names(signal)) {
+    reported_sex <- stats::setNames(signal$reported_sex, signal$sample)
+    signal$reported_sex <- NULL
+  }
 
   evidence_ok <- if (!is.null(signal[["evidence_ok"]])) signal[["evidence_ok"]] else TRUE
 
