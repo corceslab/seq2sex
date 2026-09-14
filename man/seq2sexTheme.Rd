@@ -22,36 +22,27 @@ seq2sexTheme(
 )
 }
 \arguments{
-\item{color}{Color of text and lines of the plot.}
+\item{color}{Color of text and lines.}
 
-\item{base_size}{The size of the font for the axis labels.}
+\item{base_size}{Base font size.}
 
-\item{base_line_linewidth}{The line width for most lines.}
+\item{base_line_linewidth, base_rect_linewidth}{Base line/border widths.}
 
-\item{base_rect_linewidth}{The line width for rectangular boxes.}
+\item{axis_title_size, plot_title_size}{Font sizes for axis/plot titles.}
 
-\item{axis_title_size}{The font size of the axis title.}
+\item{plot_margin_cm}{Plot margin, in cm.}
 
-\item{plot_title_size}{The font size of the plot title.}
+\item{legend_text_size}{Legend font size.}
 
-\item{plot_margin_cm}{The margin around the plot in centimeters.}
+\item{legend_position}{Legend placement.}
 
-\item{legend_text_size}{Font size for legend text.}
+\item{legend_title_hjust, legend_title_vjust}{Legend title justification.}
 
-\item{legend_position}{The placement of the legend in the plot.}
+\item{axis_tick_length_mm}{Axis tick length, in mm.}
 
-\item{legend_title_hjust}{Left-right justification of legend title.}
-
-\item{legend_title_vjust}{Top-bottom justification of legend title.}
-
-\item{axis_tick_length_mm}{Axis tick length in mm.}
-
-\item{rotate_x_axis_text_90}{Whether to rotate x-axis text by 90 degrees.}
-
-\item{rotate_y_axis_text_90}{Whether to rotate y-axis text by 90 degrees.}
+\item{rotate_x_axis_text_90, rotate_y_axis_text_90}{Rotate axis text 90 degrees.}
 }
 \description{
 The ggplot2 theme used across seq2sex's plotting functions. Ported
-directly from \code{permuteDEtheme()} in permuteDE -- same visual style
-across the lab's packages, not a from-scratch design.
+directly from \code{permuteDEtheme()} in permuteDE.
 }

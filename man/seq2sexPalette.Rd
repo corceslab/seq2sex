@@ -2,7 +2,7 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{seq2sexPalette}
 \alias{seq2sexPalette}
-\title{Default color palette for seq2sex sex categories}
+\title{Color palette for seq2sex sex categories}
 \usage{
 seq2sexPalette()
 }
@@ -10,11 +10,9 @@ seq2sexPalette()
 a named character vector of hex colors.
 }
 \description{
-A small, fixed, named palette covering the exact label set
-\code{classifySex()} produces (\code{"M"}, \code{"F"}, \code{"ambiguous"},
-\code{"insufficient_evidence"}), used as the default fill scale in
-\code{plotSexRatio()} and \code{plotMarkerGenes()}. Unlike permuteDE's
-\code{permuteDEpalette()}, this doesn't generate arbitrary-length discrete
-palettes -- seq2sex only ever needs to color a fixed, small set of sex
-categories, so a generic many-category generator isn't useful here.
+Fixed palette covering every label \code{classifySex()}, \code{plotSexRatio()},
+\code{plotSexSignal()}, and \code{plotMarkerGenes()} can produce -- including
+\code{"mismatch"}, used whenever both predicted and reported sex are
+available and disagree. Mismatch direction isn't colored separately;
+it's spelled out in each plot's subtitle instead.
 }

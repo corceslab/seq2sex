@@ -31,30 +31,24 @@ test_that("seq2sexTheme supports axis text rotation", {
 })
 
 # ---------------------------------------------------------------------------
-# seq2sexPalette / seq2sexMismatchPalette
+# seq2sexPalette
 # ---------------------------------------------------------------------------
 
-test_that("seq2sexPalette returns the fixed sex-category palette", {
+test_that("seq2sexPalette returns the fixed 5-category palette", {
   pal <- seq2sexPalette()
 
   expect_type(pal, "character")
-  expect_length(pal, 4)
-  expect_named(pal, c("M", "F", "ambiguous", "insufficient_evidence"))
-  # "grey60" isn't hex, so only check the three that are
-  expect_true(all(grepl("^#[0-9A-Fa-f]{6}$", pal[c("M", "F", "ambiguous")])))
+  expect_length(pal, 5)
+  expect_named(pal, c("M", "F", "ambiguous", "insufficient_evidence", "mismatch"))
+  expect_true(all(grepl("^#[0-9A-Fa-f]{6}$", pal)))
 })
 
-test_that("seq2sexMismatchPalette extends seq2sexPalette with a single mismatch category", {
-  base_pal <- seq2sexPalette()
-  pal <- seq2sexMismatchPalette()
+test_that("seq2sexPalette returns the specific requested hex values", {
+  pal <- seq2sexPalette()
 
-  expect_type(pal, "character")
-  expect_length(pal, 5)
-  expect_named(pal, c(names(base_pal), "mismatch"))
-  # Base categories are identical to seq2sexPalette()'s own values, not
-  # redefined separately
-  expect_equal(pal[names(base_pal)], base_pal)
-  expect_true(grepl("^#[0-9A-Fa-f]{6}$", pal["mismatch"]))
+  expect_equal(pal[["M"]], "#00B3EA")
+  expect_equal(pal[["F"]], "#FF7190")
+  expect_equal(pal[["insufficient_evidence"]], "#BBBBBB")
 })
 
 # ---------------------------------------------------------------------------
@@ -154,6 +148,48 @@ test_that(".mismatchCategory falls back to reported sex alone when predicted is 
 test_that(".mismatchCategory falls back to predicted sex alone when reported is NULL", {
   cat <- seq2sex:::.mismatchCategory(predicted = c("M", "F", "ambiguous"), reported = NULL)
   expect_equal(cat, c("M", "F", "ambiguous"))
+})
+
+# ---------------------------------------------------------------------------
+# .orderByCategoryPriority (shared internal helper)
+# ---------------------------------------------------------------------------
+
+test_that(".orderByCategoryPriority sorts F, M, insufficient_evidence, ambiguous, mismatch bottom to top", {
+  df <- data.frame(
+    id = 1:5,
+    plot_category = c("mismatch", "ambiguous", "insufficient_evidence", "M", "F")
+  )
+
+  ordered <- seq2sex:::.orderByCategoryPriority(df)
+
+  expect_equal(ordered$plot_category, c("F", "M", "insufficient_evidence", "ambiguous", "mismatch"))
+  # Rows travel with their category, not just the category column alone
+  expect_equal(ordered$id, c(5, 4, 3, 2, 1))
+})
+
+test_that(".orderByCategoryPriority handles a subset of categories correctly", {
+  df <- data.frame(plot_category = c("mismatch", "F", "ambiguous"))
+
+  ordered <- seq2sex:::.orderByCategoryPriority(df)
+
+  expect_equal(ordered$plot_category, c("F", "ambiguous", "mismatch"))
+})
+
+test_that(".orderByCategoryPriority is a no-op when every category is already in priority order", {
+  df <- data.frame(plot_category = c("F", "M", "ambiguous"))
+
+  ordered <- seq2sex:::.orderByCategoryPriority(df)
+
+  expect_equal(ordered$plot_category, c("F", "M", "ambiguous"))
+})
+
+test_that(".orderByCategoryPriority tolerates an all-NA category column", {
+  df <- data.frame(id = 1:3, plot_category = rep(NA_character_, 3))
+
+  ordered <- seq2sex:::.orderByCategoryPriority(df)
+
+  expect_equal(nrow(ordered), 3)
+  expect_true(all(is.na(ordered$plot_category)))
 })
 
 # ---------------------------------------------------------------------------
@@ -430,6 +466,29 @@ test_that("plotMarkerGenes dotplot adds no ggrepel layer when nothing mismatches
   expect_length(p$layers, 1)
 })
 
+test_that("plotMarkerGenes dotplot draws mismatched points last (on top), per-gene", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  testthat::skip_if_not_installed("ggbeeswarm")
+
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+  # s2 mismatches (reported F, predicted M); s1/s3/s4 are concordant
+  reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
+  predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
+
+  p <- plotMarkerGenes(object = counts, markers = markers,
+                        replicate_labels = colnames(counts),
+                        reported_sex = reported, predicted_sex = predicted,
+                        plot_type = "dotplot")
+
+  # Within each gene's facet, the mismatched sample's row should be last
+  by_gene <- split(p$data, p$data$gene)
+  for (gene_data in by_gene) {
+    expect_equal(gene_data$plot_category[nrow(gene_data)], "mismatch")
+  }
+})
+
 # ---------------------------------------------------------------------------
 # plotSexRatio
 # ---------------------------------------------------------------------------
@@ -558,3 +617,240 @@ test_that("plotSexRatio respects an explicit subtitle override, skipping auto-ge
 })
 
 
+
+# ---------------------------------------------------------------------------
+# plotSexSignal
+# ---------------------------------------------------------------------------
+
+test_that("plotSexSignal returns a ggplot for classifySex() output", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
+
+  p <- plotSexSignal(results)
+
+  expect_s3_class(p, "ggplot")
+})
+
+test_that("plotSexSignal respects log_scale = FALSE", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+
+  p <- plotSexSignal(results, log_scale = FALSE)
+
+  # plotSexSignal reorders rows by z-order priority (see
+  # .orderByCategoryPriority()), so p$data no longer matches results'
+  # original row order -- compare (x, y) pairs as a set, not positionally,
+  # so a bug that swapped x/y within a row would still be caught
+  expect_setequal(paste(p$data$plot_x, p$data$plot_y),
+                   paste(results$female_signal, results$male_signal))
+})
+
+test_that("plotSexSignal log-scales both axes by default", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+
+  p <- plotSexSignal(results)
+
+  # See note above -- compare (x, y) pairs as a set, not positionally
+  expect_setequal(paste(p$data$plot_x, p$data$plot_y),
+                   paste(log10(results$female_signal), log10(results$male_signal)))
+})
+
+test_that("plotSexSignal errors clearly when required columns are missing", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  expect_error(
+    plotSexSignal(data.frame(male_signal = 1:3)),
+    "male_signal.*female_signal.*predicted_sex"
+  )
+})
+
+test_that("plotSexSignal colors by the combined category when reported_sex is present", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
+  # Predicted sex here is M, F, ambiguous -- reported_sex is deliberately
+  # different for the first sample, same fixture as the plotSexRatio tests
+  results$reported_sex <- c("F", "F", "M")
+
+  p <- plotSexSignal(results)
+
+  # Categories present are F, ambiguous, mismatch -- plotSexSignal
+  # reorders rows by z-order priority (see .orderByCategoryPriority()),
+  # so mismatch draws last (on top); this checks that ordering directly,
+  # not just that the same set of categories is present
+  expect_equal(p$data$plot_category, c("F", "ambiguous", "mismatch"))
+  expect_equal(p$labels$fill, "Reported sex")
+})
+
+test_that("plotSexSignal falls back to coloring by predicted sex when reported_sex is absent", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+
+  p <- plotSexSignal(results)
+
+  # predicted_sex is M, F -- reordered by z-order priority (F before M),
+  # not left in the original row order
+  expect_equal(p$data$plot_category, c("F", "M"))
+  expect_equal(p$labels$fill, "Predicted sex")
+})
+
+test_that("plotSexSignal lists a genuine mismatch in the subtitle", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
+  results$sample <- c("a", "b", "c")
+  results$reported_sex <- c("F", "F", "M")
+
+  p <- plotSexSignal(results)
+
+  expect_equal(p$labels$subtitle,
+               "Dashed lines show classification thresholds\na: F (reported), M (predicted)")
+})
+
+test_that("plotSexSignal's subtitle has no mismatch lines when nothing mismatches", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+  results$sample <- c("a", "b")
+  results$reported_sex <- results$predicted_sex
+
+  p <- plotSexSignal(results)
+
+  expect_equal(p$labels$subtitle, "Dashed lines show classification thresholds")
+})
+
+test_that("plotSexSignal draws threshold lines with slope 1 on the log scale", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+
+  p <- plotSexSignal(results, male_threshold = 1, female_threshold = 0.1)
+
+  geom_classes <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
+  abline_layer <- p$layers[[which(geom_classes == "GeomAbline")]]
+  expect_equal(unique(abline_layer$data$slope), 1)
+  expect_equal(sort(abline_layer$data$intercept), sort(log10(c(1, 0.1))))
+})
+
+test_that("plotSexSignal draws threshold lines with slope = threshold on the raw scale", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+
+  p <- plotSexSignal(results, male_threshold = 1, female_threshold = 0.1, log_scale = FALSE)
+
+  geom_classes <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
+  abline_layer <- p$layers[[which(geom_classes == "GeomAbline")]]
+  expect_equal(unique(abline_layer$data$intercept), 0)
+  expect_equal(sort(abline_layer$data$slope), sort(c(1, 0.1)))
+})
+
+test_that("plotSexSignal respects an explicit subtitle override, skipping auto-generation", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
+  results$sample <- c("a", "b", "c")
+  results$reported_sex <- c("F", "F", "M")
+
+  p <- plotSexSignal(results, subtitle = "My subtitle")
+
+  expect_equal(p$labels$subtitle, "My subtitle")
+})
+
+# ---------------------------------------------------------------------------
+# .resolvePredictSexInput (shared internal helper)
+# ---------------------------------------------------------------------------
+
+test_that(".resolvePredictSexInput passes a plain tibble through unchanged, using defaults", {
+  df <- data.frame(ratio = c(1, 2))
+
+  resolved <- seq2sex:::.resolvePredictSexInput(df, NULL, NULL, default_male = 1, default_female = 0.1)
+
+  expect_identical(resolved$results, df)
+  expect_equal(resolved$male_threshold, 1)
+  expect_equal(resolved$female_threshold, 0.1)
+})
+
+test_that(".resolvePredictSexInput respects explicit thresholds over defaults for a plain tibble", {
+  df <- data.frame(ratio = c(1, 2))
+
+  resolved <- seq2sex:::.resolvePredictSexInput(df, 2, 0.05, default_male = 1, default_female = 0.1)
+
+  expect_equal(resolved$male_threshold, 2)
+  expect_equal(resolved$female_threshold, 0.05)
+})
+
+test_that(".resolvePredictSexInput extracts results/thresholds from a predictSex()-shaped list", {
+  output <- list(
+    results = data.frame(ratio = c(1, 2)),
+    parameters = list(male_threshold = 0.5, female_threshold = 0.3)
+  )
+
+  resolved <- seq2sex:::.resolvePredictSexInput(output, NULL, NULL, default_male = 1, default_female = 0.1)
+
+  expect_identical(resolved$results, output$results)
+  expect_equal(resolved$male_threshold, 0.5)
+  expect_equal(resolved$female_threshold, 0.3)
+})
+
+test_that(".resolvePredictSexInput lets an explicit threshold override a predictSex()-shaped list's parameters", {
+  output <- list(
+    results = data.frame(ratio = c(1, 2)),
+    parameters = list(male_threshold = 0.5, female_threshold = 0.3)
+  )
+
+  resolved <- seq2sex:::.resolvePredictSexInput(output, 2, NULL, default_male = 1, default_female = 0.1)
+
+  # male_threshold explicitly overridden -- takes precedence over parameters
+  expect_equal(resolved$male_threshold, 2)
+  # female_threshold left NULL -- still pulled from parameters
+  expect_equal(resolved$female_threshold, 0.3)
+})
+
+# ---------------------------------------------------------------------------
+# plotSexRatio/plotSexSignal accepting predictSex()'s list output directly
+# ---------------------------------------------------------------------------
+
+test_that("plotSexRatio pulls thresholds from a predictSex()-shaped list's parameters", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results_df <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+  output <- list(results = results_df, parameters = list(male_threshold = 0.5, female_threshold = 0.3))
+
+  p <- plotSexRatio(output)
+
+  # Dashed threshold vlines should use 0.5/0.3 from parameters, not
+  # plotSexRatio()'s own 1/0.1 fallback defaults
+  vline_layer <- p$layers[[which(vapply(p$layers, function(l) class(l$geom)[1], character(1)) == "GeomVline")]]
+  expect_equal(sort(vline_layer$data$xintercept), sort(log10(c(0.5, 0.3))))
+})
+
+test_that("plotSexRatio lets an explicit threshold override a predictSex()-shaped list's parameters", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results_df <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+  output <- list(results = results_df, parameters = list(male_threshold = 0.5, female_threshold = 0.3))
+
+  p <- plotSexRatio(output, male_threshold = 2)
+
+  vline_layer <- p$layers[[which(vapply(p$layers, function(l) class(l$geom)[1], character(1)) == "GeomVline")]]
+  expect_equal(sort(vline_layer$data$xintercept), sort(log10(c(2, 0.3))))
+})
+
+test_that("plotSexSignal pulls thresholds from a predictSex()-shaped list's parameters", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results_df <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+  output <- list(results = results_df, parameters = list(male_threshold = 0.5, female_threshold = 0.3))
+
+  p <- plotSexSignal(output)
+
+  geom_classes <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
+  abline_layer <- p$layers[[which(geom_classes == "GeomAbline")]]
+  expect_equal(sort(abline_layer$data$intercept), sort(log10(c(0.5, 0.3))))
+})

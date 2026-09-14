@@ -49,15 +49,27 @@
 #' @param ... passed through to the modality-specific extractor (e.g.
 #'   `use_assay`/`min_cells` for RNA).
 #'
-#' @return a tibble combining the extractor's columns with `ratio` and
-#'   `predicted_sex` from `classifySex()`. If `reported_sex` is supplied,
-#'   also `reported_sex` (the resolved, matched value) and `sex_mismatch`
-#'   (logical -- `NA` rather than `TRUE`/`FALSE` when `predicted_sex`
-#'   itself is `"ambiguous"`/`"insufficient_evidence"`, since comparing a
-#'   non-confident call against a reported sex isn't a meaningful
-#'   "mismatch"). In batch mode, one row per input file; a file that
-#'   errors gets a row of `NA`s plus an `error` column with the failure
-#'   message, rather than stopping the whole batch.
+#' @return a list, mirroring permuteDE's `runDE()`:
+#'   \describe{
+#'     \item{results}{a tibble combining the extractor's columns with
+#'     `ratio` and `predicted_sex` from `classifySex()`. If `reported_sex`
+#'     is supplied, also `reported_sex` (the resolved, matched value) and
+#'     `sex_mismatch` (logical -- `NA` rather than `TRUE`/`FALSE` when
+#'     `predicted_sex` itself is `"ambiguous"`/`"insufficient_evidence"`,
+#'     since comparing a non-confident call against a reported sex isn't a
+#'     meaningful "mismatch"). In batch mode, one row per input file; a
+#'     file that errors gets a row of `NA`s plus an `error` column with
+#'     the failure message, rather than stopping the whole batch.}
+#'     \item{parameters}{a list recording the values actually used --
+#'     `modality`, `species`, `genome_build`, `male_threshold`,
+#'     `female_threshold`, `pseudocount` -- with any modality-specific
+#'     defaults already resolved (not `NULL`, even if you left them
+#'     unset). `plotSexRatio()`/`plotSexSignal()` read `male_threshold`/
+#'     `female_threshold` back out of here automatically when passed this
+#'     whole list, so the thresholds a plot draws always match the ones
+#'     that actually produced the call, with nothing to retype or fall
+#'     out of sync.}
+#'   }
 #'
 #' @details
 #' Default thresholds (override via `male_threshold`/`female_threshold` if
@@ -104,6 +116,17 @@ predictSex <- function(input,
     markers <- .overrideMarkers(markers, modality, female_markers, male_markers)
   }
 
+  # Recorded once, alongside results -- see @return. Mirrors permuteDE's
+  # runDE(), which returns a `parameters` list the same way.
+  parameters <- list(
+    modality = modality,
+    species = species,
+    genome_build = genome_build,
+    male_threshold = male_threshold,
+    female_threshold = female_threshold,
+    pseudocount = pseudocount
+  )
+
   is_batch <- modality %in% c("ATAC", "WGS") && length(input) > 1
 
   if (!is_batch) {
@@ -112,12 +135,13 @@ predictSex <- function(input,
            length(replicate_labels), " given) -- did you mean to pass a vector ",
            "of files as input too?", call. = FALSE)
     }
-    return(.predictSexOne(
+    results <- .predictSexOne(
       input = input, modality = modality, markers = markers,
       male_threshold = male_threshold, female_threshold = female_threshold,
       pseudocount = pseudocount, reported_sex = reported_sex,
       replicate_labels = replicate_labels, ...
-    ))
+    )
+    return(list(results = results, parameters = parameters))
   }
 
   # --- Batch mode: modality is "ATAC" or "WGS", input is a vector of files ---
@@ -157,12 +181,12 @@ predictSex <- function(input,
     if (!requireNamespace("pbmcapply", quietly = TRUE)) {
       stop("Package 'pbmcapply' is required for n_cores > 1 (install.packages('pbmcapply'))", call. = FALSE)
     }
-    results <- pbmcapply::pbmclapply(seq_len(n), run_one, mc.cores = n_cores)
+    results_list <- pbmcapply::pbmclapply(seq_len(n), run_one, mc.cores = n_cores)
   } else {
-    results <- lapply(seq_len(n), run_one)
+    results_list <- lapply(seq_len(n), run_one)
   }
 
-  dplyr::bind_rows(results)
+  list(results = dplyr::bind_rows(results_list), parameters = parameters)
 }
 
 # Runs predictSex() for a single input (one file, or one RNA object) --

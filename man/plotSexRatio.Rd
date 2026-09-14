@@ -2,12 +2,12 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{plotSexRatio}
 \alias{plotSexRatio}
-\title{Plot the male-associated/female-associated ratio distribution}
+\title{Plot the male-/female-associated ratio distribution}
 \usage{
 plotSexRatio(
   results,
-  male_threshold = 1,
-  female_threshold = 0.1,
+  male_threshold = NULL,
+  female_threshold = NULL,
   log_scale = TRUE,
   bins = 50,
   title = NULL,
@@ -15,38 +15,30 @@ plotSexRatio(
 )
 }
 \arguments{
-\item{results}{a tibble with \code{ratio} and \code{predicted_sex} columns (any
-modality's \code{classifySex()}/\code{predictSex()} output). \code{reported_sex}/\code{sample}
-columns, if present, enable mismatch coloring and the subtitle listing.}
+\item{results}{a tibble with \code{ratio}/\code{predicted_sex} columns (any
+modality's \code{classifySex()} output), or the whole list returned by
+\code{predictSex()} -- if the latter, \code{male_threshold}/\code{female_threshold}
+are pulled from its \code{parameters} automatically unless overridden
+below. \code{reported_sex}/\code{sample}, if present, enable mismatch coloring
+and the subtitle listing.}
 
 \item{male_threshold, female_threshold}{thresholds used to generate
-\code{results} -- pass whatever you called \code{predictSex()}/\code{classifySex()}
-with, since they aren't stored in \code{results} itself.}
+\code{results}. Left \code{NULL}, pulled from \code{results$parameters} if \code{results}
+is \code{predictSex()}'s list output, else default to \code{1}/\code{0.1}.}
 
 \item{log_scale}{Plot \code{log10(ratio)} (default) or raw \code{ratio}.}
 
 \item{bins}{Number of histogram bins.}
 
-\item{title, subtitle}{Optional plot title/subtitle. If \code{subtitle} is
-\code{NULL} and any sample mismatches, one is generated automatically
-listing each mismatched sample.}
+\item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Histogram of \code{ratio} from \code{classifySex()}/\code{predictSex()} output, with
-dashed lines marking \code{male_threshold}/\code{female_threshold}. Works on any
-modality's output, since they all share the same \code{ratio}/\code{predicted_sex}
-columns.
-}
-\details{
-If \code{results} has a \code{reported_sex} column, the histogram is colored by
-the combination of reported and predicted sex, so a mismatched sample
-shows up as a distinct color (see \code{seq2sexMismatchPalette()}) instead of
-blending into its reported group. The specific reported vs. predicted
-values for each mismatched sample are listed in the plot subtitle, one
-line per sample, rather than in the color itself or an in-plot label.
-Falls back to coloring by \code{predicted_sex} alone if \code{reported_sex} isn't
-present.
+Histogram of \code{ratio}, with dashed lines at the classification
+thresholds. Works on any modality's output. Colors by the combination
+of \code{reported_sex}/\code{predicted_sex} if \code{reported_sex} is present
+(falling back to \code{predicted_sex} alone otherwise), and lists any
+mismatch in the subtitle.
 }

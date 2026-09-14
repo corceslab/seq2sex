@@ -20,48 +20,25 @@ plotMarkerGenes(
 )
 }
 \arguments{
-\item{object, markers, replicate_labels, use_assay, use_layer}{passed to
-\code{getMarkerCPM()}.}
+\item{object, markers, replicate_labels, use_assay, use_layer}{passed to \code{getMarkerCPM()}.}
 
-\item{reported_sex, predicted_sex}{optional named vectors (or vectors in
-the same order as the resulting samples) of reported and predicted
-sex -- typically the \code{reported_sex} and \code{predicted_sex} columns from
-\code{predictSex()} output. Matched by name if named, else by position.
-Values are matched loosely (first letter, case-insensitive), so
-\code{"M"}/\code{"F"} and \code{"male"}/\code{"female"} both work.}
+\item{reported_sex, predicted_sex}{optional named or positional vectors,
+matched loosely (first letter, case-insensitive).}
 
-\item{plot_type}{one of \code{"histogram"} (default) or \code{"dotplot"}.
-\code{"dotplot"} (requires \code{ggbeeswarm}, and \code{ggrepel} for labels) shows
-each sample as its own point, arranged in a beeswarm -- useful since a
-histogram bins samples together and can't show individual samples as
-clearly.}
+\item{plot_type}{\code{"histogram"} (default) or \code{"dotplot"} (one point per
+sample, requires \code{ggbeeswarm}/\code{ggrepel}).}
 
 \item{log_transform}{Plot \code{log1p(cpm)} (default) or raw CPM.}
 
-\item{bins}{Number of histogram bins. Only used for
-\code{plot_type = "histogram"}.}
+\item{bins}{Number of histogram bins (histogram only).}
 
-\item{title, subtitle}{Optional plot title/subtitle. If \code{subtitle} is
-\code{NULL} and any sample mismatches, one is generated automatically
-listing each mismatched sample.}
+\item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-One panel per gene. Useful as a QC check that individual marker genes
-separate samples the way they're supposed to, rather than trusting the
-aggregate \code{male_signal}/\code{female_signal} alone.
-}
-\details{
-If both \code{reported_sex} and \code{predicted_sex} are supplied, the plot is
-colored by their combination, so a mismatched sample shows up as a
-distinct color (see \code{seq2sexMismatchPalette()}). The specific reported
-vs. predicted values for each mismatched sample are listed in the plot
-subtitle, one line per sample, rather than in the color itself or an
-in-plot label. With only \code{reported_sex}, it's colored by that alone
-with no mismatch detection. With neither, no coloring is applied.
-
-For \code{plot_type = "dotplot"}, mismatched samples are also labeled
-directly on the plot (via \code{ggrepel}), in addition to the subtitle.
+One panel per gene. If both \code{reported_sex} and \code{predicted_sex} are
+supplied, colors by their combination and lists any mismatch in the
+subtitle (and, for \code{plot_type = "dotplot"}, labels it on the plot too).
 }

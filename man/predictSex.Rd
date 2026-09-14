@@ -75,15 +75,27 @@ order) for batch mode.}
 \code{use_assay}/\code{min_cells} for RNA).}
 }
 \value{
-a tibble combining the extractor's columns with \code{ratio} and
-\code{predicted_sex} from \code{classifySex()}. If \code{reported_sex} is supplied,
-also \code{reported_sex} (the resolved, matched value) and \code{sex_mismatch}
-(logical -- \code{NA} rather than \code{TRUE}/\code{FALSE} when \code{predicted_sex}
-itself is \code{"ambiguous"}/\code{"insufficient_evidence"}, since comparing a
-non-confident call against a reported sex isn't a meaningful
-"mismatch"). In batch mode, one row per input file; a file that
-errors gets a row of \code{NA}s plus an \code{error} column with the failure
-message, rather than stopping the whole batch.
+a list, mirroring permuteDE's \code{runDE()}:
+\describe{
+\item{results}{a tibble combining the extractor's columns with
+\code{ratio} and \code{predicted_sex} from \code{classifySex()}. If \code{reported_sex}
+is supplied, also \code{reported_sex} (the resolved, matched value) and
+\code{sex_mismatch} (logical -- \code{NA} rather than \code{TRUE}/\code{FALSE} when
+\code{predicted_sex} itself is \code{"ambiguous"}/\code{"insufficient_evidence"},
+since comparing a non-confident call against a reported sex isn't a
+meaningful "mismatch"). In batch mode, one row per input file; a
+file that errors gets a row of \code{NA}s plus an \code{error} column with
+the failure message, rather than stopping the whole batch.}
+\item{parameters}{a list recording the values actually used --
+\code{modality}, \code{species}, \code{genome_build}, \code{male_threshold},
+\code{female_threshold}, \code{pseudocount} -- with any modality-specific
+defaults already resolved (not \code{NULL}, even if you left them
+unset). \code{plotSexRatio()}/\code{plotSexSignal()} read \code{male_threshold}/
+\code{female_threshold} back out of here automatically when passed this
+whole list, so the thresholds a plot draws always match the ones
+that actually produced the call, with nothing to retype or fall
+out of sync.}
+}
 }
 \description{
 Single entry point: looks up the right marker reference, runs the

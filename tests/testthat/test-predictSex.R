@@ -27,7 +27,7 @@ test_that("predictSex applies female_markers/male_markers for RNA end-to-end", {
     replicate_labels = colnames(counts),
     male_markers = c("geneY1", "geneY2"),
     female_markers = c("geneX1")
-  )
+  )$results
 
   expect_equal(results$sample, c("s1", "s2", "s3", "s4"))
   expect_true(all(c("male_signal", "female_signal", "ratio", "predicted_sex") %in% names(results)))
@@ -35,6 +35,74 @@ test_that("predictSex applies female_markers/male_markers for RNA end-to-end", {
   # fixture; s3/s4 are the reverse -- see helper-test-data.R.
   expect_equal(results$predicted_sex[results$sample %in% c("s1", "s2")], c("M", "M"))
   expect_equal(results$predicted_sex[results$sample %in% c("s3", "s4")], c("F", "F"))
+})
+
+# ---------------------------------------------------------------------------
+# predictSex()'s list(results=, parameters=) output structure
+# ---------------------------------------------------------------------------
+#
+# Mirrors permuteDE's runDE(), which returns a `parameters` list alongside
+# its results the same way -- so the thresholds/pseudocount actually used
+# travel with the output, rather than needing to be retyped (and risking
+# drift from what was actually used) when passed on to a plotting function.
+
+test_that("predictSex returns a list with results and parameters elements", {
+  counts <- makeTestCounts()
+
+  output <- predictSex(
+    input = counts, modality = "RNA", species = "human",
+    replicate_labels = colnames(counts),
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
+  )
+
+  expect_named(output, c("results", "parameters"))
+  expect_s3_class(output$results, "tbl_df")
+  expect_type(output$parameters, "list")
+})
+
+test_that("predictSex's parameters element records resolved, not NULL, thresholds", {
+  counts <- makeTestCounts()
+
+  # male_threshold/female_threshold left NULL -- parameters should record
+  # the modality-specific defaults that were actually resolved and used,
+  # not NULL
+  output <- predictSex(
+    input = counts, modality = "RNA", species = "human",
+    replicate_labels = colnames(counts),
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
+  )
+
+  expect_equal(output$parameters$male_threshold, 1)
+  expect_equal(output$parameters$female_threshold, 0.1)
+  expect_equal(output$parameters$pseudocount, 1)
+  expect_equal(output$parameters$modality, "RNA")
+})
+
+test_that("predictSex's parameters element records explicit threshold overrides", {
+  counts <- makeTestCounts()
+
+  output <- predictSex(
+    input = counts, modality = "RNA", species = "human",
+    replicate_labels = colnames(counts),
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    male_threshold = 2, female_threshold = 0.05, pseudocount = 0
+  )
+
+  expect_equal(output$parameters$male_threshold, 2)
+  expect_equal(output$parameters$female_threshold, 0.05)
+  expect_equal(output$parameters$pseudocount, 0)
+})
+
+test_that("predictSex batch mode also returns list(results=, parameters=), with parameters shared across the batch", {
+  output <- predictSex(
+    input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
+    species = "human", genome_build = "hg38", female_threshold = 0.3
+  )
+
+  expect_named(output, c("results", "parameters"))
+  expect_equal(nrow(output$results), 2)
+  expect_equal(output$parameters$female_threshold, 0.3)
+  expect_equal(output$parameters$male_threshold, 0.5)
 })
 
 test_that("predictSex: overriding only one side keeps the shipped default for the other class", {
@@ -182,7 +250,7 @@ test_that("predictSex adds no reported_sex/sex_mismatch columns when reported_se
     input = counts, modality = "RNA", species = "human",
     replicate_labels = colnames(counts),
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
-  )
+  )$results
   expect_false("reported_sex" %in% names(results))
   expect_false("sex_mismatch" %in% names(results))
 })
@@ -196,7 +264,7 @@ test_that("predictSex flags a mismatch with an unnamed reported_sex vector, alig
     replicate_labels = colnames(counts),
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
     reported_sex = c("M", "F", "F", "F")
-  )
+  )$results
 
   expect_equal(results$reported_sex, c("M", "F", "F", "F"))
   expect_equal(results$sex_mismatch, c(FALSE, TRUE, FALSE, FALSE))
@@ -222,7 +290,7 @@ test_that("predictSex matches a named reported_sex vector by sample, regardless 
     replicate_labels = colnames(counts),
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
     reported_sex = c(s3 = "F", s1 = "M", s4 = "F", s2 = "M")
-  )
+  )$results
 
   expect_equal(results$reported_sex, c("M", "M", "F", "F"))
   expect_true(all(!results$sex_mismatch))
@@ -235,7 +303,7 @@ test_that("predictSex normalizes lenient reported_sex spellings for comparison, 
     replicate_labels = colnames(counts),
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
     reported_sex = c("male", "male", "female", "female")
-  )
+  )$results
 
   expect_equal(results$reported_sex, c("male", "male", "female", "female"))
   expect_true(all(!results$sex_mismatch))
@@ -253,7 +321,7 @@ test_that("predictSex marks sex_mismatch NA, not TRUE, when the call is insuffic
     replicate_labels = colnames(counts),
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
     reported_sex = c("M", "M", "F", "F")
-  )
+  )$results
 
   expect_equal(results$predicted_sex[results$sample == "s1"], "insufficient_evidence")
   expect_true(is.na(results$sex_mismatch[results$sample == "s1"]))
@@ -281,7 +349,7 @@ test_that("predictSex resolves reported_sex from a Seurat metadata column, colla
     replicate_labels = "replicate", min_cells = 1,
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
     reported_sex = "reported"
-  )
+  )$results
 
   expect_equal(results$reported_sex, c("M", "F"))
   expect_equal(results$predicted_sex, c("M", "F"))
@@ -335,7 +403,7 @@ test_that("predictSex batch mode returns one row per file, with NA values and an
   results <- predictSex(
     input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
     species = "human", genome_build = "hg38"
-  )
+  )$results
 
   expect_equal(nrow(results), 2)
   expect_true(all(c("sample", "male_signal", "female_signal", "ratio", "predicted_sex", "error") %in% names(results)))
@@ -348,7 +416,7 @@ test_that("predictSex batch mode uses replicate_labels for the sample name, even
     input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
     species = "human", genome_build = "hg38",
     replicate_labels = c("donor1", "donor2")
-  )
+  )$results
 
   expect_equal(results$sample, c("donor1", "donor2"))
 })
@@ -357,7 +425,7 @@ test_that("predictSex batch mode falls back to file-derived sample names when re
   results <- predictSex(
     input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
     species = "human", genome_build = "hg38"
-  )
+  )$results
 
   expect_equal(results$sample, c("nonexistent_a", "nonexistent_b"))
 })
@@ -392,7 +460,7 @@ test_that("predictSex batch mode with n_cores > 1 produces the same shape of res
   results <- predictSex(
     input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
     species = "human", genome_build = "hg38", n_cores = 2
-  )
+  )$results
 
   expect_equal(nrow(results), 2)
   expect_true(all(is.na(results$predicted_sex)))
