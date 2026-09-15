@@ -16,6 +16,8 @@ comment = "#>"
 
 # Installation
 
+------
+
 seq2sex runs on Unix-based systems (macOS, Linux), since the ATAC and WGS extractors shell out to command-line tools.
 
 ```{r, eval = FALSE}
@@ -32,163 +34,235 @@ External tools, not installed by the R package:
 
 `checkDependencies("ATAC")`/`checkDependencies("WGS")` report what's missing.
 
+You’ll need the following packages installed to run this tutorial:
 ```{r, message = FALSE, warning = FALSE}
 library(Seurat)
 library(seq2sex)
 ```
 
-# How it works
+------
 
-Every modality reduces to a **male-associated signal** and a **female-associated signal**. `predictSex()` extracts that signal (`extractATAC()`/`extractRNA()`/`extractWGS()`, if you want to call them separately), then `classifySex()` turns their ratio into `"M"`/`"F"`/`"ambiguous"`/`"insufficient_evidence"` using threshold cutoffs.
+# Introduction
 
-seq2sex ships small bundled examples for RNA-seq (`sample_data`, a 9-feature Seurat object) and WGS (eight real, downsampled 1000 Genomes Project BAMs, in `inst/extdata/sample_data/`) so the examples below are real, executed code. There's no bundled ATAC fragment file yet, so that example stays illustrative (`eval = FALSE`).
+------
 
-Each example below also demonstrates `reported_sex`: pass a known/reported sex alongside `predictSex()`'s call, and it adds `reported_sex`/`sex_mismatch` columns, which `plotSexRatio()`/`plotMarkerGenes()` then color and label automatically. Neither bundled dataset has a real mismatch, so each example builds one deliberately -- flipping one sample's value on the fly -- purely to demonstrate the feature; this is called out explicitly wherever it happens, so it's never confused with real ground truth.
+This tutorial provides a basic example of how to run seq2sex, an R package intended to help users assess whether the reported sex of their sequencing samples matches the sex predicted from the data itself. This is a useful strategy to catch sample swaps and other sample or data handling errors. 
+
+seq2sex is applicable to RNA, ATAC, and WGS data:
+
+* *RNA*: Input should be a Seurat object, SingleCellExperiment object, or a plain feature (gene) x sample/cell matrix of raw counts
+* *ATAC*: Input should be ATAC fragment file(s)
+* *WGS*: Input should be indexed BAM or CRAM file(s)
+
+The core function of the package is `predictSex()`, which identifies **male-associated signal** and **female-associated signal**, then calls sex using their ratio.
+
+seq2sex ships small bundled example data for all three modalities, which are used in the tutorial below.
+
+Data sources:
+
+* *RNA*: Seurat object downsampled from human renal cortex sn/scRNA-seq data ([Acera-Mateos et al. (2025) bioRxiv](https://cellxgene.cziscience.com/collections/4cbb929b-b03b-4aa8-a943-00f61dc22641).
+* *ATAC* Pooled multi-donor snATAC-seq fragment file and accompanying cell metadata file downsampled from human renal cortex ([Wilson et al. (2022) Nat Commun](https://cellxgene.cziscience.com/collections/b3e2c6e3-9b05-4da9-8f42-da38a664b45b))
+* *WGS* Per-donor BAM files downsampled from the 1000 Genomes Project ([ISGR](https://www.internationalgenome.org/data-portal/sample))
+
+*Important note:* None of the included datasets had any mismatches detected between reported and predicted sex. This tutorial deliberately flips one sample's reported sex value for the sake of demonstration; this is called out explicitly below.
 
 ------
 
 # RNA-seq
 
+------
+
+## Run `predictSex()`
+
 ```{r}
+# Load the RNA dataset from the seq2sex package
 data("sample_data")
 
-predicted_only <- predictSex(
-  input = sample_data, modality = "RNA", species = "human",
-  replicate_labels = "donor_ID"
-)$results
-
-# Deliberate demo flip -- not real reported/known sex data
-reported_sex_demo <- setNames(predicted_only$predicted_sex, predicted_only$sample)
-reported_sex_demo[1] <- ifelse(reported_sex_demo[1] == "M", "F", "M")
+# For demonstration, one reported sex value is deliberately flipped
+sample_data$reported_sex_demo <- sample_data$reported_sex
+sample_data$reported_sex_demo[sample_data$donor_ID == "S1"] <- ifelse(sample_data$reported_sex_demo[sample_data$donor_ID == "S1"][1] == "Male", "Female", "Male")
 
 RNA_results <- predictSex(
-  input = sample_data, modality = "RNA", species = "human",
-  replicate_labels = "donor_ID", reported_sex = reported_sex_demo
+  input = sample_data, 
+  modality = "RNA", 
+  species = "human",
+  replicate_labels = "donor_ID", 
+  reported_sex = "reported_sex_demo"
 )
 RNA_results$results
 ```
 
-`predictSex()` returns a list, mirroring permuteDE's `runDE()`: `results` (the tibble above) and `parameters` (the `male_threshold`/`female_threshold`/`pseudocount` actually used, resolved even if you left them at their modality-specific default rather than setting them yourself). `plotSexRatio()`/`plotSexSignal()` accept this whole list directly and pull thresholds from `parameters` automatically -- see below.
+`predictSex()` returns a list: `results` (the tibble above) and `parameters` (containing the tresholds used, etc.). `plotSexRatio()`/`plotSexSignal()` accept this whole list directly and pull thresholds from `parameters` automatically -- see below.
 
 Object type (plain matrix, Seurat, `SingleCellExperiment`) is auto-detected. A plain count matrix works identically:
 
 ```{r, eval = FALSE}
 counts_matrix <- as.matrix(Seurat::GetAssayData(sample_data, layer = "counts"))
-predictSex(input = counts_matrix, modality = "RNA", species = "human",
+predictSex(input = counts_matrix, 
+           modality = "RNA", 
+           species = "human",
            replicate_labels = sample_data$donor_ID)
 ```
+
+## Plot results
+
+Function `plotSexRatio()` generates a histogram of the sex ratio score computed by `predictSex()`. This plot is colored by reported sex, and any mismatches are highlighted and annotated.
 
 ```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexRatio(RNA_results)
 ```
 
-`plotSexSignal()` shows the same result without collapsing to one ratio -- `female_signal` vs. `male_signal` directly, so two samples with the same ratio but different absolute signal still look different:
+Function `plotSexSignal()` generates a scatter plot of the male- vs. female-associated signal detected by `predictSex()`.
 
 ```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexSignal(RNA_results)
 ```
 
-Passing `RNA_results` directly to both of the plots above -- rather than `RNA_results$results` plus the thresholds by hand -- is what actually fixes a real bug from an earlier version of this vignette: the dashed threshold lines used to default to `1`/`0.1` regardless of what was actually passed to `predictSex()`, silently drawing the *wrong* boundary whenever a modality's real default (or an explicit override) differed. Since the thresholds now travel with the result, that drift isn't possible.
-
-`plotMarkerGenes()` shows the same thing at the individual marker-gene level (one panel per gene), useful for seeing exactly which genes drove a call. It takes a raw RNA object and marker table rather than a `predictSex()`-shaped list, and never drew threshold lines to begin with, so it still needs the reported/predicted vectors pulled out of `RNA_results$results` explicitly:
+Function `plotMarkerGenes()` plots the individual sex-associated genes, useful for seeing exactly which genes drove a call. It takes a raw RNA object and marker table rather than a `predictSex()`-shaped list.
 
 ```{r, fig.height = 6, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)}
 markers <- getSexMarkers(species = "human", assay = "RNA")
 plotMarkerGenes(
-  sample_data, markers, replicate_labels = "donor_ID",
+  sample_data, 
+  markers, 
+  replicate_labels = "donor_ID",
   reported_sex = setNames(RNA_results$results$reported_sex, RNA_results$results$sample),
   predicted_sex = setNames(RNA_results$results$predicted_sex, RNA_results$results$sample)
 )
 ```
 
-`plot_type = "dotplot"` shows the same thing as a beeswarm, one point per sample, arranged by reported sex -- useful since a histogram bins samples together and can't show individual outliers as clearly. Requires `ggbeeswarm` (and `ggrepel`, to label the mismatched sample without it overlapping nearby points):
+`plot_type = "dotplot"` shows the same thing as a beeswarm, one point per sample (requires `ggbeeswarm` and `ggrepel`).
 
 ```{r, fig.height = 6, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE) && requireNamespace("ggbeeswarm", quietly = TRUE) && requireNamespace("ggrepel", quietly = TRUE)}
 plotMarkerGenes(
-  sample_data, markers, replicate_labels = "donor_ID",
+  sample_data, 
+  markers, 
+  replicate_labels = "donor_ID",
   reported_sex = setNames(RNA_results$results$reported_sex, RNA_results$results$sample),
   predicted_sex = setNames(RNA_results$results$predicted_sex, RNA_results$results$sample),
   plot_type = "dotplot"
 )
 ```
 
-In all four plots, a mismatched sample gets a distinct `"mismatch"` color (see `seq2sexPalette()`) and is named directly (in the subtitle, and, for the beeswarm, directly on the plot too) -- nothing extra to pass in, all read straight off the `reported_sex`/`predicted_sex` columns already in `RNA_results$results`.
-
 ------
 
 # ATAC-seq
 
-No bundled fragment file yet, so this section is illustrative only (`eval = FALSE`) -- adapt the paths for your own data.
+------
 
-```{r, eval = FALSE}
-checkDependencies("ATAC")
+## Run `predictSex()`
+
+```{r}
+# Retrieve file paths for fragment file and cell metadata
+ATAC_dir <- system.file("extdata", "sample_data", "ATAC", package = "seq2sex")
+ATAC_frag_file <- file.path(ATAC_dir, "ATAC.fragments.tsv.bgz")
+ATAC_cell_metadata <- read.delim(file.path(ATAC_dir, "ATAC_cell_metadata.tsv"))
+
+# For demonstration, one reported sex value is deliberately flipped
+first_donor <- ATAC_cell_metadata$replicate_label[1]
+original_sex <- ATAC_cell_metadata$reported_sex[ATAC_cell_metadata$replicate_label == first_donor][1]
+ATAC_cell_metadata_demo <- ATAC_cell_metadata
+ATAC_cell_metadata_demo$reported_sex[ATAC_cell_metadata_demo$replicate_label == first_donor] <-
+  ifelse(original_sex == "M", "F", "M")
 
 ATAC_results <- predictSex(
-  input = frag_files,           # a vector of fragment files batches automatically
-  modality = "ATAC", species = "human", genome_build = "hg38",
-  replicate_labels = sample_ids, reported_sex = reported_sex_vec,
-  n_cores = 4                   # parallelizes via pbmcapply::pbmclapply()
+  input = ATAC_frag_file, 
+  modality = "ATAC", 
+  species = "human", 
+  genome_build = "hg38",
+  cell_metadata = ATAC_cell_metadata_demo
 )
-
-plotSexRatio(ATAC_results)
-plotSexSignal(ATAC_results)
+ATAC_results$results
 ```
 
-A single fragment file works the same way, without the `n_cores`/batch behavior: `predictSex(input = "sample1.frag.tsv.gz", modality = "ATAC", ...)`.
+`predictSex()` returns a list: `results` (the tibble above) and `parameters` (containing the tresholds used, etc.). `plotSexRatio()`/`plotSexSignal()` accept this whole list directly and pull thresholds from `parameters` automatically -- see below.
+
+Note that this sample dataset contains **one pooled, multi-donor fragment file** rather than one file per replicate. Therefore, `cell_metadata` is passed to `predictSex()` to split that one file's fragments into one pseudobulked row per donor. `cell_metadata` requires columns `"barcode"`, `"replicate_label"`, and optionally `"reported_sex"`. See `?extractATAC` for details.
+
+For datasets with one fragment file per replicate, rather than one pooled aggregated file, skip `cell_metadata` entirely and pass a vector of files directly; this batches automatically, the same as WGS below:
+
+```{r, eval = FALSE}
+predictSex(
+  input = frag_files,           # a vector of fragment files batches automatically
+  modality = "ATAC", 
+  species = "human", 
+  genome_build = "hg38",
+  replicate_labels = sample_ids, 
+  reported_sex = reported_sex_vec,
+  n_cores = 4                   # parallelizes via pbmcapply::pbmclapply()
+)
+```
+
+## Plot results
+
+Function `plotSexRatio()` generates a histogram of the sex ratio score computed by `predictSex()`. This plot is colored by reported sex, and any mismatches are highlighted and annotated.
+
+```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
+plotSexRatio(ATAC_results)
+```
+
+Function `plotSexSignal()` generates a scatter plot of the male- vs. female-associated signal detected by `predictSex()`.
+
+```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
+plotSexSignal(ATAC_results)
+```
 
 ------
 
 # WGS
 
-Eight real 1000 Genomes Project samples of known sex, subset to chrX/chrY and downsampled.
+------
+
+## Run `predictSex()`
 
 ```{r}
-WGS_dir <- system.file("extdata", "sample_data", package = "seq2sex")
+# Retrieve file paths for BAM files and metadata
+WGS_dir <- system.file("extdata", "sample_data", "WGS", package = "seq2sex")
 WGS_metadata <- read.delim(file.path(WGS_dir, "WGS_sample_metadata.tsv"))
 WGS_bam_files <- file.path(WGS_dir, paste0(WGS_metadata$sample, ".chrXY.subset.bam"))
 
+# For demonstration, one reported sex value is deliberately flipped
+WGS_reported_sex_demo <- WGS_metadata$reported_sex
+WGS_reported_sex_demo[1] <- ifelse(WGS_reported_sex_demo[1] == "M", "F", "M")
+
 WGS_results <- predictSex(
-  input = WGS_bam_files, modality = "WGS", species = "human", genome_build = "hg38",
-  replicate_labels = WGS_metadata$sample, reported_sex = WGS_metadata$reported_sex,
-  pseudocount = 0, female_threshold = 0.3
+  input = WGS_bam_files,
+  modality = "WGS", 
+  species = "human", 
+  genome_build = "hg38",
+  replicate_labels = WGS_metadata$sample, 
+  reported_sex = WGS_reported_sex_demo,
+  pseudocount = 0 # Non-default, not recommended for general use
 )
 WGS_results$results
 ```
 
-`pseudocount = 0` and `female_threshold = 0.3` override WGS's own defaults (`male_threshold = 0.5`, `female_threshold = 0.1`) -- validated empirically against these eight samples' ratios, which cluster tightly into two well-separated groups (`~0.10-0.15` female, `~0.85-0.95` male) with `0.3` sitting cleanly in the gap. `pseudocount = 1` was large enough, relative to signal at this depth, to pull every ratio toward `1` regardless of true sex -- see `?classifySex` for why a nonzero pseudocount doesn't generally make sense for WGS. This is real validation, but on eight samples; treat it as a starting point for similar data, not a universal cutoff.
+`predictSex()` returns a list: `results` (the tibble above) and `parameters` (containing the tresholds used, etc.). `plotSexRatio()`/`plotSexSignal()` accept this whole list directly and pull thresholds from `parameters` automatically -- see below.
 
-All eight `reported_sex` values here are real and correct, so there's no genuine mismatch to show -- as with RNA-seq above, we flip one on the fly purely to demonstrate the check:
+`pseudocount = 0` is a non-default value used here specifically because this WGS data is heavily downsampled. Not recommended for general use.
 
-```{r}
-# Deliberate demo flip -- not real reported/known sex data
-WGS_reported_sex_demo <- WGS_metadata$reported_sex
-WGS_reported_sex_demo[1] <- ifelse(WGS_reported_sex_demo[1] == "M", "F", "M")
+## Plot results
 
-WGS_results_demo <- predictSex(
-  input = WGS_bam_files, modality = "WGS", species = "human", genome_build = "hg38",
-  replicate_labels = WGS_metadata$sample, reported_sex = WGS_reported_sex_demo,
-  pseudocount = 0, female_threshold = 0.3
-)
-```
+Function `plotSexRatio()` generates a histogram of the sex ratio score computed by `predictSex()`. This plot is colored by reported sex, and any mismatches are highlighted and annotated.
 
 ```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
-plotSexRatio(WGS_results_demo)
+plotSexRatio(WGS_results)
 ```
 
-At this downsampled depth, `plotSexSignal()` is worth looking at too -- it keeps `male_signal`/`female_signal` separate rather than collapsing to one ratio, so it's a useful sanity check that the two clusters really are well separated in both dimensions, not just in their ratio:
+Function `plotSexSignal()` generates a scatter plot of the male- vs. female-associated signal detected by `predictSex()`.
 
 ```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
-plotSexSignal(WGS_results_demo)
+plotSexSignal(WGS_results)
 ```
-
-Neither call above passes `male_threshold`/`female_threshold` explicitly -- both are pulled automatically from `WGS_results_demo$parameters`, which recorded the actual `0.5`/`0.3` used above. This is exactly the case that used to be wrong: with a fixed `1`/`0.1` fallback, the dashed lines here would have shown thresholds that were never the ones actually used to call these samples.
 
 ------
 
-# Learn more
+# Advanced Options
+
+------
 
 * **Custom markers**: `predictSex(..., female_markers = ..., male_markers = ...)` overrides the shipped reference without forking the package -- see `?predictSex`.
-* **Thresholds & evidence gating**: `male_threshold`/`female_threshold`/`pseudocount` (via `classifySex()`), plus modality-specific gates (`min_cells`, `min_total_signal`, etc.) that force `"insufficient_evidence"` rather than a confident-looking call on too little data -- see `?classifySex`, `?extractRNA`, `?extractATAC`.
+* **Thresholds & evidence gating**: `male_threshold`/`female_threshold`/`pseudocount` (via `classifySex()`), plus modality-specific gates (`min_cells`, `min_total_signal`, etc.) should be adjusted per dataset if sexes do not separate cleanly.
 * **Input object types**: plain matrix, Seurat, `SingleCellExperiment`, and BPCells-backed matrices are all supported for RNA-seq -- see `?extractRNA`.
 * **Adding species/genome builds**: `getSexMarkers()` reads flat files from `inst/extdata/markers/`; adding a new species/build/region set needs no code changes -- see `inst/extdata/markers/README.md`.
 * **Plot styling**: `seq2sexTheme()`/`seq2sexPalette()` are exported directly for building your own plots in the same style.

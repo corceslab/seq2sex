@@ -309,13 +309,7 @@ test_that("extractRNA works with Seurat input", {
 })
 
 test_that("extractRNA works with a BPCells-backed Seurat object", {
-  # Construction mirrors permuteDE's setInput.BPCells() exactly (verified
-  # against their actual helper-test-data.R, not guessed): a real on-disk
-  # BPCells matrix, written and reopened via write_matrix_dir()/
-  # open_matrix_dir(), wrapped in a Seurat object the same way a plain
-  # dgCMatrix would be. This goes through .getMatrix.Seurat() ->
-  # Seurat::GetAssayData() -> whatever .pseudobulkMatrix() gets handed,
-  # which in this case is a BPCells IterableMatrix rather than a dgCMatrix.
+  
   testthat::skip_if_not_installed("Seurat")
   testthat::skip_if_not_installed("BPCells")
   testthat::skip_if_not_installed("Matrix")
@@ -361,9 +355,7 @@ test_that("extractRNA respects an explicit replicate_labels vector for Seurat in
 # Internal .getMatrix()/.pseudobulkMatrix() dispatch
 # ---------------------------------------------------------------------------
 #
-# Direct tests of the internal dispatcher, the way permuteDE's
-# test-HelperUtils.R tests .getMatrix directly rather than only through
-# getPseudobulk(). Confirms .getMatrix() routes to the right method rather
+# Confirms .getMatrix() routes to the right method rather
 # than relying only on end-to-end output matching.
 
 test_that(".getMatrix dispatches a plain matrix to .getMatrix.matrix", {

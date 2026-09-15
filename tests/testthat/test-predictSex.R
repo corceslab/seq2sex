@@ -1,17 +1,6 @@
 # ---------------------------------------------------------------------------
 # Tests for predictSex()'s female_markers/male_markers override
 # ---------------------------------------------------------------------------
-#
-# ATAC/WGS end-to-end calls need bedtools/samtools, which can't be assumed
-# available here, so most of this exercises .overrideMarkers() directly
-# (modality-agnostic, no external tools needed) plus one full RNA
-# end-to-end path -- RNA is pure R, so predictSex() can be driven all
-# the way through. That RNA test is also the only way to run
-# predictSex() against the shared small test fixtures at all: the real
-# shipped human_RNA.tsv genes (XIST, DDX3Y, ...) don't exist in
-# makeTestCounts(), so without female_markers/male_markers the dataset-wide
-# presence check would fail immediately -- overriding is the mechanism
-# that makes testing predictSex() with synthetic data possible.
 
 # ---------------------------------------------------------------------------
 # End-to-end: RNA
@@ -233,16 +222,6 @@ test_that(".overrideMarkers errors when a marker appears in both female_markers 
 # ---------------------------------------------------------------------------
 # predictSex()'s reported_sex / sex_mismatch check
 # ---------------------------------------------------------------------------
-#
-# NOTE: the docs for .addSexMismatch() describe a "replicate_labels wasn't
-# supplied" error for the metadata-column-name path. That path turns out
-# to be unreachable in practice for modality = "RNA": extractRNA()'s own
-# .pseudobulkMatrix() already requires replicate_labels and errors first,
-# before predictSex() ever reaches .addSexMismatch(). Left as a defensive
-# check in the code (harmless, and future-proofs against extractRNA()
-# someday making replicate_labels optional), but there's no test for it here
-# since there's no way to construct that scenario without hitting the
-# earlier, unrelated error instead.
 
 test_that("predictSex adds no reported_sex/sex_mismatch columns when reported_sex is omitted", {
   counts <- makeTestCounts()
@@ -356,6 +335,202 @@ test_that("predictSex resolves reported_sex from a Seurat metadata column, colla
   expect_true(all(!results$sex_mismatch))
 })
 
+# ---------------------------------------------------------------------------
+# predictSex()'s reported_sex as an unnamed per-cell vector (RNA only)
+# ---------------------------------------------------------------------------
+#
+# Deliberately validated against ncol(input) (cell count), not nrow(output)
+# (replicate count) -- an unnamed vector matching replicate count would
+# require the caller to already know the post-pseudobulk row order, which
+# isn't guaranteed. See also the .collapsePerCellToReplicate() tests below,
+# which cover the actual collapsing/reordering logic this relies on.
+
+test_that("predictSex resolves reported_sex from an unnamed per-cell vector, collapsed to one value per replicate", {
+  testthat::skip_if_not_installed("Seurat")
+
+  counts <- makeTestCellCounts()
+  reps <- makeTestCellReplicates()  # c("rep1", "rep1", "rep2", "rep2")
+  reported_per_cell <- c("M", "M", "F", "F")  # one value per CELL, not per replicate
+
+  object <- suppressWarnings(
+    Seurat::CreateSeuratObject(
+      counts = counts,
+      meta.data = data.frame(replicate = reps, row.names = colnames(counts))
+    )
+  )
+
+  results <- predictSex(
+    input = object, modality = "RNA", species = "human",
+    replicate_labels = "replicate", min_cells = 1,
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    reported_sex = reported_per_cell
+  )$results
+
+  expect_equal(results$reported_sex, c("M", "F"))
+  expect_equal(results$predicted_sex, c("M", "F"))
+  expect_true(all(!results$sex_mismatch))
+})
+
+test_that("predictSex errors when RNA's unnamed reported_sex vector is per-replicate length instead of per-cell", {
+  testthat::skip_if_not_installed("Seurat")
+
+  counts <- makeTestCellCounts()
+  reps <- makeTestCellReplicates()
+
+  object <- suppressWarnings(
+    Seurat::CreateSeuratObject(
+      counts = counts,
+      meta.data = data.frame(replicate = reps, row.names = colnames(counts))
+    )
+  )
+
+  # 2 values (one per replicate) instead of 4 (one per cell) -- must be
+  # rejected, not silently accepted and misaligned against the wrong cells
+  expect_error(
+    predictSex(
+      input = object, modality = "RNA", species = "human",
+      replicate_labels = "replicate", min_cells = 1,
+      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+      reported_sex = c("M", "F")
+    ),
+    "one value per cell"
+  )
+})
+
+test_that("predictSex correctly pairs reported_sex with the right replicate even when label order is non-alphabetical", {
+  # Regression test for the actual bug: tapply()'s alphabetical collapsing
+  # order used to get assigned to output$reported_sex by POSITION, with no
+  # guarantee that matched results$sample's real row order. Replicate names
+  # chosen here so alphabetical order ("aaa_donor" first) and
+  # first-appearance order ("zzz_donor" first) disagree, regardless of
+  # which convention extractRNA() itself happens to use for row order.
+  testthat::skip_if_not_installed("Seurat")
+
+  counts <- makeTestCellCounts()
+  reps <- c("zzz_donor", "zzz_donor", "aaa_donor", "aaa_donor")
+  # cell1/cell2 (-> zzz_donor) are male-like; cell3/cell4 (-> aaa_donor) are
+  # female-like, by construction (see makeTestCellCounts()) -- reported
+  # values below are deliberately the OPPOSITE of each donor's real signal,
+  # so both come back mismatched, but only if reported_sex is paired with
+  # the CORRECT donor; a swap bug would misassign these silently.
+  reported_per_cell <- c("F", "F", "M", "M")
+
+  object <- suppressWarnings(
+    Seurat::CreateSeuratObject(
+      counts = counts,
+      meta.data = data.frame(replicate = reps, row.names = colnames(counts))
+    )
+  )
+
+  results <- predictSex(
+    input = object, modality = "RNA", species = "human",
+    replicate_labels = "replicate", min_cells = 1,
+    male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    reported_sex = reported_per_cell
+  )$results
+
+  expect_equal(results$reported_sex[results$sample == "zzz_donor"], "F")
+  expect_equal(results$reported_sex[results$sample == "aaa_donor"], "M")
+  expect_equal(results$predicted_sex[results$sample == "zzz_donor"], "M")
+  expect_equal(results$predicted_sex[results$sample == "aaa_donor"], "F")
+  expect_true(all(results$sex_mismatch))
+})
+
+# ---------------------------------------------------------------------------
+# .collapsePerCellToReplicate() (internal helper, direct unit tests)
+# ---------------------------------------------------------------------------
+
+test_that(".collapsePerCellToReplicate collapses per-cell values to one per replicate, first value seen", {
+  result <- seq2sex:::.collapsePerCellToReplicate(
+    per_cell_values = c("M", "M", "F", "F"),
+    per_cell_reps = c("rep1", "rep1", "rep2", "rep2"),
+    sample_order = c("rep1", "rep2")
+  )
+
+  expect_equal(result, c("M", "F"))
+})
+
+test_that(".collapsePerCellToReplicate takes the first value seen within a replicate, ignoring later ones", {
+  # Second cell in rep1 disagrees on purpose -- only the first should be
+  # used, matching tapply(..., function(x) x[1])
+  result <- seq2sex:::.collapsePerCellToReplicate(
+    per_cell_values = c("M", "F", "F"),
+    per_cell_reps = c("rep1", "rep1", "rep2"),
+    sample_order = c("rep1", "rep2")
+  )
+
+  expect_equal(result, c("M", "F"))
+})
+
+test_that(".collapsePerCellToReplicate re-orders to match sample_order, not tapply()'s alphabetical default", {
+  # rep_z sorts AFTER rep_a alphabetically, but sample_order asks for
+  # rep_z first -- this is exactly the ordering bug being guarded against:
+  # a naive tapply() result assigned by position would silently swap these.
+  per_cell_values <- c("F", "F", "M", "M")
+  per_cell_reps <- c("rep_z", "rep_z", "rep_a", "rep_a")
+
+  result <- seq2sex:::.collapsePerCellToReplicate(
+    per_cell_values, per_cell_reps, sample_order = c("rep_z", "rep_a")
+  )
+  expect_equal(result, c("F", "M"))
+
+  # And the reverse request order, to confirm this isn't coincidental
+  result2 <- seq2sex:::.collapsePerCellToReplicate(
+    per_cell_values, per_cell_reps, sample_order = c("rep_a", "rep_z")
+  )
+  expect_equal(result2, c("M", "F"))
+})
+
+# ---------------------------------------------------------------------------
+# .addSexMismatch()'s RNA per-cell-vector path (internal, direct unit tests)
+# ---------------------------------------------------------------------------
+#
+# Uses a plain matrix as `input` (ncol() gives cell count directly, no
+# Seurat/extractRNA() needed) to isolate .addSexMismatch()'s own logic from
+# the rest of the extraction pipeline.
+
+test_that(".addSexMismatch accepts an unnamed per-cell reported_sex vector for RNA", {
+  input_matrix <- matrix(0, nrow = 2, ncol = 4, dimnames = list(NULL, paste0("cell", 1:4)))
+  output <- tibble::tibble(sample = c("rep1", "rep2"), predicted_sex = c("M", "F"))
+
+  out2 <- seq2sex:::.addSexMismatch(
+    output, input = input_matrix, modality = "RNA",
+    reported_sex = c("M", "M", "F", "F"),
+    replicate_labels = c("rep1", "rep1", "rep2", "rep2")
+  )
+
+  expect_equal(out2$reported_sex, c("M", "F"))
+  expect_true(all(!out2$sex_mismatch))
+})
+
+test_that(".addSexMismatch errors when RNA's unnamed reported_sex vector length doesn't match ncol(input)", {
+  input_matrix <- matrix(0, nrow = 2, ncol = 4, dimnames = list(NULL, paste0("cell", 1:4)))
+  output <- tibble::tibble(sample = c("rep1", "rep2"), predicted_sex = c("M", "F"))
+
+  expect_error(
+    seq2sex:::.addSexMismatch(
+      output, input = input_matrix, modality = "RNA",
+      reported_sex = c("M", "F"),  # length 2 (per-replicate), not 4 (per-cell)
+      replicate_labels = c("rep1", "rep1", "rep2", "rep2")
+    ),
+    "one value per cell"
+  )
+})
+
+test_that(".addSexMismatch errors when RNA's per-cell reported_sex vector is given without replicate_labels", {
+  input_matrix <- matrix(0, nrow = 2, ncol = 4, dimnames = list(NULL, paste0("cell", 1:4)))
+  output <- tibble::tibble(sample = c("rep1", "rep2"), predicted_sex = c("M", "F"))
+
+  expect_error(
+    seq2sex:::.addSexMismatch(
+      output, input = input_matrix, modality = "RNA",
+      reported_sex = c("M", "M", "F", "F"),
+      replicate_labels = NULL
+    ),
+    "replicate_labels"
+  )
+})
+
 test_that(".addSexMismatch marks sex_mismatch NA for ambiguous/insufficient_evidence calls (direct)", {
   output <- tibble::tibble(sample = c("a", "b", "c"), predicted_sex = c("M", "ambiguous", "insufficient_evidence"))
 
@@ -467,13 +642,8 @@ test_that("predictSex batch mode with n_cores > 1 produces the same shape of res
 })
 
 test_that("predictSex batch mode resolves markers once per call, not once per file", {
-  # Regression test for a real inefficiency: an earlier version resolved
-  # getSexMarkers()/.overrideMarkers() inside the per-file code path, so a
-  # batch of N files re-read the shipped marker file (and rebuilt any
-  # female_markers/male_markers override) N times, even though none of
-  # that depends on which file is being processed. Requires a reasonably
-  # recent testthat (local_mocked_bindings() needs >= 3.1.4) -- if this
-  # test errors specifically on local_mocked_bindings() not existing,
+  # Requires a reasonably recent testthat (local_mocked_bindings() needs >= 3.1.4)
+  # if this test errors specifically on local_mocked_bindings() not existing,
   # that's an environment issue, not a real failure.
   call_count <- 0
   testthat::local_mocked_bindings(

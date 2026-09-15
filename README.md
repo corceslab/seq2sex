@@ -1,65 +1,43 @@
+<br>
+
 # seq2sex
 
-Predict sample sex from sequencing data, regardless of assay (ATAC, RNA-seq,
-WGS) or species -- one shared classifier, modality-specific signal
-extraction.
+<!-- badges: start -->
+<!-- badges: end -->
 
-## Overview
+**seq2sex** is an R package intended to help users predict sex from sequencing data, regardless of assay (ATAC, RNA-seq,
+WGS) or species.
 
-| Modality | Signal | How |
-|---|---|---|
-| ATAC | fragment counts in chrY/chrX regions | `tabix`/`bedtools coverage` |
-| RNA-seq | mean CPM of male-associated vs. female-associated (XIST) marker genes | pseudobulk (base R arithmetic, no external package) |
-| WGS | mapped-read rate (reads / contig length) on chrY vs. chrX | `samtools idxstats` |
+<br>
 
-Species and genome-build differences (gene symbols, chromosome/region
-coordinates) live entirely in flat reference files under
-`inst/extdata/markers/`, not in code -- adding mouse, a new genome build, or
-a new region set never requires touching an extractor or the classifier.
+## Installation
 
-## Quick start
+seq2sex runs on Unix-based systems (macOS, Linux), since the ATAC and WGS extractors shell out to command-line tools.
 
-```r
-library(seq2sex)
-
-# ATAC (requires bedtools + tabix on PATH -- checkDependencies("ATAC"))
-markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
-predictSex("sample1.frag.tsv.gz", modality = "ATAC",
-           species = "human", genome_build = "hg38")
-
-# RNA-seq, bulk/pseudobulk matrix (genes x samples, raw counts) --
-# object type is auto-detected, no data_format argument needed
-predictSex(count_matrix, modality = "RNA", species = "human",
-           replicate_col = colnames(count_matrix))
-
-# RNA-seq, Seurat object with a donor/region metadata column
-predictSex(seurat_obj, modality = "RNA", species = "human",
-           replicate_col = "donor_region")
-
-# RNA-seq, SingleCellExperiment object -- same idea
-predictSex(sce_obj, modality = "RNA", species = "human",
-           replicate_col = "donor_region")
-
-# WGS (requires samtools on PATH; BAM/CRAM must be indexed)
-predictSex("sample1.bam", modality = "WGS",
-           species = "human", genome_build = "hg38")
-
-# Batch, parallelized locally
-predictSexBatch(frag_files, modality = "ATAC", species = "human",
-                 genome_build = "hg38", apply_fun = parallel::mclapply)
+```{r, eval = FALSE}
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+remotes::install_github("corceslab/seq2sex", ref = "main", repos = BiocManager::repositories(), upgrade = "never")
 ```
 
-## External dependencies
+External tools, not installed by the R package:
 
-- ATAC: `bedtools`, `tabix` on PATH.
-- WGS: `samtools` on PATH; BAM/CRAM must be indexed (`.bai`/`.crai`).
-- RNA-seq: pure R, no external binaries or Bioconductor packages required
-  for a plain matrix. `Seurat` needed only if your input is a Seurat
-  object; `SingleCellExperiment`/`SummarizedExperiment` only if it's an
-  SCE object. A BPCells `IterableMatrix` (bare, or backing a Seurat v5
-  layer) works through the same generic matrix path -- no extra package
-  needed beyond BPCells itself to have created the object in the first
-  place.
+* ATAC: `bedtools`, `tabix` on `PATH`
+* WGS: `samtools` on `PATH`
+* RNA-seq: none
 
-`checkDependencies("ATAC")` / `checkDependencies("WGS")` will tell you
-what's missing and how to install it.
+Notes:
+
+* Installation should complete in under 2 minutes.
+* This package is supported for macOS and Linux. 
+* Package dependencies can be found in the "DESCRIPTION" file.
+
+## Usage
+
+Please see the tutorial. It takes less than 10 minutes to run on a standard laptop.
+
+<hr>
+
+<p align="left"><a href ="https://www.corceslab.com/"><img src="man/figures/CorcesLab_logo.png" alt="" width="300"></a></p>
+
+seq2sex is developed and maintained by the [Corces Lab](https://www.corceslab.com/) at the Gladstone Institutes.

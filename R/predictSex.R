@@ -30,13 +30,28 @@
 #' @param male_threshold,female_threshold,pseudocount passed to
 #'   `classifySex()`. If left `NULL`, modality-specific defaults are used
 #'   (see Details) -- pass explicit values to override.
-#' @param reported_sex optional -- a known/reported sex to check the call
+#' @param reported_sex optional -- a reported sex to check the call
 #'   against, adding `reported_sex` and `sex_mismatch` columns to the
 #'   output. Values are matched loosely (first letter, case-insensitive), so 
 #'   `"M"`/`"F"` and `"male"`/`"female"` both work. Default `NULL` skips the 
-#'   check entirely. When `input` is a vector (batch mode), `reported_sex`
-#'   must be `NULL` or a vector the same length as `input`, in the same
-#'   order -- matched positionally, not by name.
+#'   check entirely. Accepted forms:
+#'   \itemize{
+#'     \item A **named vector**, matched to the output's `sample` column by
+#'     name -- works for any modality.
+#'     \item For `"RNA"` only, a **metadata column name** (a single string)
+#'     already present on `input` (Seurat/`SingleCellExperiment`) -- resolved
+#'     per cell, then collapsed to one value per replicate via
+#'     `replicate_labels` (first value seen within each replicate).
+#'     \item For `"RNA"` only, an **unnamed vector with one value per cell**
+#'     in `input` -- collapsed the same way as the metadata-column-name form
+#'     above. Deliberately *not* one value per replicate: trusting the
+#'     post-pseudobulk replicate order would risk silently misaligning a
+#'     donor with the wrong reported sex if that order isn't obvious, so
+#'     RNA's unnamed-vector form is validated against cell count instead.
+#'     \item For `"ATAC"`/`"WGS"` only, an **unnamed vector the same length
+#'     as `input`** in batch mode (matched positionally, in the same order),
+#'     or a single value for a single `input`.
+#'   }
 #' @param replicate_labels for `"RNA"`, passed straight to `extractRNA()`
 #'   as usual (a metadata column name, or a vector of replicate labels).
 #'   For `"ATAC"`/`"WGS"`, overrides the sample identifier that would
@@ -70,11 +85,7 @@
 #'     `modality`, `species`, `genome_build`, `male_threshold`,
 #'     `female_threshold`, `pseudocount` -- with any modality-specific
 #'     defaults already resolved (not `NULL`, even if you left them
-#'     unset). `plotSexRatio()`/`plotSexSignal()` read `male_threshold`/
-#'     `female_threshold` back out of here automatically when passed this
-#'     whole list, so the thresholds a plot draws always match the ones
-#'     that actually produced the call, with nothing to retype or fall
-#'     out of sync.}
+#'     unset).}
 #'   }
 #'
 #' @details
@@ -82,7 +93,7 @@
 #' your own validation data suggests otherwise):
 #' - `RNA`:  male > 1, female <= 0.1
 #' - `ATAC`: male > 0.5, female <= 0.1
-#' - `WGS`:  male > 0.5, female <= 0.1
+#' - `WGS`:  male > 0.5, female <= 0.2
 #'
 #' @export
 predictSex <- function(input,
@@ -101,18 +112,11 @@ predictSex <- function(input,
   modality <- match.arg(modality)
   species <- match.arg(species)
 
-  # Resolved once here, regardless of single vs. batch mode -- neither
-  # depends on which specific file is being processed, so resolving them
-  # per file (as a naive per-file loop would) means re-reading the shipped
-  # marker file from disk, and rebuilding any female_markers/male_markers
-  # override, once per file for no reason. In batch mode, `markers` is
-  # captured by the per-file closure below and shared across
-  # pbmcapply::pbmclapply()'s forked workers via copy-on-write, not
-  # recomputed by each one.
+  # Markers
   defaults <- list(
     RNA  = list(male = 1,   female = 0.1),
     ATAC = list(male = 0.5, female = 0.1),
-    WGS  = list(male = 0.5, female = 0.1)
+    WGS  = list(male = 0.5, female = 0.2)
   )
   if (is.null(male_threshold))   male_threshold   <- defaults[[modality]]$male
   if (is.null(female_threshold)) female_threshold <- defaults[[modality]]$female
@@ -122,8 +126,7 @@ predictSex <- function(input,
     markers <- .overrideMarkers(markers, modality, female_markers, male_markers)
   }
 
-  # Recorded once, alongside results -- see @return. Mirrors permuteDE's
-  # runDE(), which returns a `parameters` list the same way.
+  # Record parameters
   parameters <- list(
     modality = modality,
     species = species,
@@ -197,11 +200,7 @@ predictSex <- function(input,
 
 # Runs predictSex() for a single input (one file, or one RNA object) --
 # extraction, classification, and the optional reported_sex mismatch
-# check, given already-resolved markers/thresholds. Shared by both the
-# single-input and per-file batch code paths in predictSex() above, so
-# that logic isn't duplicated between them. Deliberately does NOT resolve
-# markers or thresholds itself -- predictSex() does that once, up front,
-# so a batch doesn't repeat that work once per file.
+# check, given already-resolved markers/thresholds.
 .predictSexOne <- function(input, modality, markers,
                            male_threshold, female_threshold, pseudocount,
                            reported_sex, replicate_labels, ...) {
@@ -247,18 +246,50 @@ predictSex <- function(input,
 # either a metadata column name (resolved from the object) or a plain
 # vector, not just one or the other -- see .resolveMetadataColumn() below.
 .addSexMismatch <- function(output, input, modality, reported_sex, replicate_labels = NULL) {
-  resolved <- if (is.character(reported_sex) && length(reported_sex) == 1 &&
-                  modality == "RNA" && .hasMetadataColumn(input, reported_sex)) {
+  is_metadata_col_name <- is.character(reported_sex) && length(reported_sex) == 1 &&
+    modality == "RNA" && .hasMetadataColumn(input, reported_sex)
+  is_named <- !is.null(names(reported_sex))
+
+  resolved <- if (is_metadata_col_name) {
     if (is.null(replicate_labels)) {
       stop("reported_sex was given as a metadata column name, but replicate_labels ",
            "wasn't supplied -- reported_sex needs it to know how to collapse ",
            "per-cell values down to one value per replicate.", call. = FALSE)
     }
-    per_cell_reps <- .resolveMetadataColumn(input, replicate_labels)
-    per_cell_reported_sex <- .resolveMetadataColumn(input, reported_sex)
-    as.character(tapply(per_cell_reported_sex, factor(per_cell_reps), function(x) x[1]))
-  } else if (!is.null(names(reported_sex))) {
+    .collapsePerCellToReplicate(
+      .resolveMetadataColumn(input, reported_sex),
+      .resolveMetadataColumn(input, replicate_labels),
+      output$sample
+    )
+  } else if (is_named) {
     unname(reported_sex[output$sample])
+  } else if (modality == "RNA") {
+    # Unnamed plain vector for RNA: required to be one value per CELL, not
+    # one per replicate -- collapsing happens here internally, using the
+    # same replicate_labels used for pseudobulking, rather than trusting
+    # that the caller already knows (and matched) the post-pseudobulk row
+    # order, which isn't guaranteed and would risk silently pairing a
+    # donor with the wrong reported sex.
+    n_cells <- ncol(input)
+    if (length(reported_sex) != n_cells) {
+      stop("For RNA, an unnamed reported_sex vector must have one value per ",
+           "cell (", n_cells, " cells in `input`), not one per replicate -- ",
+           "got length ", length(reported_sex), ". This avoids relying on the ",
+           "post-pseudobulk replicate order, which isn't guaranteed to match ",
+           "what you'd expect. Use a named vector (matched by sample) or a ",
+           "metadata column name instead if you already have one value per ",
+           "replicate.", call. = FALSE)
+    }
+    if (is.null(replicate_labels)) {
+      stop("reported_sex was given as a per-cell vector, but replicate_labels ",
+           "wasn't supplied -- reported_sex needs it to know how to collapse ",
+           "per-cell values down to one value per replicate.", call. = FALSE)
+    }
+    .collapsePerCellToReplicate(
+      reported_sex,
+      .resolveMetadataColumn(input, replicate_labels),
+      output$sample
+    )
   } else {
     if (length(reported_sex) != nrow(output)) {
       stop("reported_sex must be a metadata column name, a named vector matched ",
@@ -278,12 +309,21 @@ predictSex <- function(input,
   output
 }
 
-# Small, self-contained metadata resolution helpers -- deliberately not
-# refactored to share code with .getMatrix.Seurat()/
-# .getMatrix.SingleCellExperiment() in HelperUtils.R (same tradeoff as
-# getMarkerCPM() in PlottingUtils.R: a few duplicated lines here is lower
-# risk than touching already-tested internals for a feature that's
-# optional and orthogonal to the main extraction path).
+# Collapse a per-cell vector to one value per replicate ---------------------------
+#
+# First value seen within each replicate, explicitly re-ordered to match
+# sample_order by name. Never relies on tapply()'s own (alphabetical)
+# ordering happening to line up with the caller's actual row order, which
+# isn't guaranteed -- this is the fix for exactly the kind of
+# donor-ordering mismatch that motivated this function existing at all.
+
+.collapsePerCellToReplicate <- function(per_cell_values, per_cell_reps, sample_order) {
+  per_replicate <- tapply(per_cell_values, factor(per_cell_reps), function(x) x[1])
+  per_replicate <- stats::setNames(as.character(per_replicate), names(per_replicate))
+  unname(per_replicate[sample_order])
+}
+
+# Small, self-contained metadata resolution helpers
 .hasMetadataColumn <- function(object, col) {
   if (methods::is(object, "Seurat")) {
     col %in% colnames(object[[]])

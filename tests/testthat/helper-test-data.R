@@ -2,10 +2,6 @@
 # Shared test helpers for testthat scripts
 # ---------------------------------------------------------------------------
 #
-# Modeled on permuteDE's helper-test-data.R: small, deterministic,
-# hand-verifiable data rather than randomly generated -- every expected
-# value in test-extractRNA.R was computed by hand from these fixtures, not
-# just re-derived from the function under test.
 
 # Marker reference used across tests ---------------------------
 #

@@ -24,12 +24,6 @@
   n_female_regions_detected <- sum(counts$class == "female" & counts$n_frags > 0, na.rm = TRUE)
   n_male_regions_detected <- sum(counts$class == "male" & counts$n_frags > 0, na.rm = TRUE)
   
-  # OR, not AND, across the two classes: a confident single-sex sample
-  # correctly shows zero signal on the OTHER class's regions -- that's
-  # the informative result, not a sign of insufficient evidence. Only
-  # total_signal is required unconditionally, since that's asking "did
-  # we see any real depth at all," not "did we see depth on one specific
-  # side."
   evidence_ok <- total_signal >= min_total_signal &
     (n_female_regions_detected >= min_female_regions_detected |
        n_male_regions_detected >= min_male_regions_detected)
@@ -279,9 +273,6 @@
   } else {
     replicate_labels
   }
-  # Works whether this layer is a plain dgCMatrix or a BPCells-backed
-  # IterableMatrix -- Seurat v5 assays can be backed by either, and
-  # .pseudobulkMatrix() doesn't care which.
   counts <- Seurat::GetAssayData(object, assay = use_assay, layer = use_layer)
   .getMatrix.matrix(counts, markers, reps, min_cells, min_library_size, min_male_genes,
                     min_female_genes, min_total_genes_present)

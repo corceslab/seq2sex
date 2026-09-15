@@ -1,13 +1,6 @@
 # ---------------------------------------------------------------------------
 # Tests for plotting functions
 # ---------------------------------------------------------------------------
-#
-# Structure mirrors permuteDE's test-PlottingUtils.R: expect_s3_class(p,
-# "ggplot") as the baseline check for every plot, plus theme/palette checks
-# specific to what those functions return. Where seq2sex's existing
-# hand-verified fixtures (helper-test-data.R) make it easy, tests also check
-# actual computed values, not just "did it error" -- e.g. getMarkerCPM()'s
-# exact CPM numbers, not just its shape.
 
 # ---------------------------------------------------------------------------
 # seq2sexTheme

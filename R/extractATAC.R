@@ -38,12 +38,8 @@
 #'   regions combined to trust a score (depth gate). Default 0 (off) -- the
 #'   right value depends on your typical per-sample depth and region sizes.
 #' @param min_female_regions_detected,min_male_regions_detected minimum number
-#'   of individual female/male regions (out of however many are in `markers`)
-#'   with nonzero coverage to trust a score. Defaults: 1 and 1. These two are
-#'   OR'd together, not AND'd -- a confident single-sex sample correctly
-#'   shows zero on the other class's regions, so requiring both would
-#'   penalize exactly the samples with the clearest signal. `min_total_signal`
-#'   is the one gate applied unconditionally.
+#'   of individual female or male regions (out of however many are in `markers`)
+#'   with nonzero coverage to trust a score. Defaults: 1 and 1.
 #'
 #' @return Without `cell_metadata`: a one-row tibble. With `cell_metadata`:
 #'   one row per unique `replicate_label`. Columns: `sample`, `male_signal`,

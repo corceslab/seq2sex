@@ -5,8 +5,7 @@
 #'
 #' @param object An object of class `Seurat`, `SingleCellExperiment`, or a
 #'   plain feature (gene) x sample/cell matrix of **raw counts** (base
-#'   `matrix`, `dgCMatrix`, or a BPCells `IterableMatrix` -- all three work
-#'   the same way, see Details). Type is detected via `methods::is()`.
+#'   `matrix`, `dgCMatrix`, or a BPCells `IterableMatrix`.
 #' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
 #' @param replicate_labels For `Seurat`/`SingleCellExperiment` objects: either
 #'   a single metadata column name, or a vector of length `ncol(object)`.
@@ -16,17 +15,12 @@
 #'   to pull counts from. Default `NULL` uses the active assay (Seurat) or
 #'   the `"counts"` assay (SingleCellExperiment).
 #' @param use_layer For `Seurat` objects only, which layer (formerly
-#'   "slot") to pull counts from. Default `NULL` uses `"counts"`. Works
-#'   whether that layer is a plain matrix or a BPCells-backed
-#'   `IterableMatrix` (Seurat v5 assays can be backed by either).
+#'   "slot") to pull counts from. Default `NULL` uses `"counts"`.
 #' @param min_cells minimum cells per replicate to trust a score. Default
 #'   10. Automatically not enforced for bulk data -- see Details.
 #' @param min_library_size minimum total counts (across every gene, not
 #'   just markers) per replicate to trust a score -- the RNA-seq analogue
-#'   of `extractATAC()`'s `min_total_signal`. Default 0 (off). Unlike
-#'   `min_cells`, this applies equally to bulk and single-cell data, since
-#'   "how much sequencing depth does this replicate have" is meaningful
-#'   either way.
+#'   of `extractATAC()`'s `min_total_signal`. Default 0 (off).
 #' @param min_male_genes,min_female_genes **Dataset-wide presence** checks,
 #'   not per-sample -- see Details. Minimum number of male-associated (or
 #'   female-associated) marker genes that must be present as measured
@@ -58,14 +52,11 @@
 #' column mapped to it (the bulk case above), `n_cells` is 1 everywhere --
 #' the `min_cells` gate is skipped entirely in that case.
 #'
-#' **Two different marker-presence checks, answering different questions.**
-#' `min_male_genes`/`min_female_genes` and `min_total_genes_present` sound
-#' similar but are checking entirely different things -- presence of a gene
-#' as a row vs. expression of that gene in a particular sample:
+#' **Marker-presence checks.**
 #' \itemize{
 #'   \item `min_male_genes`/`min_female_genes` ask whether these marker genes
-#'   exist as measured features in this object. If too few male- (or female-)
-#'   associated marker genes are present as rows at all, stops immediately
+#'   exist as measured features in this object. If too few male/female
+#'   -associated marker genes are present as rows at all, stops immediately
 #'   with an error.
 #'   \item `min_total_genes_present` asks whether a specific sample shows 
 #'   enough expression of marker genes (from either class combined) to be 

@@ -35,8 +35,5 @@ a \code{ggplot2} object.
 \description{
 Scatter of \code{female_signal} (x) vs. \code{male_signal} (y), one point per
 sample, with dashed lines marking the classification thresholds.
-Unlike \code{plotSexRatio()}, this keeps absolute signal magnitude instead
-of collapsing to one ratio -- two samples with the same ratio can
-still look very different here. Works on any modality's output.
-Coloring and mismatch-subtitle behavior match \code{plotSexRatio()}.
+Works on any modality's output.
 }

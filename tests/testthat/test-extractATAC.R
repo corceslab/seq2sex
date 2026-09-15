@@ -1,18 +1,6 @@
 # ---------------------------------------------------------------------------
 # extractATAC()'s cell_metadata path (pooled, multi-donor fragment files)
 # ---------------------------------------------------------------------------
-#
-# Actually shelling out to bedtools/tabix needs real binaries and a real
-# fragment file, which can't be assumed available here (same constraint
-# noted in test-predictSex.R's batch-mode tests). The tests below avoid
-# that entirely: the sample_name/cell_metadata conflict check runs before
-# extractATAC() ever calls checkDependencies(), and the column/duplicate
-# validation lives in .extractATACByReplicate(), called directly here
-# rather than through the exported extractATAC() wrapper (which does call
-# checkDependencies() first). Both are real, meaningful checks on their
-# own -- a bad cell_metadata input should fail fast and clearly, not
-# partway through a shell command, or only in environments with bedtools
-# installed.
 
 test_that("extractATAC errors if sample_name and cell_metadata are both supplied", {
   markers <- data.frame(chrom = "chrX", start = 1, end = 100, class = "female")

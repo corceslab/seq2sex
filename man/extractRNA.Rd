@@ -20,8 +20,7 @@ extractRNA(
 \arguments{
 \item{object}{An object of class \code{Seurat}, \code{SingleCellExperiment}, or a
 plain feature (gene) x sample/cell matrix of \strong{raw counts} (base
-\code{matrix}, \code{dgCMatrix}, or a BPCells \code{IterableMatrix} -- all three work
-the same way, see Details). Type is detected via \code{methods::is()}.}
+\code{matrix}, \code{dgCMatrix}, or a BPCells \code{IterableMatrix}.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
@@ -35,19 +34,14 @@ to pull counts from. Default \code{NULL} uses the active assay (Seurat) or
 the \code{"counts"} assay (SingleCellExperiment).}
 
 \item{use_layer}{For \code{Seurat} objects only, which layer (formerly
-"slot") to pull counts from. Default \code{NULL} uses \code{"counts"}. Works
-whether that layer is a plain matrix or a BPCells-backed
-\code{IterableMatrix} (Seurat v5 assays can be backed by either).}
+"slot") to pull counts from. Default \code{NULL} uses \code{"counts"}.}
 
 \item{min_cells}{minimum cells per replicate to trust a score. Default
 10. Automatically not enforced for bulk data -- see Details.}
 
 \item{min_library_size}{minimum total counts (across every gene, not
 just markers) per replicate to trust a score -- the RNA-seq analogue
-of \code{extractATAC()}'s \code{min_total_signal}. Default 0 (off). Unlike
-\code{min_cells}, this applies equally to bulk and single-cell data, since
-"how much sequencing depth does this replicate have" is meaningful
-either way.}
+of \code{extractATAC()}'s \code{min_total_signal}. Default 0 (off).}
 
 \item{min_male_genes, min_female_genes}{\strong{Dataset-wide presence} checks,
 not per-sample -- see Details. Minimum number of male-associated (or
@@ -86,14 +80,11 @@ cell) to pseudobulk.
 column mapped to it (the bulk case above), \code{n_cells} is 1 everywhere --
 the \code{min_cells} gate is skipped entirely in that case.
 
-\strong{Two different marker-presence checks, answering different questions.}
-\code{min_male_genes}/\code{min_female_genes} and \code{min_total_genes_present} sound
-similar but are checking entirely different things -- presence of a gene
-as a row vs. expression of that gene in a particular sample:
+\strong{Marker-presence checks.}
 \itemize{
 \item \code{min_male_genes}/\code{min_female_genes} ask whether these marker genes
-exist as measured features in this object. If too few male- (or female-)
-associated marker genes are present as rows at all, stops immediately
+exist as measured features in this object. If too few male/female
+-associated marker genes are present as rows at all, stops immediately
 with an error.
 \item \code{min_total_genes_present} asks whether a specific sample shows
 enough expression of marker genes (from either class combined) to be

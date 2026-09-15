@@ -96,11 +96,7 @@ the failure message, rather than stopping the whole batch.}
 \code{modality}, \code{species}, \code{genome_build}, \code{male_threshold},
 \code{female_threshold}, \code{pseudocount} -- with any modality-specific
 defaults already resolved (not \code{NULL}, even if you left them
-unset). \code{plotSexRatio()}/\code{plotSexSignal()} read \code{male_threshold}/
-\code{female_threshold} back out of here automatically when passed this
-whole list, so the thresholds a plot draws always match the ones
-that actually produced the call, with nothing to retype or fall
-out of sync.}
+unset).}
 }
 }
 \description{
@@ -115,6 +111,6 @@ your own validation data suggests otherwise):
 \itemize{
 \item \code{RNA}:  male > 1, female <= 0.1
 \item \code{ATAC}: male > 0.5, female <= 0.1
-\item \code{WGS}:  male > 0.5, female <= 0.1
+\item \code{WGS}:  male > 0.5, female <= 0.2
 }
 }

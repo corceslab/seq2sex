@@ -61,12 +61,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 # Reorder rows by mismatch-category z-order priority ---------------------------
 #
 # Sorts a data frame so rows draw bottom-to-top as F, M,
-# insufficient_evidence, ambiguous, mismatch -- used for point-based plots
-# (scatter, beeswarm) where overlapping points hide whatever was drawn
-# first, so mismatches (then ambiguous, then insufficient_evidence) stay
-# visible on top rather than getting buried under M/F points. Histogram/
-# stacked-bar plots don't need this, since row order doesn't determine
-# stacking order the same way there.
+# insufficient_evidence, ambiguous, mismatch
 
 .orderByCategoryPriority <- function(df, category_col = "plot_category") {
   priority <- c("F", "M", "insufficient_evidence", "ambiguous", "mismatch")
@@ -161,9 +156,7 @@ seq2sexPalette <- function() {
 #' Get per-marker-gene CPM values for RNA-seq input
 #'
 #' Exposes the gene-level detail `extractRNA()` collapses into
-#' `male_signal`/`female_signal` means -- useful for seeing exactly which
-#' genes drove a call. Skips the dataset-wide presence check `extractRNA()`
-#' applies, since this is the tool for diagnosing why that check failed.
+#' `male_signal`/`female_signal`.
 #'
 #' @param object,markers,replicate_labels,use_assay,use_layer as in `extractRNA()`.
 #'
@@ -178,10 +171,6 @@ getMarkerCPM <- function(object,
     stop("Package 'tidyr' is required for getMarkerCPM() (install.packages('tidyr'))", call. = FALSE)
   }
 
-  # Resolving counts + replicate_labels here mirrors .getMatrix.Seurat()/
-  # .getMatrix.SingleCellExperiment() in HelperUtils.R. Kept self-contained
-  # since it's a diagnostic-only helper -- not worth touching already-tested
-  # internals to share a handful of lines.
   if (methods::is(object, "Seurat")) {
     if (!requireNamespace("Seurat", quietly = TRUE)) {
       stop("Package 'Seurat' is required to use a Seurat object as input", call. = FALSE)
@@ -394,9 +383,7 @@ plotMarkerGenes <- function(object,
 # Accepts either predictSex()'s list (results + parameters) or a plain
 # results tibble (e.g. classifySex() output). male_threshold/
 # female_threshold, left NULL, are pulled from parameters when available,
-# falling back to default_male/default_female otherwise -- so the
-# thresholds a plot draws always match what actually produced the call,
-# with nothing to retype or risk falling out of sync with.
+# falling back to default_male/default_female otherwise
 
 .resolvePredictSexInput <- function(x,
                                     male_threshold,
@@ -505,10 +492,7 @@ plotSexRatio <- function(results,
 #'
 #' Scatter of `female_signal` (x) vs. `male_signal` (y), one point per
 #' sample, with dashed lines marking the classification thresholds.
-#' Unlike `plotSexRatio()`, this keeps absolute signal magnitude instead
-#' of collapsing to one ratio -- two samples with the same ratio can
-#' still look very different here. Works on any modality's output.
-#' Coloring and mismatch-subtitle behavior match `plotSexRatio()`.
+#' Works on any modality's output.
 #'
 #' @param results a tibble with `male_signal`/`female_signal`/`predicted_sex`
 #'   columns (any modality's `classifySex()` output), or the whole list

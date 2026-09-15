@@ -20,7 +20,5 @@ a long-format tibble: \code{gene}, \code{class}, \code{sample}, \code{cpm}.
 }
 \description{
 Exposes the gene-level detail \code{extractRNA()} collapses into
-\code{male_signal}/\code{female_signal} means -- useful for seeing exactly which
-genes drove a call. Skips the dataset-wide presence check \code{extractRNA()}
-applies, since this is the tool for diagnosing why that check failed.
+\code{male_signal}/\code{female_signal}.
 }
