@@ -14,10 +14,19 @@ WGS) or species.
 
 seq2sex runs on Unix-based systems (macOS, Linux), since the ATAC and WGS extractors shell out to command-line tools.
 
-```{r, eval = FALSE}
+First, install remotes (for installing GitHub packages) if it isn’t already installed:
+```
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+```
+
+Then, install BiocManager (for installing bioconductor packages) if it isn’t already installed:
+```
 if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
-remotes::install_github("corceslab/seq2sex", ref = "main", repos = BiocManager::repositories(), upgrade = "never")
+```
+
+Then, install seq2sex:
+```
+remotes::install_github("corceslab/seq2sex", ref="main", repos = BiocManager::repositories(), upgrade = "never")
 ```
 
 External tools, not installed by the R package:
