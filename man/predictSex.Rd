@@ -16,8 +16,19 @@ predictSex(
   pseudocount = 1,
   reported_sex = NULL,
   replicate_labels = NULL,
-  n_cores = 1,
-  ...
+  barcode_labels = NULL,
+  cell_metadata = NULL,
+  min_total_signal = NULL,
+  min_female_regions_detected = NULL,
+  min_male_regions_detected = NULL,
+  use_assay = NULL,
+  use_layer = NULL,
+  min_cells = NULL,
+  min_library_size = NULL,
+  min_male_genes = NULL,
+  min_female_genes = NULL,
+  min_total_genes_present = NULL,
+  n_cores = 1
 )
 }
 \arguments{
@@ -32,7 +43,8 @@ call already handles many samples via \code{replicate_labels}.}
 
 \item{species}{one of \code{"human"}, \code{"mouse"}.}
 
-\item{genome_build}{required for \code{"ATAC"}/\code{"WGS"} (e.g. \code{"hg38"}).}
+\item{genome_build}{required for \code{"ATAC"} (e.g. \code{"hg38"}); not used for
+\code{"RNA"}/\code{"WGS"}}
 
 \item{female_markers, male_markers}{optional overrides for the shipped
 marker reference from \code{getSexMarkers()} -- see Details. Shape depends
@@ -56,29 +68,113 @@ instead, \code{extractATAC()}/\code{extractRNA()}/\code{extractWGS()} still acce
 against, adding \code{reported_sex} and \code{sex_mismatch} columns to the
 output. Values are matched loosely (first letter, case-insensitive), so
 \code{"M"}/\code{"F"} and \code{"male"}/\code{"female"} both work. Default \code{NULL} skips the
-check entirely. When \code{input} is a vector (batch mode), \code{reported_sex}
-must be \code{NULL} or a vector the same length as \code{input}, in the same
-order -- matched positionally, not by name.}
+check entirely. Accepted forms:
+\itemize{
+\item A \strong{named vector}, matched to the output's \code{replicate} column
+by name -- works for any modality.
+\item For \code{"RNA"} only, a \strong{metadata column name} (a single string)
+already present on \code{input} (Seurat/\code{SingleCellExperiment}) -- resolved
+per cell, then collapsed to one value per replicate via
+\code{replicate_labels} (first value seen within each replicate).
+\item For \code{"RNA"} only, an \strong{unnamed vector with one value per cell}
+in \code{input} -- collapsed the same way as the metadata-column-name form
+above. Deliberately \emph{not} one value per replicate: trusting the
+post-pseudobulk replicate order would risk silently misaligning a
+donor with the wrong reported sex if that order isn't obvious, so
+RNA's unnamed-vector form is validated against cell count instead.
+\item For \code{"ATAC"}/\code{"WGS"} only, an \strong{unnamed vector the same length
+as \code{input}} in batch mode (matched positionally, in the same order),
+or a single value for a single \code{input}.
+\item For \code{"ATAC"} \strong{with \code{cell_metadata}, or with \code{barcode_labels}
+supplied} (see below), this parameter switches roles entirely:
+rather than the usual "check against a call" semantics above, it
+becomes a column name in \code{cell_metadata} or a vector the same
+length as \code{barcode_labels}/\code{cell_metadata} (one value per cell) --
+resolved the same way as \code{extractATAC()}'s own \code{reported_sex}
+argument. See \code{extractATAC()}.
+}}
 
-\item{replicate_labels}{for \code{"RNA"}, passed straight to \code{extractRNA()}
+\item{replicate_labels}{\itemize{
+\item For \code{"RNA"}, passed straight to \code{extractRNA()}
 as usual (a metadata column name, or a vector of replicate labels).
-For \code{"ATAC"}/\code{"WGS"}, overrides the sample identifier that would
-otherwise be derived from each file's name: a single value for a
-single \code{input}, or a vector the same length as \code{input} (in the same
-order) for batch mode. Leave \code{NULL} when using ATAC's \code{cell_metadata}
-(passed via \code{...}) -- that produces multiple output rows from one
-file, so there's no single name to assign; see \code{extractATAC()}.}
+\item For \code{"ATAC"}/\code{"WGS"} \strong{without} \code{cell_metadata}/\code{barcode_labels},
+overrides the replicate identifier that would otherwise be derived
+from each file's name: a single value for a single \code{input}, or a
+vector the same length as \code{input} (in the same order) for batch
+mode.
+\item For \code{"ATAC"} \strong{with \code{cell_metadata}, or with \code{barcode_labels}
+supplied}, this switches roles the same way \code{reported_sex} does
+above: a column name in \code{cell_metadata}, or a vector (the same length
+as \code{barcode_labels}, if \code{cell_metadata} itself isn't supplied -- see
+\code{extractATAC()}), resolved the same way as \code{extractATAC()}'s own
+\code{replicate_labels} argument.
+}}
+
+\item{barcode_labels}{\strong{\code{"ATAC"} only}, and only meaningful alongside
+\code{cell_metadata} or as a directly-supplied vector, for a \strong{pooled,
+multi-donor} fragment file (splitting one file's fragments into one
+pseudobulked row per donor/replicate -- see \code{extractATAC()}). Same
+column-name-or-vector form as \code{replicate_labels}/\code{reported_sex} above:
+\itemize{
+\item A column name in \code{cell_metadata}
+\item A vector the same length as \code{cell_metadata} (one value per cell),
+matching the fragment file's own barcode column exactly.
+}
+\code{NULL} (the default) is correct for every
+other scenario -- a single fragment file, a batch of files, or any
+non-ATAC modality.}
+
+\item{cell_metadata}{\strong{\code{"ATAC"} only}. Optional data frame for a
+\strong{pooled, multi-donor} fragment file (e.g. a \verb{cellranger-atac aggr}-aggregated file, as CellxGene ATAC datasets typically are) --
+splits that one file's fragments into one pseudobulked row per
+donor/replicate. Can be left \code{NULL} if \code{barcode_labels}/
+\code{replicate_labels} are supplied directly as vectors instead. \code{NULL}
+(the default) is correct for every other scenario. See \code{?extractATAC}.}
+
+\item{min_total_signal}{\strong{\code{"ATAC"} only}. Minimum total fragments
+across all female+male regions combined to trust a score (depth
+gate). Default 0 (off) -- the right value depends on your typical
+per-replicate depth and region sizes. See \code{?extractATAC}.}
+
+\item{min_female_regions_detected, min_male_regions_detected}{\strong{\code{"ATAC"} only}. Minimum number of individual female or male
+regions (out of however many are in the marker reference) with
+nonzero coverage to trust a score. Defaults: 1 and 1. See \code{?extractATAC}.}
+
+\item{use_assay}{\strong{\code{"RNA"} only}, for \code{Seurat}/\code{SingleCellExperiment}
+\code{input}. Which assay to pull counts from. Default \code{NULL} uses the
+active assay (Seurat) or the \code{"counts"} assay (SingleCellExperiment).
+See \code{?extractRNA}.}
+
+\item{use_layer}{\strong{\code{"RNA"} only}, for \code{Seurat} \code{input} specifically.
+Which layer (formerly "slot") to pull counts from. Default \code{NULL}
+uses \code{"counts"}. See \code{?extractRNA}.}
+
+\item{min_cells}{\strong{\code{"RNA"} only}. Minimum cells per replicate to trust
+a score. Default 10. Automatically not enforced for bulk data (every
+replicate mapped to exactly one column) -- see \code{?extractRNA}.}
+
+\item{min_library_size}{\strong{\code{"RNA"} only}. Minimum total counts (across
+every gene, not just markers) per replicate to trust a score -- the
+RNA-seq analogue of \code{min_total_signal}. Default 0 (off). See \code{?extractRNA}.}
+
+\item{min_male_genes, min_female_genes}{\strong{\code{"RNA"} only}. Dataset-wide
+presence checks, not per-replicate: minimum number of male-associated
+(or female-associated) marker genes that must be present as measured
+features in \code{input} at all. Defaults 2 and 1. If not met, errors
+immediately. See \code{?extractRNA}.}
+
+\item{min_total_genes_present}{\strong{\code{"RNA"} only}. Per-replicate
+expression gate, distinct from \code{min_male_genes}/\code{min_female_genes}
+above: minimum number of marker genes (either class) with nonzero
+expression required in a given replicate to trust its score. Default
+\enumerate{
+\item See \code{?extractRNA}.
+}}
 
 \item{n_cores}{batch mode only (\code{"ATAC"}/\code{"WGS"} with a vector
 \code{input}): number of cores to parallelize across via
-\code{pbmcapply::pbmclapply()}. Default \code{1} (serial). Ignored otherwise.}
-
-\item{...}{passed through to the modality-specific extractor -- e.g.
-\code{use_assay}/\code{min_cells} for RNA, or \code{cell_metadata} for ATAC (splits
-one pooled, multi-donor fragment file into one row per donor; see
-\code{extractATAC()}). If \code{cell_metadata} has a \code{reported_sex} column,
-\code{sex_mismatch} is computed from it automatically, the same as passing
-\code{reported_sex} directly.}
+\code{pbmcapply::pbmclapply()}. Default \code{1} (serial). Ignored otherwise
+(warns if supplied and unused).}
 }
 \value{
 a list, mirroring permuteDE's \code{runDE()}:
@@ -100,10 +196,9 @@ unset).}
 }
 }
 \description{
-Single entry point: looks up the right marker reference, runs the
-matching extractor, and classifies the result with \code{classifySex()}.
-Accepts either a single input, or -- for \code{"ATAC"}/\code{"WGS"} only -- a
-vector of file paths to process as a batch, optionally in parallel.
+Looks up the right sex-associated marker reference, extracts data, and
+classifies the predicted sex. Accepts either a single input, or -- for
+\code{"ATAC"}/\code{"WGS"} only -- a vector of file paths to process as a batch.
 }
 \details{
 Default thresholds (override via \code{male_threshold}/\code{female_threshold} if

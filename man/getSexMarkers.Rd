@@ -16,9 +16,8 @@ getSexMarkers(
 \item{assay}{one of \code{"RNA"}, \code{"ATAC"}, \code{"WGS"}.}
 
 \item{genome_build}{genome build string (e.g. \code{"hg38"}, \code{"mm10"}).
-Required for \code{assay = "ATAC"} or \code{"WGS"} (genomic coordinates/contig
-sets are build-specific); ignored for \code{"RNA"} (gene symbols are
-build-independent, though still species-specific).}
+Required for \code{assay = "ATAC"} only (genomic coordinates are
+build-specific); ignored for \code{"RNA"}/\code{"WGS"}.}
 }
 \value{
 a tibble of reference markers. Column layout depends on assay:

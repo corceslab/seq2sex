@@ -14,6 +14,9 @@ comment = "#>"
 )
 ```
 
+**seq2sex** is an R package intended to help users predict sex from sequencing data, regardless of assay (ATAC, RNA-seq, WGS) or species.
+
+
 # Installation
 
 ------
@@ -28,9 +31,9 @@ remotes::install_github("corceslab/seq2sex", ref = "main", repos = BiocManager::
 
 External tools, not installed by the R package:
 
-* ATAC: `bedtools`, `tabix` on `PATH`
-* WGS: `samtools` on `PATH`
-* RNA-seq: none
+* **ATAC**: `bedtools`, `tabix` on `PATH`
+* **WGS**: `samtools` on `PATH`
+* **RNA**: none
 
 `checkDependencies("ATAC")`/`checkDependencies("WGS")` report what's missing.
 
@@ -50,9 +53,9 @@ This tutorial provides a basic example of how to run seq2sex, an R package inten
 
 seq2sex is applicable to RNA, ATAC, and WGS data:
 
-* *RNA*: Input should be a Seurat object, SingleCellExperiment object, or a plain feature (gene) x sample/cell matrix of raw counts
-* *ATAC*: Input should be ATAC fragment file(s)
-* *WGS*: Input should be indexed BAM or CRAM file(s)
+* **RNA**: Input should be a Seurat object, SingleCellExperiment object, or a plain feature (gene) x sample/cell matrix of raw counts
+* **ATAC**: Input should be ATAC fragment file(s)
+* **WGS**: Input should be indexed BAM or CRAM file(s)
 
 The core function of the package is `predictSex()`, which identifies **male-associated signal** and **female-associated signal**, then calls sex using their ratio.
 
@@ -60,11 +63,11 @@ seq2sex ships small bundled example data for all three modalities, which are use
 
 Data sources:
 
-* *RNA*: Seurat object downsampled from human renal cortex sn/scRNA-seq data ([Acera-Mateos et al. (2025) bioRxiv](https://cellxgene.cziscience.com/collections/4cbb929b-b03b-4aa8-a943-00f61dc22641).
-* *ATAC* Pooled multi-donor snATAC-seq fragment file and accompanying cell metadata file downsampled from human renal cortex ([Wilson et al. (2022) Nat Commun](https://cellxgene.cziscience.com/collections/b3e2c6e3-9b05-4da9-8f42-da38a664b45b))
-* *WGS* Per-donor BAM files downsampled from the 1000 Genomes Project ([ISGR](https://www.internationalgenome.org/data-portal/sample))
+* **RNA**: Seurat object downsampled from human renal cortex sn/scRNA-seq data ([Acera-Mateos et al. (2025) bioRxiv](https://cellxgene.cziscience.com/collections/4cbb929b-b03b-4aa8-a943-00f61dc22641).
+* **ATAC** Pooled multi-donor snATAC-seq fragment file and accompanying cell metadata file downsampled from human renal cortex ([Wilson et al. (2022) Nat Commun](https://cellxgene.cziscience.com/collections/b3e2c6e3-9b05-4da9-8f42-da38a664b45b))
+* **WGS** Per-donor BAM files downsampled from the 1000 Genomes Project ([ISGR](https://www.internationalgenome.org/data-portal/sample))
 
-*Important note:* None of the included datasets had any mismatches detected between reported and predicted sex. This tutorial deliberately flips one sample's reported sex value for the sake of demonstration; this is called out explicitly below.
+**Important note:** None of the included datasets had any mismatches detected between reported and predicted sex. This tutorial deliberately flips one sample's reported sex value for the sake of demonstration; this is called out explicitly below.
 
 ------
 
@@ -80,13 +83,13 @@ data("sample_data")
 
 # For demonstration, one reported sex value is deliberately flipped
 sample_data$reported_sex_demo <- sample_data$reported_sex
-sample_data$reported_sex_demo[sample_data$donor_ID == "S1"] <- ifelse(sample_data$reported_sex_demo[sample_data$donor_ID == "S1"][1] == "Male", "Female", "Male")
+sample_data$reported_sex_demo[sample_data$replicate == "S1"] <- ifelse(sample_data$reported_sex_demo[sample_data$replicate == "S1"][1] == "Male", "Female", "Male")
 
 RNA_results <- predictSex(
   input = sample_data, 
   modality = "RNA", 
   species = "human",
-  replicate_labels = "donor_ID", 
+  replicate_labels = "replicate", 
   reported_sex = "reported_sex_demo"
 )
 RNA_results$results
@@ -101,7 +104,8 @@ counts_matrix <- as.matrix(Seurat::GetAssayData(sample_data, layer = "counts"))
 predictSex(input = counts_matrix, 
            modality = "RNA", 
            species = "human",
-           replicate_labels = sample_data$donor_ID)
+           replicate_labels = sample_data$replicate # Passed as a vector
+           )
 ```
 
 ## Plot results
@@ -125,21 +129,21 @@ markers <- getSexMarkers(species = "human", assay = "RNA")
 plotMarkerGenes(
   sample_data, 
   markers, 
-  replicate_labels = "donor_ID",
-  reported_sex = setNames(RNA_results$results$reported_sex, RNA_results$results$sample),
-  predicted_sex = setNames(RNA_results$results$predicted_sex, RNA_results$results$sample)
+  replicate_labels = "replicate",
+  reported_sex = setNames(RNA_results$results$reported_sex, RNA_results$results$replicate),
+  predicted_sex = setNames(RNA_results$results$predicted_sex, RNA_results$results$replicate)
 )
 ```
 
-`plot_type = "dotplot"` shows the same thing as a beeswarm, one point per sample (requires `ggbeeswarm` and `ggrepel`).
+`plot_type = "dotplot"` shows the same thing as a beeswarm, one point per replicate (requires `ggbeeswarm` and `ggrepel`).
 
 ```{r, fig.height = 6, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE) && requireNamespace("ggbeeswarm", quietly = TRUE) && requireNamespace("ggrepel", quietly = TRUE)}
 plotMarkerGenes(
   sample_data, 
   markers, 
-  replicate_labels = "donor_ID",
-  reported_sex = setNames(RNA_results$results$reported_sex, RNA_results$results$sample),
-  predicted_sex = setNames(RNA_results$results$predicted_sex, RNA_results$results$sample),
+  replicate_labels = "replicate",
+  reported_sex = setNames(RNA_results$results$reported_sex, RNA_results$results$replicate),
+  predicted_sex = setNames(RNA_results$results$predicted_sex, RNA_results$results$replicate),
   plot_type = "dotplot"
 )
 ```
@@ -159,10 +163,10 @@ ATAC_frag_file <- file.path(ATAC_dir, "ATAC.fragments.tsv.bgz")
 ATAC_cell_metadata <- read.delim(file.path(ATAC_dir, "ATAC_cell_metadata.tsv"))
 
 # For demonstration, one reported sex value is deliberately flipped
-first_donor <- ATAC_cell_metadata$replicate_label[1]
-original_sex <- ATAC_cell_metadata$reported_sex[ATAC_cell_metadata$replicate_label == first_donor][1]
+first_donor <- ATAC_cell_metadata$replicate[1]
+original_sex <- ATAC_cell_metadata$reported_sex[ATAC_cell_metadata$replicate == first_donor][1]
 ATAC_cell_metadata_demo <- ATAC_cell_metadata
-ATAC_cell_metadata_demo$reported_sex[ATAC_cell_metadata_demo$replicate_label == first_donor] <-
+ATAC_cell_metadata_demo$reported_sex[ATAC_cell_metadata_demo$replicate == first_donor] <-
   ifelse(original_sex == "M", "F", "M")
 
 ATAC_results <- predictSex(
@@ -170,14 +174,17 @@ ATAC_results <- predictSex(
   modality = "ATAC", 
   species = "human", 
   genome_build = "hg38",
-  cell_metadata = ATAC_cell_metadata_demo
+  cell_metadata = ATAC_cell_metadata_demo,
+  reported_sex = "reported_sex", # Refer to column names in cell_metadata
+  replicate_labels = "replicate",
+  barcode_labels = "barcode",
 )
 ATAC_results$results
 ```
 
-`predictSex()` returns a list: `results` (the tibble above) and `parameters` (containing the tresholds used, etc.). `plotSexRatio()`/`plotSexSignal()` accept this whole list directly and pull thresholds from `parameters` automatically -- see below.
+`predictSex()` returns a list: `results` (the tibble above) and `parameters` (containing the thresholds used, etc.). `plotSexRatio()`/`plotSexSignal()` accept this whole list directly and pull thresholds from `parameters` automatically -- see below.
 
-Note that this sample dataset contains **one pooled, multi-donor fragment file** rather than one file per replicate. Therefore, `cell_metadata` is passed to `predictSex()` to split that one file's fragments into one pseudobulked row per donor. `cell_metadata` requires columns `"barcode"`, `"replicate_label"`, and optionally `"reported_sex"`. See `?extractATAC` for details.
+Note that this dataset contains **one pooled, multi-donor fragment file** rather than one file per replicate. Therefore, `cell_metadata` is passed to `predictSex()` to split that one file's fragments into one pseudobulked row per donor. `barcode_labels`/`replicate_labels`/`reported_sex` each identify a column in `cell_metadata` (defaulting to columns literally named `"barcode"`/`"replicate"`/`"reported_sex"` if left unspecified, as shown above for `barcode_labels`/`reported_sex`), or can instead be a vector the same length as `cell_metadata` (one value per cell), supplied directly rather than as a column reference. See `?extractATAC` for details.
 
 For datasets with one fragment file per replicate, rather than one pooled aggregated file, skip `cell_metadata` entirely and pass a vector of files directly; this batches automatically, the same as WGS below:
 
@@ -187,8 +194,8 @@ predictSex(
   modality = "ATAC", 
   species = "human", 
   genome_build = "hg38",
-  replicate_labels = sample_ids, 
-  reported_sex = reported_sex_vec,
+  replicate_labels = replicates_vec, # Passed as a vector matching length of frag_files
+  reported_sex = reported_sex_vec, # Passed as a vector matching length of frag_files
   n_cores = 4                   # parallelizes via pbmcapply::pbmclapply()
 )
 ```
@@ -219,7 +226,7 @@ plotSexSignal(ATAC_results)
 # Retrieve file paths for BAM files and metadata
 WGS_dir <- system.file("extdata", "sample_data", "WGS", package = "seq2sex")
 WGS_metadata <- read.delim(file.path(WGS_dir, "WGS_sample_metadata.tsv"))
-WGS_bam_files <- file.path(WGS_dir, paste0(WGS_metadata$sample, ".chrXY.subset.bam"))
+WGS_bam_files <- file.path(WGS_dir, paste0(WGS_metadata$replicate, ".chrXY.subset.bam"))
 
 # For demonstration, one reported sex value is deliberately flipped
 WGS_reported_sex_demo <- WGS_metadata$reported_sex
@@ -229,8 +236,7 @@ WGS_results <- predictSex(
   input = WGS_bam_files,
   modality = "WGS", 
   species = "human", 
-  genome_build = "hg38",
-  replicate_labels = WGS_metadata$sample, 
+  replicate_labels = WGS_metadata$replicate, 
   reported_sex = WGS_reported_sex_demo,
   pseudocount = 0 # Non-default, not recommended for general use
 )
@@ -263,6 +269,8 @@ plotSexSignal(WGS_results)
 
 * **Custom markers**: `predictSex(..., female_markers = ..., male_markers = ...)` overrides the shipped reference without forking the package -- see `?predictSex`.
 * **Thresholds & evidence gating**: `male_threshold`/`female_threshold`/`pseudocount` (via `classifySex()`), plus modality-specific gates (`min_cells`, `min_total_signal`, etc.) should be adjusted per dataset if sexes do not separate cleanly.
-* **Input object types**: plain matrix, Seurat, `SingleCellExperiment`, and BPCells-backed matrices are all supported for RNA-seq -- see `?extractRNA`.
-* **Adding species/genome builds**: `getSexMarkers()` reads flat files from `inst/extdata/markers/`; adding a new species/build/region set needs no code changes -- see `inst/extdata/markers/README.md`.
+* **Adding species/genome builds**: `getSexMarkers()` reads flat files from `inst/extdata/markers/`; adding a new species/build/region set needs no code changes -- see `inst/extdata/markers/README.md`. Species shipped right now, per modality:
+    * **RNA**: human, mouse
+    * **ATAC**: human (hg38)
+    * **WGS**: human, mouse
 * **Plot styling**: `seq2sexTheme()`/`seq2sexPalette()` are exported directly for building your own plots in the same style.

@@ -77,7 +77,7 @@ makeTestCellReplicates <- function() {
 # Hand-computed expected output for the aggregated cell fixture ---------------------------
 expectedRNASignalCell <- function() {
   tibble::tibble(
-    sample = c("rep1", "rep2"),
+    replicate = c("rep1", "rep2"),
     male_signal = c(75000, 0),
     female_signal = c(0, 200000),
     n_cells = c(2L, 2L),
@@ -94,7 +94,7 @@ expectedRNASignalCell <- function() {
 # from makeTestCounts(), not derived from the function under test.
 expectedRNASignal <- function() {
   tibble::tibble(
-    sample = c("s1", "s2", "s3", "s4"),
+    replicate = c("s1", "s2", "s3", "s4"),
     male_signal = c(75000, 80000, 0, 0),         # mean(geneY1, geneY2) CPM
     female_signal = c(0, 0, 200000, 220000),     # geneX1 CPM
     n_male_genes_present = c(2L, 2L, 0L, 0L),

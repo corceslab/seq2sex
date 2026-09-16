@@ -18,7 +18,7 @@ plotSexSignal(
 columns (any modality's \code{classifySex()} output), or the whole list
 returned by \code{predictSex()} -- if the latter, \code{male_threshold}/
 \code{female_threshold} are pulled from its \code{parameters} automatically
-unless overridden below. \code{reported_sex}/\code{sample}, if present, enable
+unless overridden below. \code{reported_sex}/\code{replicate}, if present, enable
 mismatch coloring and the subtitle listing.}
 
 \item{male_threshold, female_threshold}{thresholds used to generate
@@ -34,6 +34,6 @@ a \code{ggplot2} object.
 }
 \description{
 Scatter of \code{female_signal} (x) vs. \code{male_signal} (y), one point per
-sample, with dashed lines marking the classification thresholds.
+replicate, with dashed lines marking the classification thresholds.
 Works on any modality's output.
 }

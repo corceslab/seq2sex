@@ -10,8 +10,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 #
 # Used for plot coloring. A mismatch is always "mismatch", regardless of
 # direction; direction belongs in the subtitle text instead (see
-# .mismatchSubtitleLines()). Falls back gracefully with only one of the
-# two, or NA throughout with neither.
+# .mismatchSubtitleLines()).
 
 .mismatchCategory <- function(predicted = NULL,
                               reported = NULL) {
@@ -32,30 +31,30 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 # Build mismatch subtitle lines ---------------------------
 #
-# One "sample: X (reported), Y (predicted)" line per flagged row in df.
+# One "replicate: X (reported), Y (predicted)" line per flagged row in df.
 # Returns NULL if nothing is flagged.
 
 .mismatchSubtitleLines <- function(df) {
   flagged <- df[which(df$mismatch), , drop = FALSE]
   if (nrow(flagged) == 0) return(NULL)
-  paste0(flagged$sample, ": ", flagged$reported_sex, " (reported), ",
+  paste0(flagged$replicate, ": ", flagged$reported_sex, " (reported), ",
          flagged$predicted_sex, " (predicted)")
 }
 
-# Join a sample vector onto a long-format tibble ---------------------------
+# Join a replicate vector onto a long-format tibble ---------------------------
 #
-# Named vector matched by sample; unnamed vector matched by position.
+# Named vector matched by replicate; unnamed vector matched by position.
 
-.joinSampleVector <- function(df,
-                              values,
-                              col_name) {
-  sample_levels <- unique(df$sample)
+.joinReplicateVector <- function(df,
+                                 values,
+                                 col_name) {
+  replicate_levels <- unique(df$replicate)
   values_df <- if (!is.null(names(values))) {
-    tibble::tibble(sample = names(values), !!col_name := unname(values))
+    tibble::tibble(replicate = names(values), !!col_name := unname(values))
   } else {
-    tibble::tibble(sample = sample_levels, !!col_name := values)
+    tibble::tibble(replicate = replicate_levels, !!col_name := values)
   }
-  dplyr::left_join(df, values_df, by = "sample")
+  dplyr::left_join(df, values_df, by = "replicate")
 }
 
 # Reorder rows by mismatch-category z-order priority ---------------------------
@@ -138,8 +137,7 @@ seq2sexTheme <- function(color = "black",
 #' Fixed palette covering every label `classifySex()`, `plotSexRatio()`,
 #' `plotSexSignal()`, and `plotMarkerGenes()` can produce -- including
 #' `"mismatch"`, used whenever both predicted and reported sex are
-#' available and disagree. Mismatch direction isn't colored separately;
-#' it's spelled out in each plot's subtitle instead.
+#' available and disagree.
 #'
 #' @return a named character vector of hex colors.
 #' @export
@@ -160,7 +158,7 @@ seq2sexPalette <- function() {
 #'
 #' @param object,markers,replicate_labels,use_assay,use_layer as in `extractRNA()`.
 #'
-#' @return a long-format tibble: `gene`, `class`, `sample`, `cpm`.
+#' @return a long-format tibble: `gene`, `class`, `replicate`, `cpm`.
 #' @export
 getMarkerCPM <- function(object,
                           markers,
@@ -206,9 +204,9 @@ getMarkerCPM <- function(object,
 
   long <- as.data.frame(cpm_mat)
   long$gene <- rownames(cpm_mat)
-  long <- tidyr::pivot_longer(long, cols = -"gene", names_to = "sample", values_to = "cpm")
+  long <- tidyr::pivot_longer(long, cols = -"gene", names_to = "replicate", values_to = "cpm")
   long <- dplyr::left_join(long, markers, by = "gene")
-  tibble::as_tibble(long[, c("gene", "class", "sample", "cpm")])
+  tibble::as_tibble(long[, c("gene", "class", "replicate", "cpm")])
 }
 
 #' Plot per-marker-gene CPM distributions
@@ -221,7 +219,7 @@ getMarkerCPM <- function(object,
 #' @param reported_sex,predicted_sex optional named or positional vectors,
 #'   matched loosely (first letter, case-insensitive).
 #' @param plot_type `"histogram"` (default) or `"dotplot"` (one point per
-#'   sample, requires `ggbeeswarm`/`ggrepel`).
+#'   replicate, requires `ggbeeswarm`/`ggrepel`).
 #' @param log_transform Plot `log1p(cpm)` (default) or raw CPM.
 #' @param bins Number of histogram bins (histogram only).
 #' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied.
@@ -251,10 +249,10 @@ plotMarkerGenes <- function(object,
 
   if (!is.null(reported_sex)) {
     reported_sex <- toupper(substr(reported_sex, 1, 1))
-    cpm_long <- .joinSampleVector(cpm_long, reported_sex, "reported_sex")
+    cpm_long <- .joinReplicateVector(cpm_long, reported_sex, "reported_sex")
   }
   if (!is.null(predicted_sex)) {
-    cpm_long <- .joinSampleVector(cpm_long, predicted_sex, "predicted_sex")
+    cpm_long <- .joinReplicateVector(cpm_long, predicted_sex, "predicted_sex")
   }
 
   has_reported  <- "reported_sex" %in% names(cpm_long)
@@ -267,8 +265,8 @@ plotMarkerGenes <- function(object,
   cpm_long$mismatch <- !is.na(cpm_long$plot_category) & cpm_long$plot_category == "mismatch"
 
   if (is.null(subtitle) && has_reported && has_predicted) {
-    per_sample <- unique(cpm_long[, c("sample", "reported_sex", "predicted_sex", "mismatch")])
-    mismatch_lines <- .mismatchSubtitleLines(per_sample)
+    per_replicate <- unique(cpm_long[, c("replicate", "reported_sex", "predicted_sex", "mismatch")])
+    mismatch_lines <- .mismatchSubtitleLines(per_replicate)
     if (!is.null(mismatch_lines)) subtitle <- paste(mismatch_lines, collapse = "\n")
   }
 
@@ -311,10 +309,8 @@ plotMarkerGenes <- function(object,
 
 # Dotplot (beeswarm) variant of plotMarkerGenes() ---------------------------
 #
-# One point per sample per gene. Mismatches get a black ring (via the
-# color aesthetic, in the same layer as the swarm so it always lines up)
-# and are labeled directly via ggrepel, using the same beeswarm position
-# so the label tracks the right point.
+# One point per replicate per gene. Mismatches get a black ring 
+# and are labeled directly via ggrepel, using the same beeswarm position.
 
 .plotMarkerGenesDotplot <- function(cpm_long,
                                      log_transform,
@@ -325,7 +321,7 @@ plotMarkerGenes <- function(object,
     stop("Package 'ggbeeswarm' is required for plot_type = 'dotplot' (install.packages('ggbeeswarm'))", call. = FALSE)
   }
 
-  cpm_long$x_group <- if (has_reported) toupper(substr(cpm_long$reported_sex, 1, 1)) else "All samples"
+  cpm_long$x_group <- if (has_reported) toupper(substr(cpm_long$reported_sex, 1, 1)) else "All replicates"
 
   # Reordered once, here, before either layer below is built -- both the
   # point layer and the ggrepel label layer read the same cpm_long, so
@@ -355,7 +351,7 @@ plotMarkerGenes <- function(object,
 
   if (any(cpm_long$mismatch, na.rm = TRUE)) {
     if (!requireNamespace("ggrepel", quietly = TRUE)) {
-      stop("Package 'ggrepel' is required to label mismatched samples ",
+      stop("Package 'ggrepel' is required to label mismatched replicates ",
            "in plot_type = 'dotplot' (install.packages('ggrepel'))", call. = FALSE)
     }
     # Passing the FULL data (with blank labels for non-flagged rows),
@@ -363,7 +359,7 @@ plotMarkerGenes <- function(object,
     # position_beeswarm() recomputes the identical jitter used by the
     # point layer above -- a subset alone would jitter differently, and
     # the label wouldn't track the right point.
-    cpm_long$mismatch_label <- ifelse(cpm_long$mismatch, cpm_long$sample, "")
+    cpm_long$mismatch_label <- ifelse(cpm_long$mismatch, cpm_long$replicate, "")
     p <- p +
       ggrepel::geom_text_repel(
         data = cpm_long,
@@ -415,7 +411,7 @@ plotMarkerGenes <- function(object,
 #'   modality's `classifySex()` output), or the whole list returned by
 #'   `predictSex()` -- if the latter, `male_threshold`/`female_threshold`
 #'   are pulled from its `parameters` automatically unless overridden
-#'   below. `reported_sex`/`sample`, if present, enable mismatch coloring
+#'   below. `reported_sex`/`replicate`, if present, enable mismatch coloring
 #'   and the subtitle listing.
 #' @param male_threshold,female_threshold thresholds used to generate
 #'   `results`. Left `NULL`, pulled from `results$parameters` if `results`
@@ -460,7 +456,7 @@ plotSexRatio <- function(results,
   )
   results$mismatch <- !is.na(results$plot_category) & results$plot_category == "mismatch"
 
-  mismatch_lines <- if (has_reported && "sample" %in% names(results)) {
+  mismatch_lines <- if (has_reported && "replicate" %in% names(results)) {
     .mismatchSubtitleLines(results)
   } else {
     NULL
@@ -491,14 +487,14 @@ plotSexRatio <- function(results,
 #' Plot male- vs. female-associated signal directly
 #'
 #' Scatter of `female_signal` (x) vs. `male_signal` (y), one point per
-#' sample, with dashed lines marking the classification thresholds.
+#' replicate, with dashed lines marking the classification thresholds.
 #' Works on any modality's output.
 #'
 #' @param results a tibble with `male_signal`/`female_signal`/`predicted_sex`
 #'   columns (any modality's `classifySex()` output), or the whole list
 #'   returned by `predictSex()` -- if the latter, `male_threshold`/
 #'   `female_threshold` are pulled from its `parameters` automatically
-#'   unless overridden below. `reported_sex`/`sample`, if present, enable
+#'   unless overridden below. `reported_sex`/`replicate`, if present, enable
 #'   mismatch coloring and the subtitle listing.
 #' @param male_threshold,female_threshold thresholds used to generate
 #'   `results`. Left `NULL`, pulled from `results$parameters` if `results`
@@ -541,7 +537,7 @@ plotSexSignal <- function(results,
   )
   results$mismatch <- !is.na(results$plot_category) & results$plot_category == "mismatch"
 
-  mismatch_lines <- if (has_reported && "sample" %in% names(results)) {
+  mismatch_lines <- if (has_reported && "replicate" %in% names(results)) {
     .mismatchSubtitleLines(results)
   } else {
     NULL

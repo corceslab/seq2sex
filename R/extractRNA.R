@@ -4,7 +4,7 @@
 #' RNA-seq / snRNA-seq data.
 #'
 #' @param object An object of class `Seurat`, `SingleCellExperiment`, or a
-#'   plain feature (gene) x sample/cell matrix of **raw counts** (base
+#'   plain feature (gene) x replicate/cell matrix of **raw counts** (base
 #'   `matrix`, `dgCMatrix`, or a BPCells `IterableMatrix`.
 #' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
 #' @param replicate_labels For `Seurat`/`SingleCellExperiment` objects: either
@@ -22,22 +22,22 @@
 #'   just markers) per replicate to trust a score -- the RNA-seq analogue
 #'   of `extractATAC()`'s `min_total_signal`. Default 0 (off).
 #' @param min_male_genes,min_female_genes **Dataset-wide presence** checks,
-#'   not per-sample -- see Details. Minimum number of male-associated (or
+#'   not per-replicate. Minimum number of male-associated (or
 #'   female-associated) marker genes that must be present as measured
 #'   features (rows) in `object` at all -- nothing to do with expression
 #'   values, purely whether the gene symbols exist. Defaults 2 and 1. If
 #'   not met, this errors immediately: there is no signal to compute for
-#'   that class on any sample without at least this many of its marker
+#'   that class on any replicate without at least this many of its marker
 #'   genes present.
-#' @param min_total_genes_present **Per-sample expression** gate, distinct
-#'   from `min_male_genes`/`min_female_genes` above -- see Details. Minimum
+#' @param min_total_genes_present **Per-replicate expression** gate, distinct
+#'   from `min_male_genes`/`min_female_genes` above. Minimum
 #'   number of marker genes (male- and female-associated combined) with
-#'   nonzero expression required in a given sample to trust its score.
-#'   Default 1. A sample that fails this is not dropped or skipped -- it's
+#'   nonzero expression required in a given replicate to trust its score.
+#'   Default 1. A replicate that fails this is not dropped or skipped -- it's
 #'   labeled `"insufficient_evidence"` by `classifySex()` rather than a
 #'   confident `"M"`/`"F"`/`"ambiguous"` call.
 #'
-#' @return a tibble: `sample` (replicate/column name), `male_signal`,
+#' @return a tibble: `replicate` (replicate/column name), `male_signal`,
 #'   `female_signal` (mean CPM across detected marker genes), `n_cells`,
 #'   `library_size`, `n_male_genes_present`, `n_female_genes_present`,
 #'   `n_total_genes_present`, `evidence_ok`.
@@ -51,20 +51,6 @@
 #' **`min_cells` and bulk data.** When every replicate has exactly one
 #' column mapped to it (the bulk case above), `n_cells` is 1 everywhere --
 #' the `min_cells` gate is skipped entirely in that case.
-#'
-#' **Marker-presence checks.**
-#' \itemize{
-#'   \item `min_male_genes`/`min_female_genes` ask whether these marker genes
-#'   exist as measured features in this object. If too few male/female
-#'   -associated marker genes are present as rows at all, stops immediately
-#'   with an error.
-#'   \item `min_total_genes_present` asks whether a specific sample shows 
-#'   enough expression of marker genes (from either class combined) to be 
-#'   reliably called. Failing this doesn't stop anything or
-#'   skip the sample -- computation proceeds normally, and the only
-#'   effect is that `classifySex()` labels that sample's `predicted_sex` as
-#'   `"insufficient_evidence"` instead of `"M"`/`"F"`/`"ambiguous"`.
-#' }
 #'
 #' @export
 extractRNA <- function(object,

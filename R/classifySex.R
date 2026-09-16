@@ -7,7 +7,7 @@
 #' @param female_signal numeric vector of female-associated signal.
 #' @param pseudocount numeric added to numerator and denominator before
 #'   taking the ratio, to avoid division by zero / instability at low
-#'   signal. Default 1 (matches both the original ATAC and RNA-seq scripts).
+#'   signal. Default 1.
 #' @param male_threshold ratio strictly above this is called `"M"`.
 #' @param female_threshold ratio at or below this is called `"F"`. Values
 #'   strictly between `female_threshold` and `male_threshold` are

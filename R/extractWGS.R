@@ -8,22 +8,18 @@
 #' @param bam_file path to an indexed BAM or CRAM file.
 #' @param markers a markers tibble from `getSexMarkers(assay = "WGS", ...)`,
 #'   with columns `chrom`, `class` (`"female"`, `"male"`).
-#' @param sample_name sample identifier; defaults to `bam_file`'s basename.
 #'
-#' @return a one-row tibble: `sample`, `male_signal`, `female_signal` --
-#'   each the mean of (mapped reads / contig length) across that class's
-#'   contigs, so chromosome-length differences don't bias the ratio the
-#'   way raw read counts would.
+#' @return a one-row tibble: `replicate` (`bam_file`'s basename), `male_signal`,
+#'   `female_signal` -- each the mean of (mapped reads / contig length) across
+#'   that class's contigs, so chromosome-length differences don't bias the
+#'   ratio the way raw read counts would.
 #'
 #' @export
 extractWGS <- function(bam_file, 
-                       markers, 
-                       sample_name = NULL) {
+                       markers) {
   checkDependencies("WGS")
 
-  if (is.null(sample_name)) {
-    sample_name <- tools::file_path_sans_ext(basename(bam_file))
-  }
+  replicate_name <- tools::file_path_sans_ext(basename(bam_file))
 
   idx_file <- tempfile(fileext = ".idxstats.txt")
   on.exit(unlink(idx_file), add = TRUE)
@@ -51,7 +47,7 @@ extractWGS <- function(bam_file,
   }
 
   tibble::tibble(
-    sample = sample_name,
+    replicate = replicate_name,
     male_signal = get_class("male"),
     female_signal = get_class("female")
   )

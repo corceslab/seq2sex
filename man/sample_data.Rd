@@ -8,7 +8,7 @@
 A Seurat object with 9 features across 1000 cells:
 \describe{
 \item{counts}{Count matrix}
-\item{meta.data}{Metadata columns: donor_ID, reported_sex}
+\item{meta.data}{Metadata columns: replicate, reported_sex}
 }
 }
 \usage{

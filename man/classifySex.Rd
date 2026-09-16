@@ -20,7 +20,7 @@ classifySex(
 
 \item{pseudocount}{numeric added to numerator and denominator before
 taking the ratio, to avoid division by zero / instability at low
-signal. Default 1 (matches both the original ATAC and RNA-seq scripts).}
+signal. Default 1.}
 
 \item{male_threshold}{ratio strictly above this is called \code{"M"}.}
 

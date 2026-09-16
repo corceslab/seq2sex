@@ -16,7 +16,7 @@ getMarkerCPM(
 \item{object, markers, replicate_labels, use_assay, use_layer}{as in \code{extractRNA()}.}
 }
 \value{
-a long-format tibble: \code{gene}, \code{class}, \code{sample}, \code{cpm}.
+a long-format tibble: \code{gene}, \code{class}, \code{replicate}, \code{cpm}.
 }
 \description{
 Exposes the gene-level detail \code{extractRNA()} collapses into

@@ -22,9 +22,9 @@ remotes::install_github("corceslab/seq2sex", ref = "main", repos = BiocManager::
 
 External tools, not installed by the R package:
 
-* ATAC: `bedtools`, `tabix` on `PATH`
-* WGS: `samtools` on `PATH`
-* RNA-seq: none
+* **ATAC**: `bedtools`, `tabix` on `PATH`
+* **WGS**: `samtools` on `PATH`
+* **RNA**: none
 
 Notes:
 

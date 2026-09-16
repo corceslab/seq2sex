@@ -4,21 +4,19 @@
 \alias{extractWGS}
 \title{Extract male-associated/female-associated signal from a WGS BAM/CRAM}
 \usage{
-extractWGS(bam_file, markers, sample_name = NULL)
+extractWGS(bam_file, markers)
 }
 \arguments{
 \item{bam_file}{path to an indexed BAM or CRAM file.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "WGS", ...)},
 with columns \code{chrom}, \code{class} (\code{"female"}, \code{"male"}).}
-
-\item{sample_name}{sample identifier; defaults to \code{bam_file}'s basename.}
 }
 \value{
-a one-row tibble: \code{sample}, \code{male_signal}, \code{female_signal} --
-each the mean of (mapped reads / contig length) across that class's
-contigs, so chromosome-length differences don't bias the ratio the
-way raw read counts would.
+a one-row tibble: \code{replicate} (\code{bam_file}'s basename), \code{male_signal},
+\code{female_signal} -- each the mean of (mapped reads / contig length) across
+that class's contigs, so chromosome-length differences don't bias the
+ratio the way raw read counts would.
 }
 \description{
 Uses \verb{samtools idxstats}, which reads only the BAM/CRAM index (fast, no

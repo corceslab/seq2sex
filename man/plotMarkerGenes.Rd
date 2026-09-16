@@ -26,7 +26,7 @@ plotMarkerGenes(
 matched loosely (first letter, case-insensitive).}
 
 \item{plot_type}{\code{"histogram"} (default) or \code{"dotplot"} (one point per
-sample, requires \code{ggbeeswarm}/\code{ggrepel}).}
+replicate, requires \code{ggbeeswarm}/\code{ggrepel}).}
 
 \item{log_transform}{Plot \code{log1p(cpm)} (default) or raw CPM.}
 

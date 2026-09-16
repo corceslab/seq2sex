@@ -18,12 +18,12 @@ test_that("predictSex applies female_markers/male_markers for RNA end-to-end", {
     female_markers = c("geneX1")
   )$results
 
-  expect_equal(results$sample, c("s1", "s2", "s3", "s4"))
+  expect_equal(results$replicate, c("s1", "s2", "s3", "s4"))
   expect_true(all(c("male_signal", "female_signal", "ratio", "predicted_sex") %in% names(results)))
   # s1/s2 are male-like (high male-associated signal, none female) in this
   # fixture; s3/s4 are the reverse -- see helper-test-data.R.
-  expect_equal(results$predicted_sex[results$sample %in% c("s1", "s2")], c("M", "M"))
-  expect_equal(results$predicted_sex[results$sample %in% c("s3", "s4")], c("F", "F"))
+  expect_equal(results$predicted_sex[results$replicate %in% c("s1", "s2")], c("M", "M"))
+  expect_equal(results$predicted_sex[results$replicate %in% c("s3", "s4")], c("F", "F"))
 })
 
 # ---------------------------------------------------------------------------
@@ -249,7 +249,12 @@ test_that("predictSex flags a mismatch with an unnamed reported_sex vector, alig
   expect_equal(results$sex_mismatch, c(FALSE, TRUE, FALSE, FALSE))
 })
 
-test_that("predictSex errors when an unnamed reported_sex vector's length doesn't match the output", {
+test_that("predictSex errors when RNA's unnamed reported_sex vector doesn't match cell count", {
+  # RNA's unnamed-vector form is checked against ncol(input) (cell count),
+  # not nrow(output) (replicate count) -- see the per-cell-vector tests
+  # earlier in this file for why. makeTestCounts() has 4 cells; this
+  # vector has 2 values, matching neither cell count nor replicate count,
+  # so it should hit the per-cell-length error specifically.
   counts <- makeTestCounts()
   expect_error(
     predictSex(
@@ -258,7 +263,7 @@ test_that("predictSex errors when an unnamed reported_sex vector's length doesn'
       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
       reported_sex = c("M", "F")
     ),
-    "same length as the output"
+    "one value per cell"
   )
 })
 
@@ -302,10 +307,10 @@ test_that("predictSex marks sex_mismatch NA, not TRUE, when the call is insuffic
     reported_sex = c("M", "M", "F", "F")
   )$results
 
-  expect_equal(results$predicted_sex[results$sample == "s1"], "insufficient_evidence")
-  expect_true(is.na(results$sex_mismatch[results$sample == "s1"]))
+  expect_equal(results$predicted_sex[results$replicate == "s1"], "insufficient_evidence")
+  expect_true(is.na(results$sex_mismatch[results$replicate == "s1"]))
   # Unaffected samples still get a real TRUE/FALSE
-  expect_false(is.na(results$sex_mismatch[results$sample == "s2"]))
+  expect_false(is.na(results$sex_mismatch[results$replicate == "s2"]))
 })
 
 test_that("predictSex resolves reported_sex from a Seurat metadata column, collapsed to one value per replicate", {
@@ -400,7 +405,7 @@ test_that("predictSex errors when RNA's unnamed reported_sex vector is per-repli
 test_that("predictSex correctly pairs reported_sex with the right replicate even when label order is non-alphabetical", {
   # Regression test for the actual bug: tapply()'s alphabetical collapsing
   # order used to get assigned to output$reported_sex by POSITION, with no
-  # guarantee that matched results$sample's real row order. Replicate names
+  # guarantee that matched results$replicate's real row order. Replicate names
   # chosen here so alphabetical order ("aaa_donor" first) and
   # first-appearance order ("zzz_donor" first) disagree, regardless of
   # which convention extractRNA() itself happens to use for row order.
@@ -429,10 +434,10 @@ test_that("predictSex correctly pairs reported_sex with the right replicate even
     reported_sex = reported_per_cell
   )$results
 
-  expect_equal(results$reported_sex[results$sample == "zzz_donor"], "F")
-  expect_equal(results$reported_sex[results$sample == "aaa_donor"], "M")
-  expect_equal(results$predicted_sex[results$sample == "zzz_donor"], "M")
-  expect_equal(results$predicted_sex[results$sample == "aaa_donor"], "F")
+  expect_equal(results$reported_sex[results$replicate == "zzz_donor"], "F")
+  expect_equal(results$reported_sex[results$replicate == "aaa_donor"], "M")
+  expect_equal(results$predicted_sex[results$replicate == "zzz_donor"], "M")
+  expect_equal(results$predicted_sex[results$replicate == "aaa_donor"], "F")
   expect_true(all(results$sex_mismatch))
 })
 
@@ -444,7 +449,7 @@ test_that(".collapsePerCellToReplicate collapses per-cell values to one per repl
   result <- seq2sex:::.collapsePerCellToReplicate(
     per_cell_values = c("M", "M", "F", "F"),
     per_cell_reps = c("rep1", "rep1", "rep2", "rep2"),
-    sample_order = c("rep1", "rep2")
+    replicate_order = c("rep1", "rep2")
   )
 
   expect_equal(result, c("M", "F"))
@@ -456,27 +461,27 @@ test_that(".collapsePerCellToReplicate takes the first value seen within a repli
   result <- seq2sex:::.collapsePerCellToReplicate(
     per_cell_values = c("M", "F", "F"),
     per_cell_reps = c("rep1", "rep1", "rep2"),
-    sample_order = c("rep1", "rep2")
+    replicate_order = c("rep1", "rep2")
   )
 
   expect_equal(result, c("M", "F"))
 })
 
-test_that(".collapsePerCellToReplicate re-orders to match sample_order, not tapply()'s alphabetical default", {
-  # rep_z sorts AFTER rep_a alphabetically, but sample_order asks for
+test_that(".collapsePerCellToReplicate re-orders to match replicate_order, not tapply()'s alphabetical default", {
+  # rep_z sorts AFTER rep_a alphabetically, but replicate_order asks for
   # rep_z first -- this is exactly the ordering bug being guarded against:
   # a naive tapply() result assigned by position would silently swap these.
   per_cell_values <- c("F", "F", "M", "M")
   per_cell_reps <- c("rep_z", "rep_z", "rep_a", "rep_a")
 
   result <- seq2sex:::.collapsePerCellToReplicate(
-    per_cell_values, per_cell_reps, sample_order = c("rep_z", "rep_a")
+    per_cell_values, per_cell_reps, replicate_order = c("rep_z", "rep_a")
   )
   expect_equal(result, c("F", "M"))
 
   # And the reverse request order, to confirm this isn't coincidental
   result2 <- seq2sex:::.collapsePerCellToReplicate(
-    per_cell_values, per_cell_reps, sample_order = c("rep_a", "rep_z")
+    per_cell_values, per_cell_reps, replicate_order = c("rep_a", "rep_z")
   )
   expect_equal(result2, c("M", "F"))
 })
@@ -491,7 +496,7 @@ test_that(".collapsePerCellToReplicate re-orders to match sample_order, not tapp
 
 test_that(".addSexMismatch accepts an unnamed per-cell reported_sex vector for RNA", {
   input_matrix <- matrix(0, nrow = 2, ncol = 4, dimnames = list(NULL, paste0("cell", 1:4)))
-  output <- tibble::tibble(sample = c("rep1", "rep2"), predicted_sex = c("M", "F"))
+  output <- tibble::tibble(replicate = c("rep1", "rep2"), predicted_sex = c("M", "F"))
 
   out2 <- seq2sex:::.addSexMismatch(
     output, input = input_matrix, modality = "RNA",
@@ -505,7 +510,7 @@ test_that(".addSexMismatch accepts an unnamed per-cell reported_sex vector for R
 
 test_that(".addSexMismatch errors when RNA's unnamed reported_sex vector length doesn't match ncol(input)", {
   input_matrix <- matrix(0, nrow = 2, ncol = 4, dimnames = list(NULL, paste0("cell", 1:4)))
-  output <- tibble::tibble(sample = c("rep1", "rep2"), predicted_sex = c("M", "F"))
+  output <- tibble::tibble(replicate = c("rep1", "rep2"), predicted_sex = c("M", "F"))
 
   expect_error(
     seq2sex:::.addSexMismatch(
@@ -519,7 +524,7 @@ test_that(".addSexMismatch errors when RNA's unnamed reported_sex vector length 
 
 test_that(".addSexMismatch errors when RNA's per-cell reported_sex vector is given without replicate_labels", {
   input_matrix <- matrix(0, nrow = 2, ncol = 4, dimnames = list(NULL, paste0("cell", 1:4)))
-  output <- tibble::tibble(sample = c("rep1", "rep2"), predicted_sex = c("M", "F"))
+  output <- tibble::tibble(replicate = c("rep1", "rep2"), predicted_sex = c("M", "F"))
 
   expect_error(
     seq2sex:::.addSexMismatch(
@@ -531,10 +536,25 @@ test_that(".addSexMismatch errors when RNA's per-cell reported_sex vector is giv
   )
 })
 
-test_that(".addSexMismatch marks sex_mismatch NA for ambiguous/insufficient_evidence calls (direct)", {
-  output <- tibble::tibble(sample = c("a", "b", "c"), predicted_sex = c("M", "ambiguous", "insufficient_evidence"))
+test_that(".addSexMismatch errors when an unnamed reported_sex vector's length doesn't match the output (generic, non-RNA path)", {
+  output <- tibble::tibble(replicate = c("a", "b", "c"), predicted_sex = c("M", "F", "M"))
 
-  out2 <- seq2sex:::.addSexMismatch(output, input = NULL, modality = "RNA",
+  expect_error(
+    seq2sex:::.addSexMismatch(output, input = NULL, modality = "ATAC",
+                              reported_sex = c("M", "F")),
+    "same length as the output"
+  )
+})
+
+test_that(".addSexMismatch marks sex_mismatch NA for ambiguous/insufficient_evidence calls (direct)", {
+  # modality = "ATAC" here specifically, not "RNA" -- RNA's unnamed-vector
+  # form now goes through its own per-cell-length branch (checked against
+  # ncol(input)), which would crash on input = NULL. ATAC/WGS still use
+  # the generic nrow(output)-based fallback this test is actually meant
+  # to exercise.
+  output <- tibble::tibble(replicate = c("a", "b", "c"), predicted_sex = c("M", "ambiguous", "insufficient_evidence"))
+
+  out2 <- seq2sex:::.addSexMismatch(output, input = NULL, modality = "ATAC",
                                      reported_sex = c("M", "F", "M"))
 
   expect_equal(out2$reported_sex, c("M", "F", "M"))
@@ -581,7 +601,7 @@ test_that("predictSex batch mode returns one row per file, with NA values and an
   )$results
 
   expect_equal(nrow(results), 2)
-  expect_true(all(c("sample", "male_signal", "female_signal", "ratio", "predicted_sex", "error") %in% names(results)))
+  expect_true(all(c("replicate", "male_signal", "female_signal", "ratio", "predicted_sex", "error") %in% names(results)))
   expect_true(all(is.na(results$predicted_sex)))
   expect_true(all(!is.na(results$error)))
 })
@@ -593,7 +613,7 @@ test_that("predictSex batch mode uses replicate_labels for the sample name, even
     replicate_labels = c("donor1", "donor2")
   )$results
 
-  expect_equal(results$sample, c("donor1", "donor2"))
+  expect_equal(results$replicate, c("donor1", "donor2"))
 })
 
 test_that("predictSex batch mode falls back to file-derived sample names when replicate_labels is absent", {
@@ -602,7 +622,7 @@ test_that("predictSex batch mode falls back to file-derived sample names when re
     species = "human", genome_build = "hg38"
   )$results
 
-  expect_equal(results$sample, c("nonexistent_a", "nonexistent_b"))
+  expect_equal(results$replicate, c("nonexistent_a", "nonexistent_b"))
 })
 
 test_that("predictSex treats a length-1 vector input as non-batch, still validating replicate_labels length", {
@@ -673,11 +693,68 @@ test_that("predictSex batch mode resolves markers once per call, not once per fi
 # extraction itself (covered separately, at the validation level, in
 # test-extractATAC.R).
 
+test_that("predictSex routes replicate_labels/reported_sex to extractATAC()'s cell_metadata resolution when cell_metadata is present", {
+  captured_args <- NULL
+  testthat::local_mocked_bindings(
+    extractATAC = function(...) {
+      captured_args <<- list(...)
+      tibble::tibble(replicate = c("donor1", "donor2"), male_signal = c(500, 1), female_signal = c(10, 500))
+    },
+    .package = "seq2sex"
+  )
+
+  cm <- data.frame(barcode = c("a", "b"), replicate = c("donor1", "donor2"))
+
+  output <- predictSex(
+    input = "pooled.frag.tsv.gz", modality = "ATAC", species = "human", genome_build = "hg38",
+    cell_metadata = cm, replicate_labels = "replicate", reported_sex = "some_col"
+  )
+
+  # replicate_labels/reported_sex should have flowed to extractATAC()'s OWN
+  # same-named cell_metadata-resolution parameters
+  expect_equal(captured_args$replicate_labels, "replicate")
+  expect_equal(captured_args$reported_sex, "some_col")
+  expect_identical(captured_args$cell_metadata, cm)
+
+  # The mocked extractATAC() output has no baked-in reported_sex column,
+  # so after being consumed for cell_metadata resolution, reported_sex
+  # should NOT also get reinterpreted by .addSexMismatch() using its
+  # original (column-name-string) value -- no reported_sex/sex_mismatch
+  # columns should appear at all here
+  expect_false("reported_sex" %in% names(output$results))
+  expect_false("sex_mismatch" %in% names(output$results))
+})
+
+test_that("predictSex's cell_metadata routing still picks up a baked-in reported_sex column afterward", {
+  testthat::local_mocked_bindings(
+    extractATAC = function(...) {
+      tibble::tibble(
+        replicate = c("donor1", "donor2"),
+        male_signal = c(500, 1), female_signal = c(10, 500),
+        reported_sex = c("F", "F")
+      )
+    },
+    .package = "seq2sex"
+  )
+
+  cm <- data.frame(barcode = c("a", "b"), replicate = c("donor1", "donor2"),
+                   reported_sex = c("F", "F"))
+
+  output <- predictSex(
+    input = "pooled.frag.tsv.gz", modality = "ATAC", species = "human", genome_build = "hg38",
+    cell_metadata = cm, replicate_labels = "replicate", reported_sex = "reported_sex"
+  )
+
+  # donor1: reported F, predicted M -- mismatch; donor2: reported F, predicted F -- concordant
+  expect_equal(output$results$reported_sex, c("F", "F"))
+  expect_equal(output$results$sex_mismatch, c(TRUE, FALSE))
+})
+
 test_that("predictSex auto-detects a reported_sex column baked into extractATAC()'s output", {
   testthat::local_mocked_bindings(
     extractATAC = function(...) {
       tibble::tibble(
-        sample = c("donor1", "donor2"),
+        replicate = c("donor1", "donor2"),
         male_signal = c(500, 1),
         female_signal = c(10, 500),
         reported_sex = c("F", "F")
@@ -700,7 +777,7 @@ test_that("predictSex's own reported_sex argument overrides a baked-in reported_
   testthat::local_mocked_bindings(
     extractATAC = function(...) {
       tibble::tibble(
-        sample = c("donor1", "donor2"),
+        replicate = c("donor1", "donor2"),
         male_signal = c(500, 1),
         female_signal = c(10, 500),
         reported_sex = c("F", "F")
@@ -722,7 +799,7 @@ test_that("predictSex drops the extractor's raw reported_sex column, leaving onl
   testthat::local_mocked_bindings(
     extractATAC = function(...) {
       tibble::tibble(
-        sample = c("donor1"),
+        replicate = c("donor1"),
         male_signal = 500,
         female_signal = 10,
         reported_sex = "F"
@@ -737,4 +814,164 @@ test_that("predictSex drops the extractor's raw reported_sex column, leaving onl
 
   # Exactly one reported_sex column -- not duplicated by binding it twice
   expect_equal(sum(names(output$results) == "reported_sex"), 1)
+})
+
+# ---------------------------------------------------------------------------
+# predictSex()'s unused-parameter warnings
+# ---------------------------------------------------------------------------
+
+test_that("predictSex warns when genome_build is supplied for modality = 'RNA'", {
+  counts <- makeTestCounts()
+
+  expect_warning(
+    predictSex(
+      input = counts, modality = "RNA", species = "human", genome_build = "hg38",
+      replicate_labels = colnames(counts),
+      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
+    ),
+    "genome_build"
+  )
+})
+
+test_that("predictSex warns about genome_build for modality = 'WGS', now that WGS markers are build-agnostic", {
+  expect_warning(
+    predictSex(
+      input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
+      species = "human", genome_build = "hg38"
+    ),
+    "genome_build"
+  )
+})
+
+test_that("predictSex warns when n_cores > 1 is supplied outside batch mode", {
+  counts <- makeTestCounts()
+
+  expect_warning(
+    predictSex(
+      input = counts, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts), n_cores = 4,
+      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
+    ),
+    "n_cores"
+  )
+})
+
+test_that("predictSex does not warn about n_cores when actually in batch mode", {
+  expect_warning(
+    predictSex(
+      input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
+      species = "human", n_cores = 1
+    ),
+    regexp = NA
+  )
+})
+
+# ---------------------------------------------------------------------------
+# predictSex()'s post-hoc replicate_labels override (non-pooled ATAC/WGS)
+# ---------------------------------------------------------------------------
+#
+# extractATAC()/extractWGS() no longer accept a name-override parameter --
+# they always derive `replicate` from the file's own basename.
+# replicate_labels, for a single non-pooled ATAC/WGS call, now overrides
+# that afterward inside .predictSexOne(), rather than being threaded into
+# the extractor. Mocked here since real extraction needs bedtools/
+# samtools and a real file.
+
+test_that("predictSex overrides a WGS extractor's basename-derived replicate afterward, when replicate_labels is given", {
+  testthat::local_mocked_bindings(
+    extractWGS = function(bam_file, markers) {
+      tibble::tibble(replicate = tools::file_path_sans_ext(basename(bam_file)),
+                    male_signal = 500, female_signal = 10)
+    },
+    .package = "seq2sex"
+  )
+
+  output <- predictSex(
+    input = "real_sample.bam", modality = "WGS", species = "human", genome_build = "hg38",
+    replicate_labels = "donor42"
+  )
+
+  expect_equal(output$results$replicate, "donor42")
+})
+
+test_that("predictSex keeps the WGS extractor's basename-derived replicate when replicate_labels is not given", {
+  testthat::local_mocked_bindings(
+    extractWGS = function(bam_file, markers) {
+      tibble::tibble(replicate = tools::file_path_sans_ext(basename(bam_file)),
+                    male_signal = 500, female_signal = 10)
+    },
+    .package = "seq2sex"
+  )
+
+  output <- predictSex(
+    input = "real_sample.bam", modality = "WGS", species = "human", genome_build = "hg38"
+  )
+
+  expect_equal(output$results$replicate, "real_sample")
+})
+
+test_that("predictSex overrides a non-pooled ATAC extractor's basename-derived replicate afterward, when replicate_labels is given", {
+  testthat::local_mocked_bindings(
+    extractATAC = function(frag_file, markers, ...) {
+      tibble::tibble(replicate = sub("\\.tsv\\.gz$", "", basename(frag_file)),
+                    male_signal = 500, female_signal = 10)
+    },
+    .package = "seq2sex"
+  )
+
+  output <- predictSex(
+    input = "real_sample.frag.tsv.gz", modality = "ATAC", species = "human", genome_build = "hg38",
+    replicate_labels = "donor42"
+  )
+
+  expect_equal(output$results$replicate, "donor42")
+})
+
+# ---------------------------------------------------------------------------
+# predictSex()'s newly-explicit, modality-specific parameters
+# ---------------------------------------------------------------------------
+#
+# use_assay/use_layer/min_cells/min_library_size/min_male_genes/
+# min_female_genes/min_total_genes_present (RNA-only) and cell_metadata/
+# min_total_signal/min_female_regions_detected/min_male_regions_detected
+# (ATAC-only) used to only be reachable via `...`; they're now explicit,
+# named parameters, each warned about when supplied for the wrong
+# modality -- same mechanism as the existing genome_build/barcode_labels
+# warnings, spot-checked here rather than exhaustively (all ten follow
+# the identical .warnIfUnused() pattern).
+
+test_that("predictSex warns when an RNA-only parameter is supplied for a non-RNA modality", {
+  expect_warning(
+    predictSex(
+      input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
+      species = "human", min_cells = 5
+    ),
+    "min_cells"
+  )
+})
+
+test_that("predictSex warns when an ATAC-only parameter is supplied for a non-ATAC modality", {
+  counts <- makeTestCounts()
+
+  expect_warning(
+    predictSex(
+      input = counts, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts), min_total_signal = 5,
+      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
+    ),
+    "min_total_signal"
+  )
+})
+
+test_that("predictSex does not warn about RNA-only parameters for modality = 'RNA'", {
+  counts <- makeTestCounts()
+
+  expect_warning(
+    predictSex(
+      input = counts, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts), min_cells = 1,
+      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
+    ),
+    regexp = NA
+  )
 })

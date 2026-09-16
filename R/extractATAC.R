@@ -6,73 +6,83 @@
 #' @param markers a markers tibble from
 #'   `getSexMarkers(assay = "ATAC", ...)`, with columns `chrom`, `start`,
 #'   `end`, `class`.
-#' @param sample_name sample identifier for the output; defaults to
-#'   `frag_file`'s basename with `.tsv.gz` stripped (matches the original
-#'   script's prefix convention). Must be `NULL` when `cell_metadata` is
-#'   supplied -- see below.
 #' @param cell_metadata optional data frame for a **pooled, multi-donor**
 #'   fragment file (e.g. a `cellranger-atac aggr`-aggregated file, as
 #'   CellxGene ATAC datasets typically are) -- splits that one file's
-#'   fragments into one pseudobulked row per donor/replicate, mirroring
-#'   `extractRNA()`'s `replicate_labels` pseudobulking for a single-cell
-#'   object. Required columns:
-#'   \itemize{
-#'     \item `barcode`: cell barcode, exactly as it appears in the fragment
-#'     file's own barcode column.
-#'     \item `replicate_label`: which output row (donor, sample, etc.)
-#'     that barcode belongs to.
-#'   }
-#'   Optional column:
-#'   \itemize{
-#'     \item `reported_sex`: a known/reported sex per barcode, collapsed to
-#'     one value per `replicate_label` (first value seen) and returned as
-#'     a `reported_sex` column. `predictSex()` picks this up automatically
-#'     to compute `sex_mismatch`, the same as passing `reported_sex` to it
-#'     directly.
-#'   }
-#'   Barcodes present in the fragment file but absent from `cell_metadata`
-#'   (e.g. cells that didn't pass QC) are silently dropped, not counted
-#'   toward any replicate. Every `replicate_label` in `cell_metadata`
-#'   appears in the output, even one with zero overlapping fragments.
+#'   fragments into one pseudobulked row per donor/replicate. Can be left `NULL` 
+#'   if `barcode_labels`/`replicate_labels` are supplied directly as vectors
+#'   instead (see below)
+#' @param barcode_labels,replicate_labels each either a column name (a
+#'   single string) in `cell_metadata`, or a vector (one value per
+#'   row/cell) supplied directly. If `cell_metadata` is supplied, the
+#'   vector form must be the same length as `cell_metadata`. If
+#'   `cell_metadata` is *not* supplied, both must be given directly as
+#'   vectors (the same length as each other). Left `NULL` with `cell_metadata` 
+#'   supplied, each falls back to column names `"barcode"`/`"replicate"` in 
+#'   `cell_metadata`.
+#' @param reported_sex optional, same column-name-or-vector form as
+#'   `barcode_labels`/`replicate_labels` above, but not required -- a
+#'   known/reported sex per cell, collapsed to one value per replicate
+#'   (first value seen) and returned as a `reported_sex` column. If `cell_metadata`
+#'   is supplied, left `NULL` falls back to a column named `"reported_sex"`. 
 #' @param min_total_signal minimum total fragments across all female+male
 #'   regions combined to trust a score (depth gate). Default 0 (off) -- the
-#'   right value depends on your typical per-sample depth and region sizes.
+#'   right value depends on your typical per-replicate depth and region sizes.
 #' @param min_female_regions_detected,min_male_regions_detected minimum number
 #'   of individual female or male regions (out of however many are in `markers`)
 #'   with nonzero coverage to trust a score. Defaults: 1 and 1.
 #'
-#' @return Without `cell_metadata`: a one-row tibble. With `cell_metadata`:
-#'   one row per unique `replicate_label`. Columns: `sample`, `male_signal`,
-#'   `female_signal` (summed fragment counts), `total_signal`,
-#'   `n_female_regions_detected`, `n_male_regions_detected`, `evidence_ok`,
-#'   and (with `cell_metadata`, if it has a `reported_sex` column)
-#'   `reported_sex`.
+#' @return One row per unique replicate.
+#'   Columns: `replicate`, `male_signal`, `female_signal` (summed fragment
+#'   counts), `total_signal`, `n_female_regions_detected`,
+#'   `n_male_regions_detected`, `evidence_ok`, and (if a `reported_sex` is
+#'   resolved) `reported_sex`.
 #'
 #' @export
 extractATAC <- function(frag_file, 
                         markers, 
-                        sample_name = NULL,
                         cell_metadata = NULL,
+                        barcode_labels = NULL,
+                        replicate_labels = NULL,
+                        reported_sex = NULL,
                         min_total_signal = 0,
                         min_female_regions_detected = 1,
                         min_male_regions_detected = 1) {
-  if (!is.null(cell_metadata) && !is.null(sample_name)) {
-    stop("sample_name and cell_metadata can't both be supplied -- cell_metadata ",
-         "produces one output row per replicate_label, so there's no single ",
-         "sample name to assign.", call. = FALSE)
+  # Organize cell metadata
+  if (is.null(cell_metadata) && (!is.null(barcode_labels) || !is.null(replicate_labels))) {
+    if (is.null(barcode_labels) || is.null(replicate_labels)) {
+      stop("Without cell_metadata, both barcode_labels and replicate_labels must be ",
+           "supplied directly as vectors (one value per cell).", call. = FALSE)
+    }
+    if (length(barcode_labels) != length(replicate_labels)) {
+      stop("barcode_labels and replicate_labels must be the same length.", call. = FALSE)
+    }
+    if (!is.null(reported_sex) && length(reported_sex) != length(barcode_labels)) {
+      stop("reported_sex must be the same length as barcode_labels/replicate_labels.", call. = FALSE)
+    }
+    cell_metadata <- data.frame(barcode = barcode_labels, replicate = replicate_labels,
+                               stringsAsFactors = FALSE)
+    if (!is.null(reported_sex)) cell_metadata$reported_sex <- reported_sex
+    barcode_labels <- "barcode"
+    replicate_labels <- "replicate"
+    reported_sex <- if ("reported_sex" %in% names(cell_metadata)) "reported_sex" else NULL
+  }
+
+  if (is.null(cell_metadata)) {
+    .warnIfUnused(reported_sex, "reported_sex",
+                  "in extractATAC() when cell_metadata is not supplied -- pass it to predictSex() instead")
   }
 
   checkDependencies("ATAC")
 
   if (!is.null(cell_metadata)) {
     return(.extractATACByReplicate(frag_file, markers, cell_metadata,
+                                   barcode_labels, replicate_labels, reported_sex,
                                    min_total_signal, min_female_regions_detected,
                                    min_male_regions_detected))
   }
 
-  if (is.null(sample_name)) {
-    sample_name <- sub("\\.tsv\\.gz$", "", basename(frag_file))
-  }
+  replicate_name <- sub("\\.tsv\\.gz$", "", basename(frag_file))
   
   bed_file <- tempfile(fileext = ".bed")
   on.exit(unlink(bed_file), add = TRUE)
@@ -103,41 +113,43 @@ extractATAC <- function(frag_file,
   # bed_file's 4th column (class) passes straight through bedtools coverage's
   # -a passthrough, so class is read directly here rather than re-inferred
   # from chrom name -- markers on any chromosome work, not just literal
-  # chrX/chrY. (This also fixes a real bug: class was previously written out
-  # of the bed file and silently re-derived from chrom name afterward, which
-  # only happened to work because every shipped human/mouse ATAC marker is
-  # on chrX/chrY.)
+  # chrX/chrY
   counts <- utils::read.delim(counts_file, header = FALSE,
                               col.names = c("chrom", "start", "end", "class", "n_frags"))
   
-  .summariseATAC(counts, sample_name, min_total_signal,
+  .summariseATAC(counts, replicate_name, min_total_signal,
                  min_female_regions_detected, min_male_regions_detected)
 }
 
 # Pooled multi-donor extraction path for extractATAC() ---------------------------
 #
 # Splits one aggregated fragment file into one pseudobulked row per
-# cell_metadata$replicate_label, instead of collapsing the whole file into
-# one row. Uses bedtools intersect (not coverage) so each fragment's own
-# barcode survives alongside which marker region/class it hit, which is
-# what coverage's per-region-only counting throws away.
+# replicate
 
 .extractATACByReplicate <- function(frag_file,
                                     markers,
                                     cell_metadata,
+                                    barcode_labels,
+                                    replicate_labels,
+                                    reported_sex,
                                     min_total_signal,
                                     min_female_regions_detected,
                                     min_male_regions_detected) {
-  required_cols <- c("barcode", "replicate_label")
-  missing_cols <- setdiff(required_cols, names(cell_metadata))
-  if (length(missing_cols) > 0) {
-    stop("cell_metadata is missing required column(s): ", paste(missing_cols, collapse = ", "),
-         ". Expected at least 'barcode' and 'replicate_label' (and, optionally, ",
-         "'reported_sex').", call. = FALSE)
+  barcodes <- .resolveCellMetadataColumn(cell_metadata, barcode_labels, "barcode",
+                                        "barcode_labels", required = TRUE)
+  replicates <- .resolveCellMetadataColumn(cell_metadata, replicate_labels, "replicate",
+                                          "replicate_labels", required = TRUE)
+  reported <- .resolveCellMetadataColumn(cell_metadata, reported_sex, "reported_sex",
+                                         "reported_sex", required = FALSE)
+
+  if (anyDuplicated(barcodes)) {
+    stop("barcode values must be unique -- each barcode should identify exactly ",
+         "one cell.", call. = FALSE)
   }
-  if (anyDuplicated(cell_metadata$barcode)) {
-    stop("cell_metadata$barcode has duplicate values -- each barcode should ",
-         "identify exactly one cell.", call. = FALSE)
+
+  cell_map <- data.frame(barcode = barcodes, replicate = replicates, stringsAsFactors = FALSE)
+  if (!is.null(reported)) {
+    cell_map$reported_sex <- as.character(reported)
   }
 
   bed_file <- tempfile(fileext = ".bed")
@@ -168,23 +180,17 @@ extractATAC <- function(frag_file,
     stop("bedtools intersect command failed for ", frag_file, call. = FALSE)
   }
 
-  replicate_labels <- unique(cell_metadata$replicate_label)
+  replicate_levels <- unique(cell_map$replicate)
 
   if (file.info(intersect_file)$size == 0) {
     # No fragments overlapped any marker region for any barcode -- every
     # replicate still gets a row (zero signal / insufficient_evidence),
-    # matching how a single-sample file with zero overlaps behaves.
+    # matching how a single-replicate file with zero overlaps behaves.
     hits <- data.frame(barcode = character(0), region_id = character(0),
                        class = character(0), stringsAsFactors = FALSE)
   } else {
     raw <- utils::read.delim(intersect_file, header = FALSE, colClasses = "character")
     n_cols <- ncol(raw)
-    # -b (the markers bed) always contributes its columns last, and it has
-    # exactly 4 (chrom, start, end, class) -- so the last 4 columns here are
-    # the marker's, regardless of whether the fragment file itself has 4
-    # columns (chrom/start/end/barcode) or 5 (with a duplicate-count column
-    # -- the standard 10x fragment format). Barcode is column 4 of the
-    # fragment side either way, by convention.
     hits <- data.frame(
       barcode = raw[[4]],
       region_id = paste0(raw[[n_cols - 3]], ":", raw[[n_cols - 2]], "-", raw[[n_cols - 1]]),
@@ -193,21 +199,17 @@ extractATAC <- function(frag_file,
     )
   }
 
-  # Barcodes in the fragment file but absent from cell_metadata (e.g. cells
+  # Barcodes in the fragment file but absent from cell_map (e.g. cells
   # that didn't pass QC) are silently dropped here via the inner join.
-  hits <- merge(hits, cell_metadata[, c("barcode", "replicate_label")], by = "barcode")
+  hits <- merge(hits, cell_map[, c("barcode", "replicate")], by = "barcode")
 
-  result <- .summariseATACByReplicate(hits, replicate_labels, min_total_signal,
+  result <- .summariseATACByReplicate(hits, replicate_levels, min_total_signal,
                                       min_female_regions_detected, min_male_regions_detected)
 
-  if ("reported_sex" %in% names(cell_metadata)) {
-    # as.character() first: if reported_sex came in as a factor (common
-    # when read from a .h5ad's categorical obs columns), tapply()'s
-    # internal simplification silently collapses it to its underlying
-    # integer codes rather than its actual labels -- forcing character
-    # up front keeps the real "M"/"F" values intact.
-    rs <- tapply(as.character(cell_metadata$reported_sex), cell_metadata$replicate_label, function(x) x[1])
-    result$reported_sex <- unname(rs[result$sample])
+  if (!is.null(reported)) {
+    result$reported_sex <- .collapsePerCellToReplicate(
+      cell_map$reported_sex, cell_map$replicate, result$replicate
+    )
   }
 
   result

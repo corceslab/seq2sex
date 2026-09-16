@@ -7,7 +7,7 @@
 # Internal helper for extractATAC().
 
 .summariseATAC <- function(counts, 
-                           sample_name, 
+                           replicate_name, 
                            min_total_signal,
                            min_female_regions_detected, 
                            min_male_regions_detected) {
@@ -29,7 +29,7 @@
        n_male_regions_detected >= min_male_regions_detected)
   
   tibble::tibble(
-    sample = sample_name,
+    replicate = replicate_name,
     male_signal = male_signal,
     female_signal = female_signal,
     total_signal = total_signal,
@@ -53,7 +53,7 @@
                                       min_female_regions_detected,
                                       min_male_regions_detected) {
   rows <- lapply(replicate_labels, function(rep) {
-    sub <- hits[hits$replicate_label == rep, , drop = FALSE]
+    sub <- hits[hits$replicate == rep, , drop = FALSE]
 
     male_signal <- sum(sub$class == "male")
     female_signal <- sum(sub$class == "female")
@@ -68,7 +68,7 @@
          n_male_regions_detected >= min_male_regions_detected)
 
     tibble::tibble(
-      sample = rep,
+      replicate = rep,
       male_signal = male_signal,
       female_signal = female_signal,
       total_signal = total_signal,
@@ -95,8 +95,6 @@
                           min_male_genes = 2, 
                           min_female_genes = 1,
                           min_total_genes_present = 1) {
-  # CPM without a library-size *factor* adjustment is just arithmetic --
-  # count / total_count * 1e6 -- so no edgeR dependency needed here.
   cpm_mat <- sweep(pb_counts, 2, library_size, "/") * 1e6
   
   male_genes <- intersect(markers$gene[markers$class == "male"], rownames(cpm_mat))
@@ -133,7 +131,7 @@
   female_signal <- colMeans(female_mat, na.rm = TRUE)
   n_total_present <- n_male_present + n_female_present
   
-  # Per-sample expression check
+  # Per-replicate expression check
   genes_ok <- n_total_present >= min_total_genes_present
   
   # Bulk matrix skips min_cells gate
@@ -148,7 +146,7 @@
     depth_ok
   
   tibble::tibble(
-    sample = colnames(cpm_mat),
+    replicate = colnames(cpm_mat),
     male_signal = unname(male_signal),
     female_signal = unname(female_signal),
     n_cells = n_cells_vec,
@@ -172,7 +170,7 @@
   if (is.null(replicate_labels)) {
     stop("replicate_labels is required -- a vector of length ncol(object) ",
          "assigning each column to a pseudobulk replicate. For an ",
-         "already-bulk matrix (one column per sample), pass ",
+         "already-bulk matrix (one column per replicate), pass ",
          "colnames(object) or any other 1:1 mapping.", call. = FALSE)
   }
   if (length(replicate_labels) != ncol(counts)) {

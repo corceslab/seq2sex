@@ -7,8 +7,10 @@
 extractATAC(
   frag_file,
   markers,
-  sample_name = NULL,
   cell_metadata = NULL,
+  barcode_labels = NULL,
+  replicate_labels = NULL,
+  reported_sex = NULL,
   min_total_signal = 0,
   min_female_regions_detected = 1,
   min_male_regions_detected = 1
@@ -21,51 +23,42 @@ extractATAC(
 \code{getSexMarkers(assay = "ATAC", ...)}, with columns \code{chrom}, \code{start},
 \code{end}, \code{class}.}
 
-\item{sample_name}{sample identifier for the output; defaults to
-\code{frag_file}'s basename with \code{.tsv.gz} stripped (matches the original
-script's prefix convention). Must be \code{NULL} when \code{cell_metadata} is
-supplied -- see below.}
-
 \item{cell_metadata}{optional data frame for a \strong{pooled, multi-donor}
 fragment file (e.g. a \verb{cellranger-atac aggr}-aggregated file, as
 CellxGene ATAC datasets typically are) -- splits that one file's
-fragments into one pseudobulked row per donor/replicate, mirroring
-\code{extractRNA()}'s \code{replicate_labels} pseudobulking for a single-cell
-object. Required columns:
-\itemize{
-\item \code{barcode}: cell barcode, exactly as it appears in the fragment
-file's own barcode column.
-\item \code{replicate_label}: which output row (donor, sample, etc.)
-that barcode belongs to.
-}
-Optional column:
-\itemize{
-\item \code{reported_sex}: a known/reported sex per barcode, collapsed to
-one value per \code{replicate_label} (first value seen) and returned as
-a \code{reported_sex} column. \code{predictSex()} picks this up automatically
-to compute \code{sex_mismatch}, the same as passing \code{reported_sex} to it
-directly.
-}
-Barcodes present in the fragment file but absent from \code{cell_metadata}
-(e.g. cells that didn't pass QC) are silently dropped, not counted
-toward any replicate. Every \code{replicate_label} in \code{cell_metadata}
-appears in the output, even one with zero overlapping fragments.}
+fragments into one pseudobulked row per donor/replicate. Can be left \code{NULL}
+if \code{barcode_labels}/\code{replicate_labels} are supplied directly as vectors
+instead (see below)}
+
+\item{barcode_labels, replicate_labels}{each either a column name (a
+single string) in \code{cell_metadata}, or a vector (one value per
+row/cell) supplied directly. If \code{cell_metadata} is supplied, the
+vector form must be the same length as \code{cell_metadata}. If
+\code{cell_metadata} is \emph{not} supplied, both must be given directly as
+vectors (the same length as each other). Left \code{NULL} with \code{cell_metadata}
+supplied, each falls back to column names \code{"barcode"}/\code{"replicate"} in
+\code{cell_metadata}.}
+
+\item{reported_sex}{optional, same column-name-or-vector form as
+\code{barcode_labels}/\code{replicate_labels} above, but not required -- a
+known/reported sex per cell, collapsed to one value per replicate
+(first value seen) and returned as a \code{reported_sex} column. If \code{cell_metadata}
+is supplied, left \code{NULL} falls back to a column named \code{"reported_sex"}.}
 
 \item{min_total_signal}{minimum total fragments across all female+male
 regions combined to trust a score (depth gate). Default 0 (off) -- the
-right value depends on your typical per-sample depth and region sizes.}
+right value depends on your typical per-replicate depth and region sizes.}
 
 \item{min_female_regions_detected, min_male_regions_detected}{minimum number
 of individual female or male regions (out of however many are in \code{markers})
 with nonzero coverage to trust a score. Defaults: 1 and 1.}
 }
 \value{
-Without \code{cell_metadata}: a one-row tibble. With \code{cell_metadata}:
-one row per unique \code{replicate_label}. Columns: \code{sample}, \code{male_signal},
-\code{female_signal} (summed fragment counts), \code{total_signal},
-\code{n_female_regions_detected}, \code{n_male_regions_detected}, \code{evidence_ok},
-and (with \code{cell_metadata}, if it has a \code{reported_sex} column)
-\code{reported_sex}.
+One row per unique replicate.
+Columns: \code{replicate}, \code{male_signal}, \code{female_signal} (summed fragment
+counts), \code{total_signal}, \code{n_female_regions_detected},
+\code{n_male_regions_detected}, \code{evidence_ok}, and (if a \code{reported_sex} is
+resolved) \code{reported_sex}.
 }
 \description{
 Extract male-associated/female-associated signal from an ATAC fragment file.

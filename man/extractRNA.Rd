@@ -19,7 +19,7 @@ extractRNA(
 }
 \arguments{
 \item{object}{An object of class \code{Seurat}, \code{SingleCellExperiment}, or a
-plain feature (gene) x sample/cell matrix of \strong{raw counts} (base
+plain feature (gene) x replicate/cell matrix of \strong{raw counts} (base
 \code{matrix}, \code{dgCMatrix}, or a BPCells \code{IterableMatrix}.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
@@ -44,24 +44,24 @@ just markers) per replicate to trust a score -- the RNA-seq analogue
 of \code{extractATAC()}'s \code{min_total_signal}. Default 0 (off).}
 
 \item{min_male_genes, min_female_genes}{\strong{Dataset-wide presence} checks,
-not per-sample -- see Details. Minimum number of male-associated (or
+not per-replicate. Minimum number of male-associated (or
 female-associated) marker genes that must be present as measured
 features (rows) in \code{object} at all -- nothing to do with expression
 values, purely whether the gene symbols exist. Defaults 2 and 1. If
 not met, this errors immediately: there is no signal to compute for
-that class on any sample without at least this many of its marker
+that class on any replicate without at least this many of its marker
 genes present.}
 
-\item{min_total_genes_present}{\strong{Per-sample expression} gate, distinct
-from \code{min_male_genes}/\code{min_female_genes} above -- see Details. Minimum
+\item{min_total_genes_present}{\strong{Per-replicate expression} gate, distinct
+from \code{min_male_genes}/\code{min_female_genes} above. Minimum
 number of marker genes (male- and female-associated combined) with
-nonzero expression required in a given sample to trust its score.
-Default 1. A sample that fails this is not dropped or skipped -- it's
+nonzero expression required in a given replicate to trust its score.
+Default 1. A replicate that fails this is not dropped or skipped -- it's
 labeled \code{"insufficient_evidence"} by \code{classifySex()} rather than a
 confident \code{"M"}/\code{"F"}/\code{"ambiguous"} call.}
 }
 \value{
-a tibble: \code{sample} (replicate/column name), \code{male_signal},
+a tibble: \code{replicate} (replicate/column name), \code{male_signal},
 \code{female_signal} (mean CPM across detected marker genes), \code{n_cells},
 \code{library_size}, \code{n_male_genes_present}, \code{n_female_genes_present},
 \code{n_total_genes_present}, \code{evidence_ok}.
@@ -79,18 +79,4 @@ cell) to pseudobulk.
 \strong{\code{min_cells} and bulk data.} When every replicate has exactly one
 column mapped to it (the bulk case above), \code{n_cells} is 1 everywhere --
 the \code{min_cells} gate is skipped entirely in that case.
-
-\strong{Marker-presence checks.}
-\itemize{
-\item \code{min_male_genes}/\code{min_female_genes} ask whether these marker genes
-exist as measured features in this object. If too few male/female
--associated marker genes are present as rows at all, stops immediately
-with an error.
-\item \code{min_total_genes_present} asks whether a specific sample shows
-enough expression of marker genes (from either class combined) to be
-reliably called. Failing this doesn't stop anything or
-skip the sample -- computation proceeds normally, and the only
-effect is that \code{classifySex()} labels that sample's \code{predicted_sex} as
-\code{"insufficient_evidence"} instead of \code{"M"}/\code{"F"}/\code{"ambiguous"}.
-}
 }

@@ -14,7 +14,7 @@ test_that("extractRNA computes correct CPM-based signal from a bulk matrix", {
                         replicate_labels = colnames(counts))
 
   expected <- expectedRNASignal()
-  expect_equal(output$sample, expected$sample)
+  expect_equal(output$replicate, expected$replicate)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
   expect_equal(output$n_male_genes_present, expected$n_male_genes_present)
@@ -180,10 +180,10 @@ test_that("min_total_genes_present catches per-sample total marker dropout", {
 
   output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts))
 
-  expect_equal(output$n_total_genes_present[output$sample == "s1"], 0L)
-  expect_false(output$evidence_ok[output$sample == "s1"])
+  expect_equal(output$n_total_genes_present[output$replicate == "s1"], 0L)
+  expect_false(output$evidence_ok[output$replicate == "s1"])
   # s2 is unaffected and should still pass
-  expect_true(output$evidence_ok[output$sample == "s2"])
+  expect_true(output$evidence_ok[output$replicate == "s2"])
 })
 
 # ---------------------------------------------------------------------------
@@ -199,7 +199,7 @@ test_that("extractRNA aggregates a cell matrix into replicates correctly", {
                         replicate_labels = reps, min_cells = 1)
 
   expected <- expectedRNASignalCell()
-  expect_equal(output$sample, expected$sample)
+  expect_equal(output$replicate, expected$replicate)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
   expect_equal(output$n_cells, expected$n_cells)
@@ -280,7 +280,7 @@ test_that("extractRNA works with SingleCellExperiment input", {
                         replicate_labels = "replicate", min_cells = 1)
 
   expected <- expectedRNASignalCell()
-  expect_equal(output$sample, expected$sample)
+  expect_equal(output$replicate, expected$replicate)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
 })
@@ -303,7 +303,7 @@ test_that("extractRNA works with Seurat input", {
                         replicate_labels = "replicate", min_cells = 1)
 
   expected <- expectedRNASignalCell()
-  expect_equal(output$sample, expected$sample)
+  expect_equal(output$replicate, expected$replicate)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
 })
@@ -331,7 +331,7 @@ test_that("extractRNA works with a BPCells-backed Seurat object", {
                         replicate_labels = "replicate", min_cells = 1)
 
   expected <- expectedRNASignalCell()
-  expect_equal(output$sample, expected$sample)
+  expect_equal(output$replicate, expected$replicate)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
   expect_equal(output$n_cells, expected$n_cells)
@@ -348,7 +348,7 @@ test_that("extractRNA respects an explicit replicate_labels vector for Seurat in
   output <- extractRNA(object = object, markers = makeTestMarkers(),
                         replicate_labels = makeTestCellReplicates(), min_cells = 1)
 
-  expect_equal(output$sample, c("rep1", "rep2"))
+  expect_equal(output$replicate, c("rep1", "rep2"))
 })
 
 # ---------------------------------------------------------------------------
@@ -362,7 +362,7 @@ test_that(".getMatrix dispatches a plain matrix to .getMatrix.matrix", {
   counts <- makeTestCounts()
   output <- seq2sex:::.getMatrix(object = counts, markers = makeTestMarkers(),
                                   replicate_labels = colnames(counts))
-  expect_equal(output$sample, expectedRNASignal()$sample)
+  expect_equal(output$replicate, expectedRNASignal()$replicate)
 })
 
 test_that(".pseudobulkMatrix errors informatively when replicate_labels is NULL", {

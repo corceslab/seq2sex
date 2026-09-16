@@ -57,15 +57,15 @@ test_that("getMarkerCPM returns correct long-format CPM values for a bulk matrix
   long <- getMarkerCPM(object = counts, markers = markers, replicate_labels = colnames(counts))
 
   expect_s3_class(long, "tbl_df")
-  expect_named(long, c("gene", "class", "sample", "cpm"))
+  expect_named(long, c("gene", "class", "replicate", "cpm"))
   # 3 marker genes x 4 samples
   expect_equal(nrow(long), 12)
 
   # Spot-check exact values against the same hand-computed numbers used in
   # test-extractRNA.R (library size is 1000 for every sample in this fixture)
-  geneY1_s1 <- long$cpm[long$gene == "geneY1" & long$sample == "s1"]
-  geneX1_s3 <- long$cpm[long$gene == "geneX1" & long$sample == "s3"]
-  geneY1_s3 <- long$cpm[long$gene == "geneY1" & long$sample == "s3"]
+  geneY1_s1 <- long$cpm[long$gene == "geneY1" & long$replicate == "s1"]
+  geneX1_s3 <- long$cpm[long$gene == "geneX1" & long$replicate == "s3"]
+  geneY1_s3 <- long$cpm[long$gene == "geneY1" & long$replicate == "s3"]
 
   expect_equal(geneY1_s1, 100000)
   expect_equal(geneX1_s3, 200000)
@@ -81,9 +81,9 @@ test_that("getMarkerCPM aggregates a cell matrix into replicates correctly", {
 
   long <- getMarkerCPM(object = counts, markers = markers, replicate_labels = reps)
 
-  expect_equal(sort(unique(long$sample)), c("rep1", "rep2"))
-  expect_equal(long$cpm[long$gene == "geneY1" & long$sample == "rep1"], 100000)
-  expect_equal(long$cpm[long$gene == "geneX1" & long$sample == "rep2"], 200000)
+  expect_equal(sort(unique(long$replicate)), c("rep1", "rep2"))
+  expect_equal(long$cpm[long$gene == "geneY1" & long$replicate == "rep1"], 100000)
+  expect_equal(long$cpm[long$gene == "geneX1" & long$replicate == "rep2"], 200000)
 })
 
 test_that("getMarkerCPM does not apply extractRNA's dataset-wide presence check", {
@@ -190,7 +190,7 @@ test_that(".orderByCategoryPriority tolerates an all-NA category column", {
 # ---------------------------------------------------------------------------
 
 test_that(".mismatchSubtitleLines returns NULL when nothing is flagged", {
-  df <- data.frame(sample = c("a", "b"), reported_sex = c("M", "F"),
+  df <- data.frame(replicate = c("a", "b"), reported_sex = c("M", "F"),
                     predicted_sex = c("M", "F"), mismatch = c(FALSE, FALSE))
 
   expect_null(seq2sex:::.mismatchSubtitleLines(df))
@@ -198,7 +198,7 @@ test_that(".mismatchSubtitleLines returns NULL when nothing is flagged", {
 
 test_that(".mismatchSubtitleLines formats one line per flagged sample", {
   df <- data.frame(
-    sample = c("a", "b", "c"),
+    replicate = c("a", "b", "c"),
     reported_sex = c("F", "M", "F"),
     predicted_sex = c("M", "M", "F"),
     mismatch = c(TRUE, FALSE, FALSE)
@@ -211,7 +211,7 @@ test_that(".mismatchSubtitleLines formats one line per flagged sample", {
 
 test_that(".mismatchSubtitleLines returns one line per sample when multiple are flagged", {
   df <- data.frame(
-    sample = c("a", "b", "c"),
+    replicate = c("a", "b", "c"),
     reported_sex = c("F", "M", "F"),
     predicted_sex = c("M", "F", "F"),
     mismatch = c(TRUE, TRUE, FALSE)
@@ -257,7 +257,7 @@ test_that("plotMarkerGenes colors by reported_sex alone when predicted_sex is ab
   expect_false("predicted_sex" %in% names(p$data))
   # No predicted_sex means no mismatch is possible -- plot_category just
   # reflects the (normalized) reported label directly
-  expect_setequal(p$data$plot_category[p$data$sample == "s1"], "M")
+  expect_setequal(p$data$plot_category[p$data$replicate == "s1"], "M")
   expect_true(all(!p$data$mismatch))
 })
 
@@ -305,10 +305,10 @@ test_that("plotMarkerGenes computes plot_category and lists a genuine mismatch i
                         replicate_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted)
 
-  expect_setequal(p$data$plot_category[p$data$sample == "s2"], "mismatch")
-  expect_setequal(p$data$plot_category[p$data$sample == "s1"], "M")
-  expect_true(all(p$data$mismatch[p$data$sample == "s2"]))
-  expect_false(any(p$data$mismatch[p$data$sample != "s2"]))
+  expect_setequal(p$data$plot_category[p$data$replicate == "s2"], "mismatch")
+  expect_setequal(p$data$plot_category[p$data$replicate == "s1"], "M")
+  expect_true(all(p$data$mismatch[p$data$replicate == "s2"]))
+  expect_false(any(p$data$mismatch[p$data$replicate != "s2"]))
 
   # No in-plot label or outline anymore -- just the histogram itself
   expect_length(p$layers, 1)
@@ -381,7 +381,7 @@ test_that("plotMarkerGenes dotplot returns a ggplot", {
   expect_length(p$layers, 1)
 })
 
-test_that("plotMarkerGenes dotplot groups by 'All samples' when reported_sex is absent", {
+test_that("plotMarkerGenes dotplot groups by 'All replicates' when reported_sex is absent", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   testthat::skip_if_not_installed("ggbeeswarm")
@@ -392,7 +392,7 @@ test_that("plotMarkerGenes dotplot groups by 'All samples' when reported_sex is 
   p <- plotMarkerGenes(object = counts, markers = markers,
                         replicate_labels = colnames(counts), plot_type = "dotplot")
 
-  expect_true(all(p$data$x_group == "All samples"))
+  expect_true(all(p$data$x_group == "All replicates"))
 })
 
 test_that("plotMarkerGenes dotplot groups by reported_sex on the x-axis when supplied", {
@@ -433,9 +433,9 @@ test_that("plotMarkerGenes dotplot adds a ggrepel label layer and the same subti
   expect_length(p$layers, 2)
   # Non-flagged samples get a blank label, not omitted rows -- so the
   # beeswarm jitter (computed from every row) matches between layers
-  flagged_label <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$sample == "s2"]
+  flagged_label <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$replicate == "s2"]
   expect_true(all(flagged_label == "s2"))
-  blank_labels <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$sample != "s2"]
+  blank_labels <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$replicate != "s2"]
   expect_true(all(blank_labels == ""))
   # Dotplot also gets the same auto-generated subtitle as histogram mode
   expect_equal(p$labels$subtitle, "s2: F (reported), M (predicted)")
@@ -556,7 +556,7 @@ test_that("plotSexRatio lists a genuine mismatch in the subtitle, derived direct
   testthat::skip_if_not_installed("ggplot2")
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
-  results$sample <- c("a", "b", "c")
+  results$replicate <- c("a", "b", "c")
   # Predicted here is M, F, ambiguous -- flip just the first sample's
   # reported sex to create one genuine mismatch. Note this is computed
   # directly from predicted_sex/reported_sex, not a separate precomputed
@@ -588,7 +588,7 @@ test_that("plotSexRatio's subtitle has no mismatch lines when nothing mismatches
   testthat::skip_if_not_installed("ggplot2")
 
   results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-  results$sample <- c("a", "b")
+  results$replicate <- c("a", "b")
   results$reported_sex <- results$predicted_sex
 
   p <- plotSexRatio(results)
@@ -601,7 +601,7 @@ test_that("plotSexRatio respects an explicit subtitle override, skipping auto-ge
   testthat::skip_if_not_installed("ggplot2")
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
-  results$sample <- c("a", "b", "c")
+  results$replicate <- c("a", "b", "c")
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexRatio(results, subtitle = "My subtitle")
@@ -696,7 +696,7 @@ test_that("plotSexSignal lists a genuine mismatch in the subtitle", {
   testthat::skip_if_not_installed("ggplot2")
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
-  results$sample <- c("a", "b", "c")
+  results$replicate <- c("a", "b", "c")
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexSignal(results)
@@ -709,7 +709,7 @@ test_that("plotSexSignal's subtitle has no mismatch lines when nothing mismatche
   testthat::skip_if_not_installed("ggplot2")
 
   results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-  results$sample <- c("a", "b")
+  results$replicate <- c("a", "b")
   results$reported_sex <- results$predicted_sex
 
   p <- plotSexSignal(results)
@@ -747,7 +747,7 @@ test_that("plotSexSignal respects an explicit subtitle override, skipping auto-g
   testthat::skip_if_not_installed("ggplot2")
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
-  results$sample <- c("a", "b", "c")
+  results$replicate <- c("a", "b", "c")
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexSignal(results, subtitle = "My subtitle")

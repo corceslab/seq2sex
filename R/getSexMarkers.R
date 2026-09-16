@@ -5,9 +5,8 @@
 #' @param species one of `"human"`, `"mouse"`.
 #' @param assay one of `"RNA"`, `"ATAC"`, `"WGS"`.
 #' @param genome_build genome build string (e.g. `"hg38"`, `"mm10"`).
-#'   Required for `assay = "ATAC"` or `"WGS"` (genomic coordinates/contig
-#'   sets are build-specific); ignored for `"RNA"` (gene symbols are
-#'   build-independent, though still species-specific).
+#'   Required for `assay = "ATAC"` only (genomic coordinates are
+#'   build-specific); ignored for `"RNA"`/`"WGS"`.
 #'
 #' @return a tibble of reference markers. Column layout depends on assay:
 #'   - `RNA`:  `gene`, `class` (`"female"` or `"male"`)
@@ -21,8 +20,8 @@ getSexMarkers <- function(species = c("human", "mouse"),
   species <- match.arg(species)
   assay <- match.arg(assay)
 
-  if (assay %in% c("ATAC", "WGS") && is.null(genome_build)) {
-    stop("genome_build is required for assay = '", assay, "' (e.g. 'hg38', 'mm10')",
+  if (assay == "ATAC" && is.null(genome_build)) {
+    stop("genome_build is required for assay = 'ATAC' (e.g. 'hg38', 'mm10')",
          call. = FALSE)
   }
 
@@ -31,7 +30,7 @@ getSexMarkers <- function(species = c("human", "mouse"),
   fname <- switch(assay,
     RNA  = paste0(species, "_RNA.tsv"),
     ATAC = paste0(species, "_ATAC_", genome_build, ".bed"),
-    WGS  = paste0(species, "_WGS_", genome_build, ".tsv")
+    WGS  = paste0(species, "_WGS.tsv")
   )
   path <- file.path(marker_dir, fname)
 

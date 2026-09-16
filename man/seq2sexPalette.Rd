@@ -13,6 +13,5 @@ a named character vector of hex colors.
 Fixed palette covering every label \code{classifySex()}, \code{plotSexRatio()},
 \code{plotSexSignal()}, and \code{plotMarkerGenes()} can produce -- including
 \code{"mismatch"}, used whenever both predicted and reported sex are
-available and disagree. Mismatch direction isn't colored separately;
-it's spelled out in each plot's subtitle instead.
+available and disagree.
 }
