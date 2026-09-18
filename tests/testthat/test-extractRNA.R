@@ -26,38 +26,38 @@ test_that("bulk matrix: min_cells gate is skipped automatically (n_cells = 1 eve
   # A bulk matrix with replicate_labels = colnames(object) means every column
   # is a unique factor level, so n_cells is 1 for every sample -- this is
   # detected automatically, and the min_cells gate is skipped entirely
-  # rather than failing every bulk sample by construction. min_total_genes_present
+  # rather than failing every bulk sample by construction. min_markers_in_replicate
   # is set to 0 here to isolate this gate from marker-detection entirely
-  # (min_male_genes/min_female_genes are dataset-wide presence checks,
+  # (min_male_markers_in_dataset/min_female_markers_in_dataset are dataset-wide presence checks,
   # not part of evidence_ok, so they don't need overriding for this).
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
   output <- extractRNA(object = counts, markers = markers,
                         replicate_labels = colnames(counts),
-                        min_total_genes_present = 0)
+                        min_markers_in_replicate = 0)
 
   expect_equal(output$n_cells, rep(1L, 4))
   expect_true(all(output$evidence_ok))
 })
 
-test_that("min_library_size gate applies to bulk data (unlike min_cells)", {
+test_that("min_total_signal gate applies to bulk data (unlike min_cells)", {
   # Every sample in this fixture has library_size == 1000 by construction.
-  # Unlike min_cells, min_library_size is never auto-skipped -- sequencing
-  # depth is a meaningful concept for bulk data too. min_total_genes_present
+  # Unlike min_cells, min_total_signal is never auto-skipped -- sequencing
+  # depth is a meaningful concept for bulk data too. min_markers_in_replicate
   # = 0 isolates this gate from marker-detection, same reasoning as above.
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
   output_pass <- extractRNA(object = counts, markers = markers,
                              replicate_labels = colnames(counts),
-                             min_library_size = 500, min_total_genes_present = 0)
+                             min_total_signal = 500, min_markers_in_replicate = 0)
   expect_equal(output_pass$library_size, rep(1000, 4))
   expect_true(all(output_pass$evidence_ok))
 
   output_fail <- extractRNA(object = counts, markers = markers,
                              replicate_labels = colnames(counts),
-                             min_library_size = 2000, min_total_genes_present = 0)
+                             min_total_signal = 2000, min_markers_in_replicate = 0)
   expect_true(all(!output_fail$evidence_ok))
 })
 
@@ -92,9 +92,9 @@ test_that("single-sex dataset (markers present as rows, just not expressed) proc
   # should NOT error (the genes exist as measured features -- the
   # dataset-wide presence check only cares about that, not expression) and
   # should NOT penalize any individual sample's evidence_ok either (each
-  # sample still has its own female-marker expression). This is exactly
-  # the single-sex scenario the per-sample/dataset-wide split was designed
-  # to handle correctly.
+  # sample still has its own female-marker expression). A real single-sex
+  # dataset is exactly this shape, so the per-sample and dataset-wide
+  # checks need to both pass here.
   counts <- matrix(
     c(
       0,   0,   0,   0,    # geneY1 -- present as a row, always zero
@@ -154,9 +154,9 @@ test_that("dataset-wide check errors when a marker class is entirely missing as 
   )
 })
 
-test_that("dataset-wide check is about row presence, not row count -- partial male-marker presence still errors if below min_male_genes", {
+test_that("dataset-wide check is about row presence, not row count -- partial male-marker presence still errors if below min_male_markers_in_dataset", {
   # Only 1 of the 2 male marker genes is present as a row (geneY2 missing
-  # entirely) -- below the default min_male_genes = 2, so this should
+  # entirely) -- below the default min_male_markers_in_dataset = 2, so this should
   # still error, even though it's not a *total* absence of male markers.
   counts <- makeTestCounts()
   counts_partial <- counts[rownames(counts) != "geneY2", , drop = FALSE]
@@ -168,7 +168,7 @@ test_that("dataset-wide check is about row presence, not row count -- partial ma
   )
 })
 
-test_that("min_total_genes_present catches per-sample total marker dropout", {
+test_that("min_markers_in_replicate catches per-sample total marker dropout", {
   # Zero out both Y markers for s1 specifically -- total dropout for this
   # one sample only. The dataset as a whole clearly still has both classes
   # detected (s2 still shows Y, s3/s4 show X), so this is testing the
@@ -212,19 +212,19 @@ test_that("min_cells gate still applies to real (non-bulk) aggregation", {
   # Unlike the bulk case above, this fixture has real many-to-one
   # aggregation (2 cells per replicate), so n_cells is not uniformly 1 --
   # the auto-skip does NOT kick in, and min_cells is enforced normally.
-  # min_total_genes_present = 0 isolates this from marker-detection.
+  # min_markers_in_replicate = 0 isolates this from marker-detection.
   counts <- makeTestCellCounts()
   markers <- makeTestMarkers()
   reps <- makeTestCellReplicates()
 
   output_default <- extractRNA(object = counts, markers = markers, replicate_labels = reps,
-                                min_total_genes_present = 0)
+                                min_markers_in_replicate = 0)
   expect_equal(output_default$n_cells, c(2L, 2L))
   expect_true(all(!output_default$evidence_ok))  # blocked by n_cells (2 < 10)
 
   output_relaxed <- extractRNA(object = counts, markers = markers,
                                 replicate_labels = reps, min_cells = 2,
-                                min_total_genes_present = 0)
+                                min_markers_in_replicate = 0)
   expect_true(all(output_relaxed$evidence_ok))
 })
 

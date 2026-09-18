@@ -19,16 +19,14 @@ predictSex(
   barcode_labels = NULL,
   cell_metadata = NULL,
   min_total_signal = NULL,
-  min_female_regions_detected = NULL,
-  min_male_regions_detected = NULL,
+  min_female_markers_in_dataset = NULL,
+  min_male_markers_in_dataset = NULL,
+  min_markers_in_replicate = NULL,
   use_assay = NULL,
   use_layer = NULL,
   min_cells = NULL,
-  min_library_size = NULL,
-  min_male_genes = NULL,
-  min_female_genes = NULL,
-  min_total_genes_present = NULL,
-  n_cores = 1
+  n_cores = 1,
+  verbose = TRUE
 )
 }
 \arguments{
@@ -60,9 +58,13 @@ instead, \code{extractATAC()}/\code{extractRNA()}/\code{extractWGS()} still acce
 \code{markers} tibble directly, bypassing this override mechanism and
 \code{getSexMarkers()} entirely.}
 
-\item{male_threshold, female_threshold, pseudocount}{passed to
-\code{classifySex()}. If left \code{NULL}, modality-specific defaults are used
-(see Details) -- pass explicit values to override.}
+\item{male_threshold, female_threshold, pseudocount}{used to compute
+\code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)}
+\code{pseudocount} is added to both the numerator and denominator before dividing,
+to avoid an unstable or undefined ratio when signal is low or exactly zero on
+one side -- but too large a \code{pseudocount} relative to typical signal
+magnitudes pulls every ratio toward 1 regardless of true sex, so check it
+against real signal values for your data before trusting the default}
 
 \item{reported_sex}{optional -- a known/reported sex to check the call
 against, adding \code{reported_sex} and \code{sex_mismatch} columns to the
@@ -77,21 +79,15 @@ already present on \code{input} (Seurat/\code{SingleCellExperiment}) -- resolved
 per cell, then collapsed to one value per replicate via
 \code{replicate_labels} (first value seen within each replicate).
 \item For \code{"RNA"} only, an \strong{unnamed vector with one value per cell}
-in \code{input} -- collapsed the same way as the metadata-column-name form
-above. Deliberately \emph{not} one value per replicate: trusting the
-post-pseudobulk replicate order would risk silently misaligning a
-donor with the wrong reported sex if that order isn't obvious, so
-RNA's unnamed-vector form is validated against cell count instead.
-\item For \code{"ATAC"}/\code{"WGS"} only, an \strong{unnamed vector the same length
-as \code{input}} in batch mode (matched positionally, in the same order),
-or a single value for a single \code{input}.
+in \code{input}.
+\item For \code{"ATAC"}/\code{"WGS"} only, an
+\strong{unnamed vector the same length as \code{input}} in batch mode (matched
+positionally, in the same order), or a single value for a single \code{input}.
 \item For \code{"ATAC"} \strong{with \code{cell_metadata}, or with \code{barcode_labels}
 supplied} (see below), this parameter switches roles entirely:
 rather than the usual "check against a call" semantics above, it
 becomes a column name in \code{cell_metadata} or a vector the same
-length as \code{barcode_labels}/\code{cell_metadata} (one value per cell) --
-resolved the same way as \code{extractATAC()}'s own \code{reported_sex}
-argument. See \code{extractATAC()}.
+length as \code{barcode_labels}/\code{cell_metadata} (one value per cell).
 }}
 
 \item{replicate_labels}{\itemize{
@@ -131,68 +127,63 @@ donor/replicate. Can be left \code{NULL} if \code{barcode_labels}/
 \code{replicate_labels} are supplied directly as vectors instead. \code{NULL}
 (the default) is correct for every other scenario. See \code{?extractATAC}.}
 
-\item{min_total_signal}{\strong{\code{"ATAC"} only}. Minimum total fragments
-across all female+male regions combined to trust a score (depth
-gate). Default 0 (off) -- the right value depends on your typical
-per-replicate depth and region sizes. See \code{?extractATAC}.}
+\item{min_total_signal}{\strong{\code{"ATAC"}/\code{"RNA"} only}. Minimum total signal
+to trust a score (depth gate) -- for \code{"ATAC"}, total fragments across
+all female+male regions combined; for \code{"RNA"}, total counts across
+every gene, not just markers (library size). Default 0 (off) -- the
+right value depends on your typical per-replicate depth (and, for
+ATAC, region sizes).}
 
-\item{min_female_regions_detected, min_male_regions_detected}{\strong{\code{"ATAC"} only}. Minimum number of individual female or male
-regions (out of however many are in the marker reference) with
-nonzero coverage to trust a score. Defaults: 1 and 1. See \code{?extractATAC}.}
+\item{min_female_markers_in_dataset, min_male_markers_in_dataset}{\strong{\code{"ATAC"}/\code{"RNA"} only}, computed differently per modality. For
+\code{"ATAC"}: minimum number of individual female or male regions (out of
+however many are in the marker reference) \emph{detected} (nonzero
+coverage) in a given replicate to trust its score -- these two are
+OR'd together, not AND'd (a confident single-sex replicate correctly
+shows nothing on the other class's regions). For \code{"RNA"}: a
+\strong{dataset-wide presence} check instead, not per-replicate -- minimum
+number of male-associated (or female-associated) marker genes that
+must be \emph{present as measured features} in \code{input} at all, regardless
+of expression level; if not met, errors immediately, since there's no
+signal to compute for that class on any replicate without them.
+Defaults: ATAC 1 and 1; RNA 2 and 1. See \code{?extractATAC}/\code{?extractRNA}.}
+
+\item{min_markers_in_replicate}{\strong{\code{"ATAC"}/\code{"RNA"} only}. Minimum
+number of markers (male- and female-associated combined, not split by
+class) detected/expressed in a given replicate to trust its score --
+for \code{"ATAC"}, regions with nonzero coverage; for \code{"RNA"}, genes with
+nonzero expression. A replicate that fails this is not dropped or
+skipped -- it's labeled \code{"insufficient_evidence"} by \code{classifySex()}
+rather than a confident \code{"M"}/\code{"F"}/\code{"ambiguous"} call. Defaults: ATAC
+0 (off); RNA 1. See \code{?extractATAC}/\code{?extractRNA}.}
 
 \item{use_assay}{\strong{\code{"RNA"} only}, for \code{Seurat}/\code{SingleCellExperiment}
 \code{input}. Which assay to pull counts from. Default \code{NULL} uses the
-active assay (Seurat) or the \code{"counts"} assay (SingleCellExperiment).
-See \code{?extractRNA}.}
+active assay (Seurat) or the \code{"counts"} assay (SingleCellExperiment).}
 
 \item{use_layer}{\strong{\code{"RNA"} only}, for \code{Seurat} \code{input} specifically.
 Which layer (formerly "slot") to pull counts from. Default \code{NULL}
-uses \code{"counts"}. See \code{?extractRNA}.}
+uses \code{"counts"}.}
 
 \item{min_cells}{\strong{\code{"RNA"} only}. Minimum cells per replicate to trust
 a score. Default 10. Automatically not enforced for bulk data (every
-replicate mapped to exactly one column) -- see \code{?extractRNA}.}
-
-\item{min_library_size}{\strong{\code{"RNA"} only}. Minimum total counts (across
-every gene, not just markers) per replicate to trust a score -- the
-RNA-seq analogue of \code{min_total_signal}. Default 0 (off). See \code{?extractRNA}.}
-
-\item{min_male_genes, min_female_genes}{\strong{\code{"RNA"} only}. Dataset-wide
-presence checks, not per-replicate: minimum number of male-associated
-(or female-associated) marker genes that must be present as measured
-features in \code{input} at all. Defaults 2 and 1. If not met, errors
-immediately. See \code{?extractRNA}.}
-
-\item{min_total_genes_present}{\strong{\code{"RNA"} only}. Per-replicate
-expression gate, distinct from \code{min_male_genes}/\code{min_female_genes}
-above: minimum number of marker genes (either class) with nonzero
-expression required in a given replicate to trust its score. Default
-\enumerate{
-\item See \code{?extractRNA}.
-}}
+replicate mapped to exactly one column).}
 
 \item{n_cores}{batch mode only (\code{"ATAC"}/\code{"WGS"} with a vector
 \code{input}): number of cores to parallelize across via
-\code{pbmcapply::pbmclapply()}. Default \code{1} (serial). Ignored otherwise
-(warns if supplied and unused).}
+\code{pbmcapply::pbmclapply()}. Default \code{1} (serial).}
+
+\item{verbose}{A Boolean value indicating whether to use verbose output
+during the execution of this function. Defaults to \code{TRUE}.
+Can be set to \code{FALSE} for a cleaner output.}
 }
 \value{
-a list, mirroring permuteDE's \code{runDE()}:
+a list:
 \describe{
-\item{results}{a tibble combining the extractor's columns with
-\code{ratio} and \code{predicted_sex} from \code{classifySex()}. If \code{reported_sex}
-is supplied, also \code{reported_sex} (the resolved, matched value) and
-\code{sex_mismatch} (logical -- \code{NA} rather than \code{TRUE}/\code{FALSE} when
-\code{predicted_sex} itself is \code{"ambiguous"}/\code{"insufficient_evidence"},
-since comparing a non-confident call against a reported sex isn't a
-meaningful "mismatch"). In batch mode, one row per input file; a
-file that errors gets a row of \code{NA}s plus an \code{error} column with
-the failure message, rather than stopping the whole batch.}
-\item{parameters}{a list recording the values actually used --
+\item{results}{a tibble including output columns \code{ratio}, \code{predicted_sex},
+\code{reported_sex} (if supplied) and \code{sex_mismatch}.}
+\item{parameters}{a list recording the values used --
 \code{modality}, \code{species}, \code{genome_build}, \code{male_threshold},
-\code{female_threshold}, \code{pseudocount} -- with any modality-specific
-defaults already resolved (not \code{NULL}, even if you left them
-unset).}
+\code{female_threshold}, \code{pseudocount}.}
 }
 }
 \description{

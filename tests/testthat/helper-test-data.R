@@ -7,8 +7,8 @@
 #
 # Two male-associated genes, one female-associated gene, mirroring
 # getSexMarkers()'s real column layout (gene, class). Two male genes
-# matches the default min_male_genes = 2 evidence gate; one female gene
-# matches the default min_female_genes = 1.
+# matches the default min_male_markers_in_dataset = 2 evidence gate; one
+# female gene matches the default min_female_markers_in_dataset = 1.
 makeTestMarkers <- function() {
   tibble::tibble(
     gene = c("geneY1", "geneY2", "geneX1"),

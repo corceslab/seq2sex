@@ -12,8 +12,9 @@ extractATAC(
   replicate_labels = NULL,
   reported_sex = NULL,
   min_total_signal = 0,
-  min_female_regions_detected = 1,
-  min_male_regions_detected = 1
+  min_female_markers_in_dataset = 1,
+  min_male_markers_in_dataset = 1,
+  min_markers_in_replicate = 0
 )
 }
 \arguments{
@@ -49,16 +50,26 @@ is supplied, left \code{NULL} falls back to a column named \code{"reported_sex"}
 regions combined to trust a score (depth gate). Default 0 (off) -- the
 right value depends on your typical per-replicate depth and region sizes.}
 
-\item{min_female_regions_detected, min_male_regions_detected}{minimum number
-of individual female or male regions (out of however many are in \code{markers})
-with nonzero coverage to trust a score. Defaults: 1 and 1.}
+\item{min_female_markers_in_dataset, min_male_markers_in_dataset}{minimum
+number of individual female or male regions (out of however many are in
+\code{markers}) detected (nonzero coverage) in a given replicate to trust its
+score -- these two are OR'd together, not AND'd (a confident single-sex
+replicate correctly shows nothing on the other class's regions).
+Defaults: 1 and 1. Shares its name with \code{extractRNA()}'s analogous
+dataset-wide gene-presence check, though the two aren't computed the
+same way (per-replicate detection here vs. dataset-wide presence there).}
+
+\item{min_markers_in_replicate}{minimum number of regions (male- and
+female-associated combined, not split by class) detected in a given
+replicate to trust its score. Default 0 (off) -- the RNA-seq analogue,
+\code{extractRNA()}'s own \code{min_markers_in_replicate}, defaults to 1.}
 }
 \value{
 One row per unique replicate.
 Columns: \code{replicate}, \code{male_signal}, \code{female_signal} (summed fragment
 counts), \code{total_signal}, \code{n_female_regions_detected},
-\code{n_male_regions_detected}, \code{evidence_ok}, and (if a \code{reported_sex} is
-resolved) \code{reported_sex}.
+\code{n_male_regions_detected}, \code{n_total_regions_detected}, \code{evidence_ok},
+and (if a \code{reported_sex} is resolved) \code{reported_sex}.
 }
 \description{
 Extract male-associated/female-associated signal from an ATAC fragment file.

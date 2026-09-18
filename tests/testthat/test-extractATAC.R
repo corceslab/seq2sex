@@ -120,9 +120,9 @@ test_that("extractATAC's internally-constructed cell_metadata includes reported_
 })
 
 test_that("extractATAC doesn't warn about barcode_labels/replicate_labels when constructing cell_metadata from vectors", {
-  # This is the whole point of the vector-construction path -- these
-  # parameters ARE being used here, just not via an explicit cell_metadata
-  # argument, so the "unused without cell_metadata" warnings shouldn't fire
+  # These parameters ARE being used here, just not via an explicit
+  # cell_metadata argument, so the "unused without cell_metadata" warnings
+  # shouldn't fire
   testthat::local_mocked_bindings(
     checkDependencies = function(...) invisible(TRUE),
     .extractATACByReplicate = function(...) tibble::tibble(replicate = c("d1", "d2")),
@@ -145,8 +145,8 @@ test_that("extractATAC's cell_metadata path errors when no barcode column exists
   expect_error(
     seq2sex:::.extractATACByReplicate("nonexistent.frag.tsv.gz", markers, cell_metadata,
                                       barcode_labels = NULL, replicate_labels = NULL, reported_sex = NULL,
-                                      min_total_signal = 0, min_female_regions_detected = 1,
-                                      min_male_regions_detected = 1),
+                                      min_total_signal = 0, min_female_markers_in_dataset = 1,
+                                      min_male_markers_in_dataset = 1, min_markers_in_replicate = 0),
     "no 'barcode' column"
   )
 })
@@ -158,8 +158,8 @@ test_that("extractATAC's cell_metadata path errors when no replicate column exis
   expect_error(
     seq2sex:::.extractATACByReplicate("nonexistent.frag.tsv.gz", markers, cell_metadata,
                                       barcode_labels = NULL, replicate_labels = NULL, reported_sex = NULL,
-                                      min_total_signal = 0, min_female_regions_detected = 1,
-                                      min_male_regions_detected = 1),
+                                      min_total_signal = 0, min_female_markers_in_dataset = 1,
+                                      min_male_markers_in_dataset = 1, min_markers_in_replicate = 0),
     "no 'replicate' column"
   )
 })
@@ -174,8 +174,8 @@ test_that("extractATAC's cell_metadata path errors on duplicate barcodes", {
   expect_error(
     seq2sex:::.extractATACByReplicate("nonexistent.frag.tsv.gz", markers, cell_metadata,
                                       barcode_labels = NULL, replicate_labels = NULL, reported_sex = NULL,
-                                      min_total_signal = 0, min_female_regions_detected = 1,
-                                      min_male_regions_detected = 1),
+                                      min_total_signal = 0, min_female_markers_in_dataset = 1,
+                                      min_male_markers_in_dataset = 1, min_markers_in_replicate = 0),
     "must be unique"
   )
 })
@@ -304,7 +304,7 @@ test_that(".summariseATACByReplicate computes per-replicate signal and region co
 
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = c("donor1", "donor2"),
-    min_total_signal = 0, min_female_regions_detected = 1, min_male_regions_detected = 1
+    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1, min_markers_in_replicate = 0
   )
 
   expect_equal(result$replicate, c("donor1", "donor2"))
@@ -323,7 +323,7 @@ test_that(".summariseATACByReplicate gives a zero-signal row for a replicate wit
 
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = c("donor1", "donor_with_no_fragments"),
-    min_total_signal = 0, min_female_regions_detected = 1, min_male_regions_detected = 1
+    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1, min_markers_in_replicate = 0
   )
 
   no_frags_row <- result[result$replicate == "donor_with_no_fragments", ]
@@ -344,7 +344,7 @@ test_that(".summariseATACByReplicate's evidence_ok requires just ONE class to cl
 
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_female_regions_detected = 1, min_male_regions_detected = 1
+    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1, min_markers_in_replicate = 0
   )
 
   expect_true(result$evidence_ok)
@@ -357,8 +357,41 @@ test_that(".summariseATACByReplicate's evidence_ok fails only when NEITHER class
 
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_female_regions_detected = 1, min_male_regions_detected = 1
+    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1, min_markers_in_replicate = 0
   )
 
   expect_false(result$evidence_ok)
+})
+
+test_that(".summariseATACByReplicate's min_markers_in_replicate gates on combined region count", {
+  hits <- data.frame(
+    barcode = c("a", "b"), region_id = c("chrY:1-10", "chrX:1-10"),
+    class = c("male", "female"), replicate = c("donor1", "donor1"),
+    stringsAsFactors = FALSE
+  )
+
+  result <- seq2sex:::.summariseATACByReplicate(
+    hits, replicate_labels = "donor1",
+    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1,
+    min_markers_in_replicate = 2
+  )
+
+  expect_true(result$evidence_ok)
+  expect_equal(result$n_total_regions_detected, 2)
+})
+
+test_that(".summariseATACByReplicate's min_markers_in_replicate can fail even when the per-class OR'd check passes", {
+  hits <- data.frame(
+    barcode = "a", region_id = "chrY:1-10", class = "male",
+    replicate = "donor1", stringsAsFactors = FALSE
+  )
+
+  result <- seq2sex:::.summariseATACByReplicate(
+    hits, replicate_labels = "donor1",
+    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1,
+    min_markers_in_replicate = 2
+  )
+
+  expect_false(result$evidence_ok)
+  expect_equal(result$n_total_regions_detected, 1)
 })

@@ -28,15 +28,24 @@
 #' @param min_total_signal minimum total fragments across all female+male
 #'   regions combined to trust a score (depth gate). Default 0 (off) -- the
 #'   right value depends on your typical per-replicate depth and region sizes.
-#' @param min_female_regions_detected,min_male_regions_detected minimum number
-#'   of individual female or male regions (out of however many are in `markers`)
-#'   with nonzero coverage to trust a score. Defaults: 1 and 1.
+#' @param min_female_markers_in_dataset,min_male_markers_in_dataset minimum
+#'   number of individual female or male regions (out of however many are in
+#'   `markers`) detected (nonzero coverage) in a given replicate to trust its
+#'   score -- these two are OR'd together, not AND'd (a confident single-sex
+#'   replicate correctly shows nothing on the other class's regions).
+#'   Defaults: 1 and 1. Shares its name with `extractRNA()`'s analogous
+#'   dataset-wide gene-presence check, though the two aren't computed the
+#'   same way (per-replicate detection here vs. dataset-wide presence there).
+#' @param min_markers_in_replicate minimum number of regions (male- and
+#'   female-associated combined, not split by class) detected in a given
+#'   replicate to trust its score. Default 0 (off) -- the RNA-seq analogue,
+#'   `extractRNA()`'s own `min_markers_in_replicate`, defaults to 1.
 #'
 #' @return One row per unique replicate.
 #'   Columns: `replicate`, `male_signal`, `female_signal` (summed fragment
 #'   counts), `total_signal`, `n_female_regions_detected`,
-#'   `n_male_regions_detected`, `evidence_ok`, and (if a `reported_sex` is
-#'   resolved) `reported_sex`.
+#'   `n_male_regions_detected`, `n_total_regions_detected`, `evidence_ok`,
+#'   and (if a `reported_sex` is resolved) `reported_sex`.
 #'
 #' @export
 extractATAC <- function(frag_file, 
@@ -46,8 +55,9 @@ extractATAC <- function(frag_file,
                         replicate_labels = NULL,
                         reported_sex = NULL,
                         min_total_signal = 0,
-                        min_female_regions_detected = 1,
-                        min_male_regions_detected = 1) {
+                        min_female_markers_in_dataset = 1,
+                        min_male_markers_in_dataset = 1,
+                        min_markers_in_replicate = 0) {
   # Organize cell metadata
   if (is.null(cell_metadata) && (!is.null(barcode_labels) || !is.null(replicate_labels))) {
     if (is.null(barcode_labels) || is.null(replicate_labels)) {
@@ -78,8 +88,8 @@ extractATAC <- function(frag_file,
   if (!is.null(cell_metadata)) {
     return(.extractATACByReplicate(frag_file, markers, cell_metadata,
                                    barcode_labels, replicate_labels, reported_sex,
-                                   min_total_signal, min_female_regions_detected,
-                                   min_male_regions_detected))
+                                   min_total_signal, min_female_markers_in_dataset,
+                                   min_male_markers_in_dataset, min_markers_in_replicate))
   }
 
   replicate_name <- sub("\\.tsv\\.gz$", "", basename(frag_file))
@@ -118,7 +128,8 @@ extractATAC <- function(frag_file,
                               col.names = c("chrom", "start", "end", "class", "n_frags"))
   
   .summariseATAC(counts, replicate_name, min_total_signal,
-                 min_female_regions_detected, min_male_regions_detected)
+                 min_female_markers_in_dataset, min_male_markers_in_dataset,
+                 min_markers_in_replicate)
 }
 
 # Pooled multi-donor extraction path for extractATAC() ---------------------------
@@ -133,8 +144,9 @@ extractATAC <- function(frag_file,
                                     replicate_labels,
                                     reported_sex,
                                     min_total_signal,
-                                    min_female_regions_detected,
-                                    min_male_regions_detected) {
+                                    min_female_markers_in_dataset,
+                                    min_male_markers_in_dataset,
+                                    min_markers_in_replicate) {
   barcodes <- .resolveCellMetadataColumn(cell_metadata, barcode_labels, "barcode",
                                         "barcode_labels", required = TRUE)
   replicates <- .resolveCellMetadataColumn(cell_metadata, replicate_labels, "replicate",
@@ -204,7 +216,8 @@ extractATAC <- function(frag_file,
   hits <- merge(hits, cell_map[, c("barcode", "replicate")], by = "barcode")
 
   result <- .summariseATACByReplicate(hits, replicate_levels, min_total_signal,
-                                      min_female_regions_detected, min_male_regions_detected)
+                                      min_female_markers_in_dataset, min_male_markers_in_dataset,
+                                      min_markers_in_replicate)
 
   if (!is.null(reported)) {
     result$reported_sex <- .collapsePerCellToReplicate(

@@ -558,9 +558,9 @@ test_that("plotSexRatio lists a genuine mismatch in the subtitle, derived direct
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   results$replicate <- c("a", "b", "c")
   # Predicted here is M, F, ambiguous -- flip just the first sample's
-  # reported sex to create one genuine mismatch. Note this is computed
-  # directly from predicted_sex/reported_sex, not a separate precomputed
-  # sex_mismatch column -- plotSexRatio() no longer depends on one.
+  # reported sex to create one genuine mismatch. This is computed directly
+  # from predicted_sex/reported_sex; plotSexRatio() doesn't need a
+  # precomputed sex_mismatch column.
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexRatio(results)
