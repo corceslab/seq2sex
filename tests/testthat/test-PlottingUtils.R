@@ -117,15 +117,15 @@ test_that(".mismatchCategory flags mismatches with a single category, regardless
   expect_equal(cat, c("mismatch", "mismatch"))
 })
 
-test_that(".mismatchCategory treats ambiguous as a mismatch when reported sex is known", {
+test_that(".mismatchCategory keeps ambiguous as its own color category regardless of reported sex", {
   cat <- seq2sex:::.mismatchCategory(predicted = c("ambiguous", "ambiguous"), reported = c("F", "M"))
-  expect_equal(cat, c("mismatch", "mismatch"))
+  expect_equal(cat, c("ambiguous", "ambiguous"))
 })
 
-test_that(".mismatchCategory treats insufficient_evidence as a mismatch when reported sex is known", {
+test_that(".mismatchCategory keeps insufficient_evidence as its own color category regardless of reported sex", {
   cat <- seq2sex:::.mismatchCategory(predicted = c("insufficient_evidence", "insufficient_evidence"),
                                       reported = c("M", "F"))
-  expect_equal(cat, c("mismatch", "mismatch"))
+  expect_equal(cat, c("insufficient_evidence", "insufficient_evidence"))
 })
 
 test_that(".mismatchCategory normalizes lenient reported spellings (male/female)", {
@@ -141,6 +141,44 @@ test_that(".mismatchCategory falls back to reported sex alone when predicted is 
 test_that(".mismatchCategory falls back to predicted sex alone when reported is NULL", {
   cat <- seq2sex:::.mismatchCategory(predicted = c("M", "F", "ambiguous"), reported = NULL)
   expect_equal(cat, c("M", "F", "ambiguous"))
+})
+
+# ---------------------------------------------------------------------------
+# .isSexMismatch (shared internal helper) -- decoupled from
+# .mismatchCategory() above: this is TRUE for ambiguous/insufficient_evidence
+# too, whenever reported_sex is known, even though those calls keep their
+# own color category. Mirrors predictSex()'s own sex_mismatch column.
+# ---------------------------------------------------------------------------
+
+test_that(".isSexMismatch is FALSE for concordant M/F calls", {
+  result <- seq2sex:::.isSexMismatch(predicted = c("M", "F"), reported = c("M", "F"))
+  expect_equal(result, c(FALSE, FALSE))
+})
+
+test_that(".isSexMismatch is TRUE for a genuine M/F disagreement", {
+  result <- seq2sex:::.isSexMismatch(predicted = c("M", "F"), reported = c("F", "M"))
+  expect_equal(result, c(TRUE, TRUE))
+})
+
+test_that(".isSexMismatch is TRUE for ambiguous when reported sex is known", {
+  result <- seq2sex:::.isSexMismatch(predicted = c("ambiguous", "ambiguous"), reported = c("F", "M"))
+  expect_equal(result, c(TRUE, TRUE))
+})
+
+test_that(".isSexMismatch is TRUE for insufficient_evidence when reported sex is known", {
+  result <- seq2sex:::.isSexMismatch(predicted = c("insufficient_evidence", "insufficient_evidence"),
+                                     reported = c("M", "F"))
+  expect_equal(result, c(TRUE, TRUE))
+})
+
+test_that(".isSexMismatch is NA when reported is NULL", {
+  result <- seq2sex:::.isSexMismatch(predicted = c("M", "F", "ambiguous"), reported = NULL)
+  expect_equal(result, c(NA, NA, NA))
+})
+
+test_that(".isSexMismatch normalizes lenient reported spellings (male/female)", {
+  result <- seq2sex:::.isSexMismatch(predicted = c("M", "F"), reported = c("male", "female"))
+  expect_equal(result, c(FALSE, FALSE))
 })
 
 # ---------------------------------------------------------------------------
@@ -277,7 +315,9 @@ test_that("plotMarkerGenes returns a ggplot with no coloring when neither sex is
   expect_false("reported_sex" %in% names(p$data))
   expect_false("predicted_sex" %in% names(p$data))
   expect_true(all(is.na(p$data$plot_category)))
-  expect_true(all(!p$data$mismatch))
+  # NA, not FALSE -- there's no reported_sex at all to compare against,
+  # same as predictSex()'s own sex_mismatch column in that situation
+  expect_true(all(is.na(p$data$mismatch)))
 })
 
 test_that("plotMarkerGenes colors by reported_sex alone when predicted_sex is absent", {
@@ -296,7 +336,9 @@ test_that("plotMarkerGenes colors by reported_sex alone when predicted_sex is ab
   # No predicted_sex means no mismatch is possible -- plot_category just
   # reflects the (normalized) reported label directly
   expect_setequal(p$data$plot_category[p$data$replicate == "s1"], "M")
-  expect_true(all(!p$data$mismatch))
+  # NA, not FALSE -- there's no predicted_sex to compare reported_sex
+  # against, same as predictSex()'s own sex_mismatch column in that situation
+  expect_true(all(is.na(p$data$mismatch)))
 })
 
 test_that("plotMarkerGenes normalizes lenient reported_sex spellings (male/female)", {
@@ -479,6 +521,34 @@ test_that("plotMarkerGenes dotplot adds a ggrepel label layer and the same subti
   expect_equal(p$labels$subtitle, "s2: F (reported), M (predicted)")
 })
 
+test_that("plotMarkerGenes dotplot labels and subtitles an ambiguous/insufficient_evidence call, while keeping its own color", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  testthat::skip_if_not_installed("ggbeeswarm")
+  testthat::skip_if_not_installed("ggrepel")
+
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+  # s2 is ambiguous with a known reported sex -- flagged as a mismatch for
+  # subtitle/labeling purposes, but keeps its own "ambiguous" color rather
+  # than being lumped into the "mismatch" category on the plot itself.
+  reported  <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
+  predicted <- c(s1 = "M", s2 = "ambiguous", s3 = "F", s4 = "F")
+
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+                        replicate_labels = colnames(counts),
+                        reported_sex = reported, predicted_sex = predicted,
+                        plot_type = "dotplot")
+
+  expect_setequal(p$data$plot_category[p$data$replicate == "s2"], "ambiguous")
+  expect_true(all(p$data$mismatch[p$data$replicate == "s2"]))
+
+  flagged_label <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$replicate == "s2"]
+  expect_true(all(flagged_label == "s2"))
+
+  expect_equal(p$labels$subtitle, "s2: M (reported), ambiguous (predicted)")
+})
+
 test_that("plotMarkerGenes dotplot adds no ggrepel layer when nothing mismatches", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
@@ -560,14 +630,14 @@ test_that("plotSexRatio colors by the combined category when reported_sex is pre
   # Predicted sex here is M, F, ambiguous -- reported_sex is deliberately
   # different for the first sample, to prove the category reflects the
   # combination, not just the reported label alone. The third sample's
-  # ambiguous call also counts as a mismatch here, since its reported
-  # sex ("M") is known -- only a genuinely unreported sex would leave a
-  # non-confident call out of the mismatch category.
+  # ambiguous call keeps its OWN color category here (unlike the subtitle,
+  # which does list it as a mismatch -- see the dedicated subtitle test
+  # below; color and mismatch-flagging are deliberately decoupled).
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexRatio(results)
 
-  expect_equal(p$data$plot_category, c("mismatch", "F", "mismatch"))
+  expect_equal(p$data$plot_category, c("mismatch", "F", "ambiguous"))
   expect_equal(p$labels$fill, "Reported sex")
 })
 
@@ -709,18 +779,18 @@ test_that("plotSexSignal colors by the combined category when reported_sex is pr
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   # Predicted sex here is M, F, ambiguous -- reported_sex is deliberately
   # different for the first sample, same fixture as the plotSexRatio tests.
-  # The third sample's ambiguous call also counts as a mismatch, since its
-  # reported sex ("M") is known.
+  # The third sample's ambiguous call keeps its OWN color category here
+  # (color and mismatch-flagging are deliberately decoupled -- see the
+  # dedicated subtitle test below, which does list it as a mismatch).
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexSignal(results)
 
-  # Categories present are F and two mismatches (samples 1 and 3) --
-  # plotSexSignal reorders rows by z-order priority (see
-  # .orderByCategoryPriority()), so F sorts first and the two mismatches
-  # keep their original relative order (a stable sort); this checks that
-  # ordering directly, not just that the same set of categories is present
-  expect_equal(p$data$plot_category, c("F", "mismatch", "mismatch"))
+  # Categories present are mismatch (sample 1), F (sample 2), ambiguous
+  # (sample 3) -- plotSexSignal reorders rows by z-order priority (see
+  # .orderByCategoryPriority(): F, M, insufficient_evidence, ambiguous,
+  # mismatch), so F sorts first, then ambiguous, then mismatch last (on top)
+  expect_equal(p$data$plot_category, c("F", "ambiguous", "mismatch"))
   expect_equal(p$labels$fill, "Reported sex")
 })
 

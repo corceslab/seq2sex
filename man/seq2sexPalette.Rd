@@ -11,7 +11,5 @@ a named character vector of hex colors.
 }
 \description{
 Fixed palette covering every label \code{classifySex()}, \code{plotSexRatio()},
-\code{plotSexSignal()}, and \code{plotMarkerGenes()} can produce -- including
-\code{"mismatch"}, used whenever both predicted and reported sex are
-available and disagree.
+\code{plotSexSignal()}, and \code{plotMarkerGenes()} can produce
 }

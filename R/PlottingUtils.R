@@ -8,7 +8,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 # Combine predicted + reported sex into one category ---------------------------
 #
-# Used for plot coloring.
+# Used for plot coloring
 
 .mismatchCategory <- function(predicted = NULL,
                               reported = NULL) {
@@ -20,9 +20,22 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
   dplyr::case_when(
     is.na(predicted) & !is.na(reported_std) ~ reported_std,
     is.na(reported_std) ~ predicted,
+    predicted == "insufficient_evidence" ~ predicted,
+    predicted == "ambiguous" ~ predicted,
     predicted == reported_std ~ predicted,
     TRUE ~ "mismatch"
   )
+}
+
+# Whether predicted_sex disagrees with reported_sex ---------------------------
+#
+# TRUE for any disagreement, including when predicted_sex is
+# "ambiguous"/"insufficient_evidence"
+
+.isSexMismatch <- function(predicted, reported) {
+  if (is.null(reported)) return(rep(NA, length(predicted)))
+  reported_std <- toupper(substr(reported, 1, 1))
+  ifelse(is.na(reported_std), NA, predicted != reported_std)
 }
 
 # Build mismatch subtitle lines ---------------------------
@@ -131,9 +144,7 @@ seq2sexTheme <- function(color = "black",
 #' Color palette for seq2sex sex categories
 #'
 #' Fixed palette covering every label `classifySex()`, `plotSexRatio()`,
-#' `plotSexSignal()`, and `plotMarkerGenes()` can produce -- including
-#' `"mismatch"`, used whenever both predicted and reported sex are
-#' available and disagree.
+#' `plotSexSignal()`, and `plotMarkerGenes()` can produce
 #'
 #' @return a named character vector of hex colors.
 #' @export
@@ -300,7 +311,11 @@ plotMarkerGenes <- function(object,
     if (has_predicted) cpm_long$predicted_sex else rep(NA_character_, nrow(cpm_long)),
     if (has_reported) cpm_long$reported_sex else rep(NA_character_, nrow(cpm_long))
   )
-  cpm_long$mismatch <- !is.na(cpm_long$plot_category) & cpm_long$plot_category == "mismatch"
+  cpm_long$mismatch <- if (has_predicted && has_reported) {
+    .isSexMismatch(cpm_long$predicted_sex, cpm_long$reported_sex)
+  } else {
+    NA
+  }
 
   if (is.null(subtitle) && has_reported && has_predicted) {
     per_replicate <- unique(cpm_long[, c("replicate", "reported_sex", "predicted_sex", "mismatch")])
@@ -400,7 +415,7 @@ plotMarkerGenes <- function(object,
     # position_beeswarm() recomputes the identical jitter used by the
     # point layer above -- a subset alone would jitter differently, and
     # the label wouldn't track the right point.
-    cpm_long$mismatch_label <- ifelse(cpm_long$mismatch, cpm_long$replicate, "")
+    cpm_long$mismatch_label <- ifelse(!is.na(cpm_long$mismatch) & cpm_long$mismatch, cpm_long$replicate, "")
     p <- p +
       ggrepel::geom_text_repel(
         data = cpm_long,
@@ -495,7 +510,7 @@ plotSexRatio <- function(results,
     results$predicted_sex,
     if (has_reported) results$reported_sex else NULL
   )
-  results$mismatch <- !is.na(results$plot_category) & results$plot_category == "mismatch"
+  results$mismatch <- .isSexMismatch(results$predicted_sex, if (has_reported) results$reported_sex else NULL)
 
   mismatch_lines <- if (has_reported && "replicate" %in% names(results)) {
     .mismatchSubtitleLines(results)
@@ -576,7 +591,7 @@ plotSexSignal <- function(results,
     results$predicted_sex,
     if (has_reported) results$reported_sex else NULL
   )
-  results$mismatch <- !is.na(results$plot_category) & results$plot_category == "mismatch"
+  results$mismatch <- .isSexMismatch(results$predicted_sex, if (has_reported) results$reported_sex else NULL)
 
   mismatch_lines <- if (has_reported && "replicate" %in% names(results)) {
     .mismatchSubtitleLines(results)
