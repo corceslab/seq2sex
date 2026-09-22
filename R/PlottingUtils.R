@@ -230,7 +230,7 @@ getMarkerCPM <- function(object,
 #' Plot per-marker-gene CPM distributions
 #'
 #' One panel per gene. If both `reported_sex` and `predicted_sex` are
-#' supplied, colors by their combination and lists any mismatch in the
+#' supplied, colored by their combination and lists any mismatch in the
 #' subtitle (and, for `plot_type = "dotplot"`, labels it on the plot too).
 #'
 #' @param object An object of class `Seurat`, `SingleCellExperiment`, or a
@@ -320,14 +320,14 @@ plotMarkerGenes <- function(object,
   if (is.null(subtitle) && has_reported && has_predicted) {
     per_replicate <- unique(cpm_long[, c("replicate", "reported_sex", "predicted_sex", "mismatch")])
     mismatch_lines <- .mismatchSubtitleLines(per_replicate)
-    if (!is.null(mismatch_lines)) subtitle <- paste(mismatch_lines, collapse = "\n")
+    if (!is.null(mismatch_lines)) subtitle <- paste(c("Mismatches:", mismatch_lines), collapse = "\n")
   }
 
   if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Building plot..")
   result <- if (plot_type == "histogram") {
-    .plotMarkerGenesHistogram(cpm_long, bins, log_transform, title, subtitle)
+    .plotMarkerGenesHistogram(cpm_long, bins, log_transform, has_predicted, has_reported, title, subtitle)
   } else {
-    .plotMarkerGenesDotplot(cpm_long, log_transform, has_reported, title, subtitle)
+    .plotMarkerGenesDotplot(cpm_long, log_transform, has_predicted, has_reported, title, subtitle)
   }
   if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Done..")
   result
@@ -335,11 +335,13 @@ plotMarkerGenes <- function(object,
 
 # Histogram variant of plotMarkerGenes() ---------------------------
 #
-# One panel per gene, colored by plot_category if available.
+# One panel per gene.
 
 .plotMarkerGenesHistogram <- function(cpm_long,
                                        bins,
                                        log_transform,
+                                       has_predicted,
+                                       has_reported,
                                        title,
                                        subtitle) {
   has_category <- !all(is.na(cpm_long$plot_category))
@@ -357,7 +359,7 @@ plotMarkerGenes <- function(object,
     ggplot2::labs(
       x = if (log_transform) "Log1p CPM" else "CPM",
       y = "Count",
-      fill = "Sex",
+      fill = if (!has_predicted && has_reported) "Reported sex" else "Predicted sex",
       title = title,
       subtitle = subtitle
     )
@@ -370,6 +372,7 @@ plotMarkerGenes <- function(object,
 
 .plotMarkerGenesDotplot <- function(cpm_long,
                                      log_transform,
+                                     has_predicted,
                                      has_reported,
                                      title,
                                      subtitle) {
@@ -400,7 +403,7 @@ plotMarkerGenes <- function(object,
     ggplot2::labs(
       x = if (has_reported) "Reported sex" else NULL,
       y = if (log_transform) "Log1p CPM" else "CPM",
-      fill = "Sex",
+      fill = if (!has_predicted && has_reported) "Reported sex" else "Predicted sex",
       title = title,
       subtitle = subtitle
     )
@@ -458,7 +461,7 @@ plotMarkerGenes <- function(object,
 #' Plot the male-/female-associated ratio distribution
 #'
 #' Histogram of `ratio`, with dashed lines at the classification
-#' thresholds. Works on any modality's output. Colors by the combination
+#' thresholds. Works on any modality's output. Colored by the combination
 #' of `reported_sex`/`predicted_sex` if `reported_sex` is present
 #' (falling back to `predicted_sex` alone otherwise), and lists any
 #' mismatch in the subtitle.
@@ -522,7 +525,7 @@ plotSexRatio <- function(results,
   if (is.null(subtitle)) {
     subtitle <- "Dashed lines show classification thresholds"
     if (!is.null(mismatch_lines)) {
-      subtitle <- paste0(subtitle, "\n", paste(mismatch_lines, collapse = "\n"))
+      subtitle <- paste0(subtitle, "\n", "Mismatches:", "\n", paste(mismatch_lines, collapse = "\n"))
     }
   }
 
@@ -534,7 +537,7 @@ plotSexRatio <- function(results,
     ggplot2::labs(
       x = if (log_scale) "Log10(male-associated / female-associated signal ratio)" else "Male-associated / female-associated signal ratio",
       y = "Count",
-      fill = if (has_reported) "Reported sex" else "Predicted sex",
+      fill = "Predicted sex",
       title = title,
       subtitle = subtitle
     )
@@ -606,7 +609,7 @@ plotSexSignal <- function(results,
   if (is.null(subtitle)) {
     subtitle <- "Dashed lines show classification thresholds"
     if (!is.null(mismatch_lines)) {
-      subtitle <- paste0(subtitle, "\n", paste(mismatch_lines, collapse = "\n"))
+      subtitle <- paste0(subtitle, "\n",  "Mismatches:", "\n", paste(mismatch_lines, collapse = "\n"))
     }
   }
 
@@ -627,7 +630,7 @@ plotSexSignal <- function(results,
     ggplot2::labs(
       x = if (log_scale) "Log10(female-associated signal)" else "Female-associated signal",
       y = if (log_scale) "Log10(male-associated signal)" else "Male-associated signal",
-      fill = if (has_reported) "Reported sex" else "Predicted sex",
+      fill = "Predicted sex",
       title = title,
       subtitle = subtitle
     )

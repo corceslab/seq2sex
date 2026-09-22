@@ -67,6 +67,6 @@ a \code{ggplot2} object.
 }
 \description{
 One panel per gene. If both \code{reported_sex} and \code{predicted_sex} are
-supplied, colors by their combination and lists any mismatch in the
+supplied, colored by their combination and lists any mismatch in the
 subtitle (and, for \code{plot_type = "dotplot"}, labels it on the plot too).
 }

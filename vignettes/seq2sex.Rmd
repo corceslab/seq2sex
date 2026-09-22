@@ -119,7 +119,7 @@ predictSex(input = counts_matrix,
 
 ## Plot results
 
-Function `plotSexRatio()` generates a histogram of the sex ratio score computed by `predictSex()`. This plot is colored by reported sex, and any mismatches are highlighted and annotated.
+Function `plotSexRatio()` generates a histogram of the sex ratio score computed by `predictSex()`.
 
 ```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexRatio(RNA_results)
@@ -131,7 +131,7 @@ Function `plotSexSignal()` generates a scatter plot of the male- vs. female-asso
 plotSexSignal(RNA_results)
 ```
 
-Function `plotMarkerGenes()` plots the individual sex-associated genes, useful for seeing exactly which genes drove a call. It takes a raw RNA object rather than a `predictSex()`-shaped list. `markers` is optional -- left unset, it resolves `getSexMarkers(species = species, assay = "RNA")` internally (`species` defaults to `"human"`); passed explicitly here just to reuse the same reference already built above.
+Function `plotMarkerGenes()` plots the individual sex-associated genes, useful for seeing exactly which genes drove a call. It takes a raw RNA object rather than a `predictSex()`-shaped list. `markers` is optional -- left unset, it resolves `getSexMarkers(species = species, assay = "RNA")` internally (`species` defaults to `"human"`).
 
 ```{r, fig.height = 6, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)}
 markers <- getSexMarkers(species = "human", assay = "RNA")
@@ -211,7 +211,7 @@ predictSex(
 
 ## Plot results
 
-Function `plotSexRatio()` generates a histogram of the sex ratio score computed by `predictSex()`. This plot is colored by reported sex, and any mismatches are highlighted and annotated.
+Function `plotSexRatio()` generates a histogram of the sex ratio score computed by `predictSex()`.
 
 ```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexRatio(ATAC_results)
@@ -258,7 +258,7 @@ WGS_results$results
 
 ## Plot results
 
-Function `plotSexRatio()` generates a histogram of the sex ratio score computed by `predictSex()`. This plot is colored by reported sex, and any mismatches are highlighted and annotated.
+Function `plotSexRatio()` generates a histogram of the sex ratio score computed by `predictSex()`.
 
 ```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexRatio(WGS_results)

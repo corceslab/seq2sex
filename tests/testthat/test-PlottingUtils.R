@@ -339,6 +339,9 @@ test_that("plotMarkerGenes colors by reported_sex alone when predicted_sex is ab
   # NA, not FALSE -- there's no predicted_sex to compare reported_sex
   # against, same as predictSex()'s own sex_mismatch column in that situation
   expect_true(all(is.na(p$data$mismatch)))
+  # predicted_sex is absent but reported_sex is present -- the color is
+  # coming from reported_sex alone here, so the legend should say so
+  expect_equal(p$labels$fill, "Reported sex")
 })
 
 test_that("plotMarkerGenes normalizes lenient reported_sex spellings (male/female)", {
@@ -392,7 +395,7 @@ test_that("plotMarkerGenes computes plot_category and lists a genuine mismatch i
 
   # No in-plot label or outline anymore -- just the histogram itself
   expect_length(p$layers, 1)
-  expect_equal(p$labels$subtitle, "s2: F (reported), M (predicted)")
+  expect_equal(p$labels$subtitle, "Mismatches:\ns2: F (reported), M (predicted)")
 })
 
 test_that("plotMarkerGenes subtitle is unset when nothing mismatches", {
@@ -429,6 +432,89 @@ test_that("plotMarkerGenes respects an explicit subtitle override, skipping auto
 
   expect_equal(p$labels$title, "My title")
   expect_equal(p$labels$subtitle, "My subtitle")
+})
+
+# ---------------------------------------------------------------------------
+# plotMarkerGenes fill legend label -- "Predicted sex" by default, except
+# when only reported_sex (not predicted_sex) is supplied, in which case
+# the color is coming from reported_sex alone, so the legend says that.
+# ---------------------------------------------------------------------------
+
+test_that("plotMarkerGenes fill label is 'Predicted sex' when predicted_sex is supplied, even alongside reported_sex", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+  reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
+  predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
+
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+                        replicate_labels = colnames(counts),
+                        reported_sex = reported, predicted_sex = predicted)
+
+  expect_equal(p$labels$fill, "Predicted sex")
+})
+
+test_that("plotMarkerGenes fill label is 'Predicted sex' when only predicted_sex is supplied", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+  predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
+
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+                        replicate_labels = colnames(counts), predicted_sex = predicted)
+
+  expect_equal(p$labels$fill, "Predicted sex")
+})
+
+test_that("plotMarkerGenes fill label is 'Predicted sex' when neither sex is supplied", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+                        replicate_labels = colnames(counts))
+
+  expect_equal(p$labels$fill, "Predicted sex")
+})
+
+test_that("plotMarkerGenes dotplot fill label is 'Reported sex' when only reported_sex is supplied", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  testthat::skip_if_not_installed("ggbeeswarm")
+
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+  reported <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
+
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+                        replicate_labels = colnames(counts), reported_sex = reported,
+                        plot_type = "dotplot")
+
+  expect_equal(p$labels$fill, "Reported sex")
+})
+
+test_that("plotMarkerGenes dotplot fill label is 'Predicted sex' when predicted_sex is supplied, even alongside reported_sex", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  testthat::skip_if_not_installed("ggbeeswarm")
+
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+  reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
+  predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
+
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+                        replicate_labels = colnames(counts),
+                        reported_sex = reported, predicted_sex = predicted,
+                        plot_type = "dotplot")
+
+  expect_equal(p$labels$fill, "Predicted sex")
 })
 
 test_that("plotMarkerGenes errors on an invalid plot_type", {
@@ -518,7 +604,7 @@ test_that("plotMarkerGenes dotplot adds a ggrepel label layer and the same subti
   blank_labels <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$replicate != "s2"]
   expect_true(all(blank_labels == ""))
   # Dotplot also gets the same auto-generated subtitle as histogram mode
-  expect_equal(p$labels$subtitle, "s2: F (reported), M (predicted)")
+  expect_equal(p$labels$subtitle, "Mismatches:\ns2: F (reported), M (predicted)")
 })
 
 test_that("plotMarkerGenes dotplot labels and subtitles an ambiguous/insufficient_evidence call, while keeping its own color", {
@@ -546,7 +632,7 @@ test_that("plotMarkerGenes dotplot labels and subtitles an ambiguous/insufficien
   flagged_label <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$replicate == "s2"]
   expect_true(all(flagged_label == "s2"))
 
-  expect_equal(p$labels$subtitle, "s2: M (reported), ambiguous (predicted)")
+  expect_equal(p$labels$subtitle, "Mismatches:\ns2: M (reported), ambiguous (predicted)")
 })
 
 test_that("plotMarkerGenes dotplot adds no ggrepel layer when nothing mismatches", {
@@ -638,7 +724,7 @@ test_that("plotSexRatio colors by the combined category when reported_sex is pre
   p <- plotSexRatio(results)
 
   expect_equal(p$data$plot_category, c("mismatch", "F", "ambiguous"))
-  expect_equal(p$labels$fill, "Reported sex")
+  expect_equal(p$labels$fill, "Predicted sex")
 })
 
 test_that("plotSexRatio normalizes lenient reported_sex spellings (male/female) for coloring", {
@@ -682,7 +768,7 @@ test_that("plotSexRatio lists a genuine mismatch in the subtitle, derived direct
   # threshold vlines, regardless of whether anything mismatches
   expect_length(p$layers, 2)
   expect_equal(p$labels$subtitle,
-               "Dashed lines show classification thresholds\na: F (reported), M (predicted)\nc: M (reported), ambiguous (predicted)")
+               "Dashed lines show classification thresholds\nMismatches:\na: F (reported), M (predicted)\nc: M (reported), ambiguous (predicted)")
 })
 
 test_that("plotSexRatio's subtitle has no mismatch lines when reported_sex is absent", {
@@ -791,7 +877,7 @@ test_that("plotSexSignal colors by the combined category when reported_sex is pr
   # .orderByCategoryPriority(): F, M, insufficient_evidence, ambiguous,
   # mismatch), so F sorts first, then ambiguous, then mismatch last (on top)
   expect_equal(p$data$plot_category, c("F", "ambiguous", "mismatch"))
-  expect_equal(p$labels$fill, "Reported sex")
+  expect_equal(p$labels$fill, "Predicted sex")
 })
 
 test_that("plotSexSignal falls back to coloring by predicted sex when reported_sex is absent", {
@@ -819,7 +905,7 @@ test_that("plotSexSignal lists a genuine mismatch in the subtitle", {
   p <- plotSexSignal(results)
 
   expect_equal(p$labels$subtitle,
-               "Dashed lines show classification thresholds\na: F (reported), M (predicted)\nc: M (reported), ambiguous (predicted)")
+               "Dashed lines show classification thresholds\nMismatches:\na: F (reported), M (predicted)\nc: M (reported), ambiguous (predicted)")
 })
 
 test_that("plotSexSignal's subtitle has no mismatch lines when nothing mismatches", {

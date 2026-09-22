@@ -37,7 +37,7 @@ a \code{ggplot2} object.
 }
 \description{
 Histogram of \code{ratio}, with dashed lines at the classification
-thresholds. Works on any modality's output. Colors by the combination
+thresholds. Works on any modality's output. Colored by the combination
 of \code{reported_sex}/\code{predicted_sex} if \code{reported_sex} is present
 (falling back to \code{predicted_sex} alone otherwise), and lists any
 mismatch in the subtitle.
