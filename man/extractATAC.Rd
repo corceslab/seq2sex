@@ -12,9 +12,7 @@ extractATAC(
   replicate_labels = NULL,
   reported_sex = NULL,
   min_total_signal = 0,
-  min_female_markers_in_dataset = 1,
-  min_male_markers_in_dataset = 1,
-  min_markers_in_replicate = 0
+  min_markers_in_replicate = 1
 )
 }
 \arguments{
@@ -25,44 +23,33 @@ extractATAC(
 \code{end}, \code{class}.}
 
 \item{cell_metadata}{optional data frame for a \strong{pooled, multi-donor}
-fragment file (e.g. a \verb{cellranger-atac aggr}-aggregated file, as
-CellxGene ATAC datasets typically are) -- splits that one file's
-fragments into one pseudobulked row per donor/replicate. Can be left \code{NULL}
-if \code{barcode_labels}/\code{replicate_labels} are supplied directly as vectors
-instead (see below)}
+fragment file -- splits that one file's fragments into one pseudobulked
+row per donor/replicate. Can be left \code{NULL} if
+\code{barcode_labels}/\code{replicate_labels} are supplied directly as vectors
+instead.}
 
 \item{barcode_labels, replicate_labels}{each either a column name (a
 single string) in \code{cell_metadata}, or a vector (one value per
 row/cell) supplied directly. If \code{cell_metadata} is supplied, the
 vector form must be the same length as \code{cell_metadata}. If
 \code{cell_metadata} is \emph{not} supplied, both must be given directly as
-vectors (the same length as each other). Left \code{NULL} with \code{cell_metadata}
-supplied, each falls back to column names \code{"barcode"}/\code{"replicate"} in
-\code{cell_metadata}.}
+vectors (the same length as each other). Left \code{NULL} with
+\code{cell_metadata} supplied, each falls back to column names
+\code{"barcode"}/\code{"replicate"} in \code{cell_metadata}.}
 
 \item{reported_sex}{optional, same column-name-or-vector form as
-\code{barcode_labels}/\code{replicate_labels} above, but not required -- a
-known/reported sex per cell, collapsed to one value per replicate
-(first value seen) and returned as a \code{reported_sex} column. If \code{cell_metadata}
-is supplied, left \code{NULL} falls back to a column named \code{"reported_sex"}.}
+\code{barcode_labels}/\code{replicate_labels} above -- a known/reported sex per
+cell, collapsed to one value per replicate and returned as a \code{reported_sex}
+column. Left \code{NULL}, falls back to a column named \code{"reported_sex"} in
+\code{cell_metadata} if one exists.}
 
 \item{min_total_signal}{minimum total fragments across all female+male
-regions combined to trust a score (depth gate). Default 0 (off) -- the
-right value depends on your typical per-replicate depth and region sizes.}
-
-\item{min_female_markers_in_dataset, min_male_markers_in_dataset}{minimum
-number of individual female or male regions (out of however many are in
-\code{markers}) detected (nonzero coverage) in a given replicate to trust its
-score -- these two are OR'd together, not AND'd (a confident single-sex
-replicate correctly shows nothing on the other class's regions).
-Defaults: 1 and 1. Shares its name with \code{extractRNA()}'s analogous
-dataset-wide gene-presence check, though the two aren't computed the
-same way (per-replicate detection here vs. dataset-wide presence there).}
+regions combined to trust a score. Default 0 (off) -- the right value
+depends on your typical per-replicate depth and region sizes.}
 
 \item{min_markers_in_replicate}{minimum number of regions (male- and
 female-associated combined, not split by class) detected in a given
-replicate to trust its score. Default 0 (off) -- the RNA-seq analogue,
-\code{extractRNA()}'s own \code{min_markers_in_replicate}, defaults to 1.}
+replicate to trust its score. Default 1.}
 }
 \value{
 One row per unique replicate.

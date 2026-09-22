@@ -117,15 +117,15 @@ test_that(".mismatchCategory flags mismatches with a single category, regardless
   expect_equal(cat, c("mismatch", "mismatch"))
 })
 
-test_that(".mismatchCategory keeps ambiguous as-is regardless of reported sex", {
+test_that(".mismatchCategory treats ambiguous as a mismatch when reported sex is known", {
   cat <- seq2sex:::.mismatchCategory(predicted = c("ambiguous", "ambiguous"), reported = c("F", "M"))
-  expect_equal(cat, c("ambiguous", "ambiguous"))
+  expect_equal(cat, c("mismatch", "mismatch"))
 })
 
-test_that(".mismatchCategory keeps insufficient_evidence as-is regardless of reported sex", {
+test_that(".mismatchCategory treats insufficient_evidence as a mismatch when reported sex is known", {
   cat <- seq2sex:::.mismatchCategory(predicted = c("insufficient_evidence", "insufficient_evidence"),
                                       reported = c("M", "F"))
-  expect_equal(cat, c("insufficient_evidence", "insufficient_evidence"))
+  expect_equal(cat, c("mismatch", "mismatch"))
 })
 
 test_that(".mismatchCategory normalizes lenient reported spellings (male/female)", {
@@ -226,6 +226,44 @@ test_that(".mismatchSubtitleLines returns one line per sample when multiple are 
 # plotMarkerGenes
 # ---------------------------------------------------------------------------
 
+test_that("plotMarkerGenes resolves markers internally via getSexMarkers() when left NULL, with no warning", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+
+  counts <- makeTestCounts()
+  captured_args <- NULL
+  testthat::local_mocked_bindings(
+    getSexMarkers = function(...) {
+      captured_args <<- list(...)
+      makeTestMarkers()
+    },
+    .package = "seq2sex"
+  )
+
+  p <- expect_warning(
+    plotMarkerGenes(object = counts, replicate_labels = colnames(counts), verbose = FALSE),
+    regexp = NA
+  )
+
+  expect_equal(captured_args$species, "human")
+  expect_equal(captured_args$assay, "RNA")
+  expect_s3_class(p, "ggplot")
+})
+
+test_that("plotMarkerGenes warns when species is supplied alongside an explicit markers", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+
+  counts <- makeTestCounts()
+  markers <- makeTestMarkers()
+
+  expect_warning(
+    plotMarkerGenes(object = counts, markers = markers, species = "human",
+                    replicate_labels = colnames(counts), verbose = FALSE),
+    "species"
+  )
+})
+
 test_that("plotMarkerGenes returns a ggplot with no coloring when neither sex is supplied", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
@@ -233,7 +271,7 @@ test_that("plotMarkerGenes returns a ggplot with no coloring when neither sex is
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
-  p <- plotMarkerGenes(object = counts, markers = markers, replicate_labels = colnames(counts))
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers, replicate_labels = colnames(counts))
 
   expect_s3_class(p, "ggplot")
   expect_false("reported_sex" %in% names(p$data))
@@ -250,7 +288,7 @@ test_that("plotMarkerGenes colors by reported_sex alone when predicted_sex is ab
   markers <- makeTestMarkers()
   reported <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts), reported_sex = reported)
 
   expect_true("reported_sex" %in% names(p$data))
@@ -269,7 +307,7 @@ test_that("plotMarkerGenes normalizes lenient reported_sex spellings (male/femal
   markers <- makeTestMarkers()
   reported <- c(s1 = "male", s2 = "male", s3 = "female", s4 = "female")
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts), reported_sex = reported)
 
   expect_setequal(unique(p$data$reported_sex), c("M", "F"))
@@ -282,7 +320,7 @@ test_that("plotMarkerGenes respects log_transform = FALSE", {
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts), log_transform = FALSE)
 
   # plot_value should equal raw cpm, not log1p(cpm), when log_transform = FALSE
@@ -301,7 +339,7 @@ test_that("plotMarkerGenes computes plot_category and lists a genuine mismatch i
   reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted)
 
@@ -324,7 +362,7 @@ test_that("plotMarkerGenes subtitle is unset when nothing mismatches", {
   reported  <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted)
 
@@ -342,7 +380,7 @@ test_that("plotMarkerGenes respects an explicit subtitle override, skipping auto
   reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted,
                         title = "My title", subtitle = "My subtitle")
@@ -356,7 +394,7 @@ test_that("plotMarkerGenes errors on an invalid plot_type", {
   markers <- makeTestMarkers()
 
   expect_error(
-    plotMarkerGenes(object = counts, markers = markers,
+    plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                     replicate_labels = colnames(counts), plot_type = "not_a_type"),
     "should be one of"
   )
@@ -374,7 +412,7 @@ test_that("plotMarkerGenes dotplot returns a ggplot", {
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts), plot_type = "dotplot")
 
   expect_s3_class(p, "ggplot")
@@ -389,7 +427,7 @@ test_that("plotMarkerGenes dotplot groups by 'All replicates' when reported_sex 
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts), plot_type = "dotplot")
 
   expect_true(all(p$data$x_group == "All replicates"))
@@ -404,7 +442,7 @@ test_that("plotMarkerGenes dotplot groups by reported_sex on the x-axis when sup
   markers <- makeTestMarkers()
   reported <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts), reported_sex = reported,
                         plot_type = "dotplot")
 
@@ -423,7 +461,7 @@ test_that("plotMarkerGenes dotplot adds a ggrepel label layer and the same subti
   reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted,
                         plot_type = "dotplot")
@@ -451,7 +489,7 @@ test_that("plotMarkerGenes dotplot adds no ggrepel layer when nothing mismatches
   reported  <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted,
                         plot_type = "dotplot")
@@ -470,7 +508,7 @@ test_that("plotMarkerGenes dotplot draws mismatched points last (on top), per-ge
   reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(object = counts, markers = markers,
+  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
                         replicate_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted,
                         plot_type = "dotplot")
@@ -521,12 +559,15 @@ test_that("plotSexRatio colors by the combined category when reported_sex is pre
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   # Predicted sex here is M, F, ambiguous -- reported_sex is deliberately
   # different for the first sample, to prove the category reflects the
-  # combination, not just the reported label alone
+  # combination, not just the reported label alone. The third sample's
+  # ambiguous call also counts as a mismatch here, since its reported
+  # sex ("M") is known -- only a genuinely unreported sex would leave a
+  # non-confident call out of the mismatch category.
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexRatio(results)
 
-  expect_equal(p$data$plot_category, c("mismatch", "F", "ambiguous"))
+  expect_equal(p$data$plot_category, c("mismatch", "F", "mismatch"))
   expect_equal(p$labels$fill, "Reported sex")
 })
 
@@ -558,9 +599,10 @@ test_that("plotSexRatio lists a genuine mismatch in the subtitle, derived direct
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   results$replicate <- c("a", "b", "c")
   # Predicted here is M, F, ambiguous -- flip just the first sample's
-  # reported sex to create one genuine mismatch. This is computed directly
-  # from predicted_sex/reported_sex; plotSexRatio() doesn't need a
-  # precomputed sex_mismatch column.
+  # reported sex to create one mismatch there; the third sample's
+  # ambiguous call is also a mismatch, since its reported sex ("M") is
+  # known. This is computed directly from predicted_sex/reported_sex;
+  # plotSexRatio() doesn't need a precomputed sex_mismatch column.
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexRatio(results)
@@ -570,7 +612,7 @@ test_that("plotSexRatio lists a genuine mismatch in the subtitle, derived direct
   # threshold vlines, regardless of whether anything mismatches
   expect_length(p$layers, 2)
   expect_equal(p$labels$subtitle,
-               "Dashed lines show classification thresholds\na: F (reported), M (predicted)")
+               "Dashed lines show classification thresholds\na: F (reported), M (predicted)\nc: M (reported), ambiguous (predicted)")
 })
 
 test_that("plotSexRatio's subtitle has no mismatch lines when reported_sex is absent", {
@@ -666,16 +708,19 @@ test_that("plotSexSignal colors by the combined category when reported_sex is pr
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   # Predicted sex here is M, F, ambiguous -- reported_sex is deliberately
-  # different for the first sample, same fixture as the plotSexRatio tests
+  # different for the first sample, same fixture as the plotSexRatio tests.
+  # The third sample's ambiguous call also counts as a mismatch, since its
+  # reported sex ("M") is known.
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexSignal(results)
 
-  # Categories present are F, ambiguous, mismatch -- plotSexSignal
-  # reorders rows by z-order priority (see .orderByCategoryPriority()),
-  # so mismatch draws last (on top); this checks that ordering directly,
-  # not just that the same set of categories is present
-  expect_equal(p$data$plot_category, c("F", "ambiguous", "mismatch"))
+  # Categories present are F and two mismatches (samples 1 and 3) --
+  # plotSexSignal reorders rows by z-order priority (see
+  # .orderByCategoryPriority()), so F sorts first and the two mismatches
+  # keep their original relative order (a stable sort); this checks that
+  # ordering directly, not just that the same set of categories is present
+  expect_equal(p$data$plot_category, c("F", "mismatch", "mismatch"))
   expect_equal(p$labels$fill, "Reported sex")
 })
 
@@ -697,12 +742,14 @@ test_that("plotSexSignal lists a genuine mismatch in the subtitle", {
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   results$replicate <- c("a", "b", "c")
+  # Predicted here is M, F, ambiguous -- the third sample's ambiguous call
+  # is also a mismatch, since its reported sex ("M") is known.
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexSignal(results)
 
   expect_equal(p$labels$subtitle,
-               "Dashed lines show classification thresholds\na: F (reported), M (predicted)")
+               "Dashed lines show classification thresholds\na: F (reported), M (predicted)\nc: M (reported), ambiguous (predicted)")
 })
 
 test_that("plotSexSignal's subtitle has no mismatch lines when nothing mismatches", {

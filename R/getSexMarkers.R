@@ -2,11 +2,8 @@
 #'
 #' Default markers are shipped as flat files under `inst/extdata/markers/`.
 #'
-#' @param species one of `"human"`, `"mouse"`.
 #' @param assay one of `"RNA"`, `"ATAC"`, `"WGS"`.
-#' @param genome_build genome build string (e.g. `"hg38"`, `"mm10"`).
-#'   Required for `assay = "ATAC"` only (genomic coordinates are
-#'   build-specific); ignored for `"RNA"`/`"WGS"`.
+#' @inheritParams predictSex
 #'
 #' @return a tibble of reference markers. Column layout depends on assay:
 #'   - `RNA`:  `gene`, `class` (`"female"` or `"male"`)

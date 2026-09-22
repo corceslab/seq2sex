@@ -40,29 +40,14 @@ the \code{"counts"} assay (SingleCellExperiment).}
 10. Automatically not enforced for bulk data -- see Details.}
 
 \item{min_total_signal}{minimum total counts (across every gene, not
-just markers) per replicate to trust a score -- the RNA-seq analogue
-of \code{extractATAC()}'s own \code{min_total_signal}, sharing its name.
-Default 0 (off).}
+just markers) per replicate to trust a score. Default 0 (off).}
 
-\item{min_male_markers_in_dataset, min_female_markers_in_dataset}{\strong{Dataset-wide presence} checks, not per-replicate. Minimum number of
-male-associated (or female-associated) marker genes that must be
-present as measured features (rows) in \code{object} at all -- nothing to
-do with expression values, purely whether the gene symbols exist.
-Defaults 2 and 1. If not met, this errors immediately: there is no
-signal to compute for that class on any replicate without at least
-this many of its marker genes present. Shares its name with
-\code{extractATAC()}'s analogous per-replicate region-detection check,
-though the two aren't computed the same way (dataset-wide presence
-here vs. per-replicate detection there).}
+\item{min_male_markers_in_dataset, min_female_markers_in_dataset}{Minimum number of marker genes that must be present as measured features
+(rows) in \code{object}. Defaults 2 and 1.}
 
-\item{min_markers_in_replicate}{\strong{Per-replicate expression} gate, distinct
-from \code{min_male_markers_in_dataset}/\code{min_female_markers_in_dataset} above.
-Minimum number of marker genes (male- and female-associated combined)
-with nonzero expression required in a given replicate to trust its
-score. Default 1. A replicate that fails this is not dropped or
-skipped -- it's labeled \code{"insufficient_evidence"} by \code{classifySex()}
-rather than a confident \code{"M"}/\code{"F"}/\code{"ambiguous"} call. Also gates
-\code{extractATAC()}, where it defaults to 0 (off) instead.}
+\item{min_markers_in_replicate}{Minimum number of marker genes (male- and
+female-associated combined) with nonzero expression required in a given
+replicate to trust its score. Default 1.}
 }
 \value{
 a tibble: \code{replicate} (replicate/column name), \code{male_signal},

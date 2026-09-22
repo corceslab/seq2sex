@@ -7,9 +7,9 @@
 #' @param input for `modality = "ATAC"`: path to a fragment file, or a
 #'   character vector of paths to process as a batch. For `"WGS"`: path
 #'   to an indexed BAM/CRAM, or a vector of paths. For `"RNA"`: a single
-#'   Seurat, SingleCellExperiment, or plain matrix object (see
-#'   `extractRNA()`) -- RNA doesn't support a vector `input`, since one
-#'   call already handles many samples via `replicate_labels`.
+#'   Seurat, SingleCellExperiment, or plain matrix object -- RNA doesn't
+#'   support a vector `input`, since one call already handles many
+#'   samples via `replicate_labels`.
 #' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"`.
 #' @param species one of `"human"`, `"mouse"`.
 #' @param genome_build required for `"ATAC"` (e.g. `"hg38"`); not used for
@@ -23,10 +23,7 @@
 #'     \item `"ATAC"`: data frame(s) with `chrom`/`start`/`end` columns.
 #'   }
 #'   Supplying only one of the two keeps the shipped default for the
-#'   other class. If you want full control over the combined tibble
-#'   instead, `extractATAC()`/`extractRNA()`/`extractWGS()` still accept a
-#'   `markers` tibble directly, bypassing this override mechanism and
-#'   `getSexMarkers()` entirely.
+#'   other class.
 #' @param male_threshold,female_threshold,pseudocount used to compute 
 #' `ratio = (male_signal + pseudocount) / (female_signal + pseudocount)` 
 #' `pseudocount` is added to both the numerator and denominator before dividing, 
@@ -45,17 +42,16 @@
 #'     \item For `"RNA"` only, a **metadata column name** (a single string)
 #'     already present on `input` (Seurat/`SingleCellExperiment`) -- resolved
 #'     per cell, then collapsed to one value per replicate via
-#'     `replicate_labels` (first value seen within each replicate).
+#'     `replicate_labels`.
 #'     \item For `"RNA"` only, an **unnamed vector with one value per cell**
 #'     in `input`.
 #'     \item For `"ATAC"`/`"WGS"` only, an 
 #'     **unnamed vector the same length as `input`** in batch mode (matched
 #'      positionally, in the same order), or a single value for a single `input`.
 #'     \item For `"ATAC"` **with `cell_metadata`, or with `barcode_labels`
-#'     supplied** (see below), this parameter switches roles entirely:
-#'     rather than the usual "check against a call" semantics above, it
-#'     becomes a column name in `cell_metadata` or a vector the same
-#'     length as `barcode_labels`/`cell_metadata` (one value per cell).
+#'     supplied** this parameter becomes a column name in `cell_metadata` or a 
+#'     vector the same length as `barcode_labels`/`cell_metadata` (one value per 
+#'     cell).
 #'   }
 #' @param replicate_labels 
 #' \itemize{
@@ -67,16 +63,14 @@
 #'   vector the same length as `input` (in the same order) for batch
 #'   mode. 
 #'   \item For `"ATAC"` **with `cell_metadata`, or with `barcode_labels`
-#'   supplied**, this switches roles the same way `reported_sex` does
-#'   above: a column name in `cell_metadata`, or a vector (the same length
-#'   as `barcode_labels`, if `cell_metadata` itself isn't supplied -- see
-#'   `extractATAC()`), resolved the same way as `extractATAC()`'s own
-#'   `replicate_labels` argument.
+#'   supplied**, this should be a column name in `cell_metadata`, or a vector 
+#'   (the same length as `barcode_labels`, if `cell_metadata` itself isn't 
+#'   supplied)
 #'   }
 #' @param barcode_labels **`"ATAC"` only**, and only meaningful alongside
-#'   `cell_metadata` or as a directly-supplied vector, for a **pooled,
-#'   multi-donor** fragment file (splitting one file's fragments into one
-#'   pseudobulked row per donor/replicate -- see `extractATAC()`). Same
+#'   `cell_metadata` or as a directly-supplied vector, for a 
+#'   **pooled, multi-donor** fragment file (splitting one file's fragments into 
+#'   one pseudobulked row per donor/replicate). Same
 #'   column-name-or-vector form as `replicate_labels`/`reported_sex` above:
 #'   \itemize{
 #'     \item A column name in `cell_metadata`
@@ -87,39 +81,24 @@
 #'   other scenario -- a single fragment file, a batch of files, or any
 #'   non-ATAC modality.
 #' @param cell_metadata **`"ATAC"` only**. Optional data frame for a
-#'   **pooled, multi-donor** fragment file (e.g. a `cellranger-atac
-#'   aggr`-aggregated file, as CellxGene ATAC datasets typically are) --
-#'   splits that one file's fragments into one pseudobulked row per
-#'   donor/replicate. Can be left `NULL` if `barcode_labels`/
-#'   `replicate_labels` are supplied directly as vectors instead. `NULL`
-#'   (the default) is correct for every other scenario. See `?extractATAC`.
+#'   **pooled, multi-donor** fragment file -- splits that one file's fragments 
+#'   into one pseudobulked row per donor/replicate. Can be left `NULL` if 
+#'   `barcode_labels`/`replicate_labels` are supplied directly as vectors 
+#'   instead. Default = `NULL`.
 #' @param min_total_signal **`"ATAC"`/`"RNA"` only**. Minimum total signal
-#'   to trust a score (depth gate) -- for `"ATAC"`, total fragments across
+#'   to trust a score -- for `"ATAC"`, total fragments across
 #'   all female+male regions combined; for `"RNA"`, total counts across
-#'   every gene, not just markers (library size). Default 0 (off) -- the
-#'   right value depends on your typical per-replicate depth (and, for
-#'   ATAC, region sizes).
+#'   every gene. Default 0 (off) -- the right value depends on your typical 
+#'   per-replicate depth (and, for ATAC, region sizes).
 #' @param min_female_markers_in_dataset,min_male_markers_in_dataset
-#'   **`"ATAC"`/`"RNA"` only**, computed differently per modality. For
-#'   `"ATAC"`: minimum number of individual female or male regions (out of
-#'   however many are in the marker reference) *detected* (nonzero
-#'   coverage) in a given replicate to trust its score -- these two are
-#'   OR'd together, not AND'd (a confident single-sex replicate correctly
-#'   shows nothing on the other class's regions). For `"RNA"`: a
-#'   **dataset-wide presence** check instead, not per-replicate -- minimum
-#'   number of male-associated (or female-associated) marker genes that
-#'   must be *present as measured features* in `input` at all, regardless
-#'   of expression level; if not met, errors immediately, since there's no
-#'   signal to compute for that class on any replicate without them.
-#'   Defaults: ATAC 1 and 1; RNA 2 and 1. See `?extractATAC`/`?extractRNA`.
+#'   **`"RNA"` only**. Minimum number of marker genes that must be 
+#'   *present as measured features* in `input` at all, regardless of expression 
+#'   level. Defaults: 2 and 1.
 #' @param min_markers_in_replicate **`"ATAC"`/`"RNA"` only**. Minimum
-#'   number of markers (male- and female-associated combined, not split by
-#'   class) detected/expressed in a given replicate to trust its score --
-#'   for `"ATAC"`, regions with nonzero coverage; for `"RNA"`, genes with
-#'   nonzero expression. A replicate that fails this is not dropped or
-#'   skipped -- it's labeled `"insufficient_evidence"` by `classifySex()`
-#'   rather than a confident `"M"`/`"F"`/`"ambiguous"` call. Defaults: ATAC
-#'   0 (off); RNA 1. See `?extractATAC`/`?extractRNA`.
+#'   number of markers detected/expressed in a given replicate to trust its 
+#'   score -- for `"ATAC"`, regions with nonzero coverage; for `"RNA"`, genes 
+#'   with nonzero expression. A replicate that fails this is labeled 
+#'   `"insufficient_evidence"`. Defaults: ATAC 1; RNA 1.
 #' @param use_assay **`"RNA"` only**, for `Seurat`/`SingleCellExperiment`
 #'   `input`. Which assay to pull counts from. Default `NULL` uses the
 #'   active assay (Seurat) or the `"counts"` assay (SingleCellExperiment).
@@ -139,7 +118,8 @@
 #' @return a list:
 #'   \describe{
 #'     \item{results}{a tibble including output columns `ratio`, `predicted_sex`, 
-#'     `reported_sex` (if supplied) and `sex_mismatch`.}
+#'     `reported_sex` (if supplied) and `sex_mismatch`. `sex_mismatch` is
+#'     `TRUE` whenever `predicted_sex` doesn't match `reported_sex`.}
 #'     \item{parameters}{a list recording the values used --
 #'     `modality`, `species`, `genome_build`, `male_threshold`,
 #'     `female_threshold`, `pseudocount`.}
@@ -187,9 +167,11 @@ predictSex <- function(input,
   }
   if (modality == "WGS") {
     .warnIfUnused(min_total_signal, "min_total_signal", "for modality = 'WGS'")
-    .warnIfUnused(min_female_markers_in_dataset, "min_female_markers_in_dataset", "for modality = 'WGS'")
-    .warnIfUnused(min_male_markers_in_dataset, "min_male_markers_in_dataset", "for modality = 'WGS'")
     .warnIfUnused(min_markers_in_replicate, "min_markers_in_replicate", "for modality = 'WGS'")
+  }
+  if (modality != "RNA") {
+    .warnIfUnused(min_female_markers_in_dataset, "min_female_markers_in_dataset", "outside modality = 'RNA'")
+    .warnIfUnused(min_male_markers_in_dataset, "min_male_markers_in_dataset", "outside modality = 'RNA'")
   }
   if (modality != "ATAC") {
     .warnIfUnused(barcode_labels, "barcode_labels", "outside modality = 'ATAC'")
@@ -205,17 +187,12 @@ predictSex <- function(input,
                   "outside ATAC/WGS batch mode (a vector `input`) -- this call runs serially regardless")
   }
   
-  # Modality-specific extractor defaults -- resolved here (mirroring
-  # male_threshold/female_threshold below) rather than baked into the
-  # signature directly, so the warnings above can tell an explicit
-  # override apart from an untouched default.
+  # Modality-specific defaults
   if (modality %in% c("ATAC", "RNA")) {
     if (is.null(min_total_signal)) min_total_signal <- 0
   }
   if (modality == "ATAC") {
-    if (is.null(min_female_markers_in_dataset)) min_female_markers_in_dataset <- 1
-    if (is.null(min_male_markers_in_dataset))   min_male_markers_in_dataset   <- 1
-    if (is.null(min_markers_in_replicate))      min_markers_in_replicate      <- 0
+    if (is.null(min_markers_in_replicate)) min_markers_in_replicate <- 1
   }
   if (modality == "RNA") {
     if (is.null(min_cells))                       min_cells <- 10
@@ -321,10 +298,6 @@ predictSex <- function(input,
     }
     results_list <- pbmcapply::pbmclapply(seq_len(n), run_one, mc.cores = n_cores)
   } else if (verbose && requireNamespace("pbmcapply", quietly = TRUE)) {
-    # Serial, but still show a progress bar when verbose -- pbmclapply
-    # handles mc.cores = 1 fine, it just runs one at a time while still
-    # updating the bar, so this reuses the same (already-optional)
-    # dependency rather than adding a new one just for the serial case.
     results_list <- pbmcapply::pbmclapply(seq_len(n), run_one, mc.cores = 1)
   } else {
     results_list <- lapply(seq_len(n), run_one)
@@ -356,15 +329,11 @@ predictSex <- function(input,
     extractATAC(input, markers, cell_metadata = cell_metadata,
                 replicate_labels = replicate_labels, reported_sex = reported_sex,
                 barcode_labels = barcode_labels, min_total_signal = min_total_signal,
-                min_female_markers_in_dataset = min_female_markers_in_dataset,
-                min_male_markers_in_dataset = min_male_markers_in_dataset,
                 min_markers_in_replicate = min_markers_in_replicate)
   } else {
     switch(modality,
            ATAC = extractATAC(input, markers,
                               min_total_signal = min_total_signal,
-                              min_female_markers_in_dataset = min_female_markers_in_dataset,
-                              min_male_markers_in_dataset = min_male_markers_in_dataset,
                               min_markers_in_replicate = min_markers_in_replicate),
            WGS  = extractWGS(input, markers),
            RNA  = extractRNA(object = input, markers = markers, replicate_labels = replicate_labels,
@@ -468,7 +437,6 @@ predictSex <- function(input,
   output$reported_sex <- resolved
   reported_std <- toupper(substr(resolved, 1, 1))
   output$sex_mismatch <- dplyr::case_when(
-    output$predicted_sex %in% c("ambiguous", "insufficient_evidence") ~ NA,
     is.na(reported_std) ~ NA,
     TRUE ~ output$predicted_sex != reported_std
   )

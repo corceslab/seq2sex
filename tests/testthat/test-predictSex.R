@@ -293,7 +293,7 @@ test_that("predictSex normalizes lenient reported_sex spellings for comparison, 
   expect_true(all(!results$sex_mismatch))
 })
 
-test_that("predictSex marks sex_mismatch NA, not TRUE, when the call is insufficient_evidence", {
+test_that("predictSex marks sex_mismatch TRUE, not NA, when the call is insufficient_evidence", {
   # Zero out both male markers for s1 specifically -- total marker dropout
   # for that one sample (see test-extractRNA.R for the same pattern).
   counts <- makeTestCounts()
@@ -308,8 +308,10 @@ test_that("predictSex marks sex_mismatch NA, not TRUE, when the call is insuffic
   )$results
 
   expect_equal(results$predicted_sex[results$replicate == "s1"], "insufficient_evidence")
-  expect_true(is.na(results$sex_mismatch[results$replicate == "s1"]))
-  # Unaffected samples still get a real TRUE/FALSE
+  # A call that couldn't confidently resolve to M/F is still worth
+  # flagging for review -- it's just as actionable as calling the wrong
+  # sex outright, so this is TRUE, not NA, given a known reported_sex.
+  expect_true(results$sex_mismatch[results$replicate == "s1"])
   expect_false(is.na(results$sex_mismatch[results$replicate == "s2"]))
 })
 
@@ -546,7 +548,7 @@ test_that(".addSexMismatch errors when an unnamed reported_sex vector's length d
   )
 })
 
-test_that(".addSexMismatch marks sex_mismatch NA for ambiguous/insufficient_evidence calls (direct)", {
+test_that(".addSexMismatch marks ambiguous/insufficient_evidence calls as mismatches too, given a known reported_sex (direct)", {
   # modality = "ATAC" here specifically, not "RNA" -- RNA's unnamed-vector
   # form now goes through its own per-cell-length branch (checked against
   # ncol(input)), which would crash on input = NULL. ATAC/WGS still use
@@ -558,7 +560,10 @@ test_that(".addSexMismatch marks sex_mismatch NA for ambiguous/insufficient_evid
                                      reported_sex = c("M", "F", "M"))
 
   expect_equal(out2$reported_sex, c("M", "F", "M"))
-  expect_equal(out2$sex_mismatch, c(FALSE, NA, NA))
+  # A call that couldn't confidently resolve to M/F is still worth
+  # flagging for review -- only a genuinely unknown reported_sex (NA)
+  # leaves sex_mismatch as NA.
+  expect_equal(out2$sex_mismatch, c(FALSE, TRUE, TRUE))
 })
 
 # ---------------------------------------------------------------------------
@@ -931,13 +936,13 @@ test_that("predictSex overrides a non-pooled ATAC extractor's basename-derived r
 # predictSex()'s newly-explicit, modality-specific parameters
 # ---------------------------------------------------------------------------
 #
-# use_assay/use_layer/min_cells (RNA-only) and cell_metadata/barcode_labels
-# (ATAC-only), plus min_total_signal/min_female_markers_in_dataset/
-# min_male_markers_in_dataset/min_markers_in_replicate (shared between
-# ATAC and RNA, warned about only for WGS) are explicit, named parameters,
-# each warned about when supplied for the wrong modality -- same mechanism
-# as the existing genome_build warnings, spot-checked here rather than
-# exhaustively (all follow the identical .warnIfUnused() pattern).
+# use_assay/use_layer/min_cells/min_female_markers_in_dataset/
+# min_male_markers_in_dataset (RNA-only) and cell_metadata/barcode_labels
+# (ATAC-only), plus min_total_signal/min_markers_in_replicate (shared
+# between ATAC and RNA, warned about only for WGS) are explicit, named
+# parameters, each warned about when supplied for the wrong modality --
+# same mechanism as the existing genome_build warnings, spot-checked here
+# rather than exhaustively (all follow the identical .warnIfUnused() pattern).
 
 test_that("predictSex warns when an RNA-only parameter is supplied for a non-RNA modality", {
   expect_warning(
@@ -976,8 +981,9 @@ test_that("predictSex does not warn about RNA-only parameters for modality = 'RN
 })
 
 # ---------------------------------------------------------------------------
-# min_total_signal is shared between ATAC and RNA, so it's warned about
-# only for WGS, not "any non-ATAC modality" the way ATAC-only parameters are.
+# min_total_signal/min_markers_in_replicate are shared between ATAC and
+# RNA, so warned about only for WGS, not "any non-ATAC modality" the way
+# ATAC-only parameters are.
 # ---------------------------------------------------------------------------
 
 test_that("predictSex warns about min_total_signal for modality = 'WGS'", {
@@ -1003,10 +1009,51 @@ test_that("predictSex does not warn about min_total_signal for modality = 'RNA'"
   )
 })
 
+test_that("predictSex warns about min_markers_in_replicate for modality = 'WGS'", {
+  expect_warning(
+    predictSex(verbose = FALSE, 
+      input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
+      species = "human", min_markers_in_replicate = 2
+    ),
+    "min_markers_in_replicate"
+  )
+})
+
+test_that("predictSex does not warn about min_markers_in_replicate for modality = 'RNA'", {
+  counts <- makeTestCounts()
+
+  expect_warning(
+    predictSex(verbose = FALSE, 
+      input = counts, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts), min_markers_in_replicate = 1,
+      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
+    ),
+    regexp = NA
+  )
+})
+
+test_that("predictSex does not warn about min_markers_in_replicate for modality = 'ATAC'", {
+  # min_markers_in_replicate gates ATAC's evidence check too -- this
+  # confirms it's accepted silently for ATAC, not just tolerated as an
+  # unused leftover.
+  expect_warning(
+    tryCatch(
+      predictSex(verbose = FALSE, 
+        input = "nonexistent.frag.tsv.gz", modality = "ATAC", species = "human",
+        genome_build = "hg38", min_markers_in_replicate = 1
+      ),
+      error = function(e) NULL
+    ),
+    regexp = NA
+  )
+})
+
 # ---------------------------------------------------------------------------
-# min_female_markers_in_dataset/min_male_markers_in_dataset/
-# min_markers_in_replicate are likewise shared between ATAC and RNA, so
-# warned about only for WGS, not "any non-ATAC"/"any non-RNA" modality.
+# min_female_markers_in_dataset/min_male_markers_in_dataset are RNA-only:
+# unlike min_total_signal/min_markers_in_replicate above, ATAC has no
+# per-replicate analogue for these (the parameter name specifically means
+# a dataset-wide gene-presence check, which doesn't have an ATAC
+# equivalent) -- so these warn for BOTH ATAC and WGS, not just WGS.
 # ---------------------------------------------------------------------------
 
 test_that("predictSex warns about min_female_markers_in_dataset for modality = 'WGS'", {
@@ -1029,17 +1076,20 @@ test_that("predictSex warns about min_male_markers_in_dataset for modality = 'WG
   )
 })
 
-test_that("predictSex warns about min_markers_in_replicate for modality = 'WGS'", {
+test_that("predictSex warns about min_female_markers_in_dataset/min_male_markers_in_dataset for modality = 'ATAC'", {
   expect_warning(
-    predictSex(verbose = FALSE, 
-      input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
-      species = "human", min_markers_in_replicate = 2
+    tryCatch(
+      predictSex(verbose = FALSE, 
+        input = "nonexistent.frag.tsv.gz", modality = "ATAC", species = "human",
+        genome_build = "hg38", min_female_markers_in_dataset = 1
+      ),
+      error = function(e) NULL
     ),
-    "min_markers_in_replicate"
+    "min_female_markers_in_dataset"
   )
 })
 
-test_that("predictSex does not warn about min_female_markers_in_dataset/min_male_markers_in_dataset/min_markers_in_replicate for modality = 'RNA'", {
+test_that("predictSex does not warn about min_female_markers_in_dataset/min_male_markers_in_dataset for modality = 'RNA'", {
   counts <- makeTestCounts()
 
   expect_warning(
@@ -1047,25 +1097,7 @@ test_that("predictSex does not warn about min_female_markers_in_dataset/min_male
       input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts),
       min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 2,
-      min_markers_in_replicate = 1,
       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
-    ),
-    regexp = NA
-  )
-})
-
-test_that("predictSex does not warn about min_female_markers_in_dataset/min_male_markers_in_dataset/min_markers_in_replicate for modality = 'ATAC'", {
-  # min_markers_in_replicate gates ATAC's evidence check too -- this confirms
-  # it's accepted silently for ATAC, not just tolerated as an unused leftover.
-  expect_warning(
-    tryCatch(
-      predictSex(verbose = FALSE, 
-        input = "nonexistent.frag.tsv.gz", modality = "ATAC", species = "human",
-        genome_build = "hg38",
-        min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1,
-        min_markers_in_replicate = 1
-      ),
-      error = function(e) NULL
     ),
     regexp = NA
   )

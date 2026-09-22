@@ -9,8 +9,6 @@
 .summariseATAC <- function(counts, 
                            replicate_name, 
                            min_total_signal,
-                           min_female_markers_in_dataset, 
-                           min_male_markers_in_dataset,
                            min_markers_in_replicate) {
   agg <- stats::aggregate(n_frags ~ class, data = counts, FUN = sum)
   get_class <- function(cls) {
@@ -24,13 +22,10 @@
   
   n_female_regions_detected <- sum(counts$class == "female" & counts$n_frags > 0, na.rm = TRUE)
   n_male_regions_detected <- sum(counts$class == "male" & counts$n_frags > 0, na.rm = TRUE)
-  # Combined (not split by class) count -- mirrors RNA's n_total_genes_present,
-  # gating min_markers_in_replicate the same way for both modalities.
+  # Combined (not split by class) count -- mirrors RNA's n_total_genes_present.
   n_total_regions_detected <- n_female_regions_detected + n_male_regions_detected
   
   evidence_ok <- total_signal >= min_total_signal &
-    (n_female_regions_detected >= min_female_markers_in_dataset |
-       n_male_regions_detected >= min_male_markers_in_dataset) &
     n_total_regions_detected >= min_markers_in_replicate
   
   tibble::tibble(
@@ -56,11 +51,12 @@
 .summariseATACByReplicate <- function(hits,
                                       replicate_labels,
                                       min_total_signal,
-                                      min_female_markers_in_dataset,
-                                      min_male_markers_in_dataset,
                                       min_markers_in_replicate) {
+
+  hits_by_replicate <- split(hits, factor(hits$replicate, levels = replicate_labels))
+
   rows <- lapply(replicate_labels, function(rep) {
-    sub <- hits[hits$replicate == rep, , drop = FALSE]
+    sub <- hits_by_replicate[[rep]]
 
     male_signal <- sum(sub$class == "male")
     female_signal <- sum(sub$class == "female")
@@ -70,10 +66,7 @@
     n_male_regions_detected <- length(unique(sub$region_id[sub$class == "male"]))
     n_total_regions_detected <- n_female_regions_detected + n_male_regions_detected
 
-    # See the matching comment in .summariseATAC() -- same OR-not-AND fix.
     evidence_ok <- total_signal >= min_total_signal &
-      (n_female_regions_detected >= min_female_markers_in_dataset |
-         n_male_regions_detected >= min_male_markers_in_dataset) &
       n_total_regions_detected >= min_markers_in_replicate
 
     tibble::tibble(

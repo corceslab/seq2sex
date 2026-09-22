@@ -131,7 +131,7 @@ Function `plotSexSignal()` generates a scatter plot of the male- vs. female-asso
 plotSexSignal(RNA_results)
 ```
 
-Function `plotMarkerGenes()` plots the individual sex-associated genes, useful for seeing exactly which genes drove a call. It takes a raw RNA object and marker table rather than a `predictSex()`-shaped list.
+Function `plotMarkerGenes()` plots the individual sex-associated genes, useful for seeing exactly which genes drove a call. It takes a raw RNA object rather than a `predictSex()`-shaped list. `markers` is optional -- left unset, it resolves `getSexMarkers(species = species, assay = "RNA")` internally (`species` defaults to `"human"`); passed explicitly here just to reuse the same reference already built above.
 
 ```{r, fig.height = 6, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)}
 markers <- getSexMarkers(species = "human", assay = "RNA")

@@ -33,9 +33,9 @@ predictSex(
 \item{input}{for \code{modality = "ATAC"}: path to a fragment file, or a
 character vector of paths to process as a batch. For \code{"WGS"}: path
 to an indexed BAM/CRAM, or a vector of paths. For \code{"RNA"}: a single
-Seurat, SingleCellExperiment, or plain matrix object (see
-\code{extractRNA()}) -- RNA doesn't support a vector \code{input}, since one
-call already handles many samples via \code{replicate_labels}.}
+Seurat, SingleCellExperiment, or plain matrix object -- RNA doesn't
+support a vector \code{input}, since one call already handles many
+samples via \code{replicate_labels}.}
 
 \item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 
@@ -53,10 +53,7 @@ on \code{modality}:
 \item \code{"ATAC"}: data frame(s) with \code{chrom}/\code{start}/\code{end} columns.
 }
 Supplying only one of the two keeps the shipped default for the
-other class. If you want full control over the combined tibble
-instead, \code{extractATAC()}/\code{extractRNA()}/\code{extractWGS()} still accept a
-\code{markers} tibble directly, bypassing this override mechanism and
-\code{getSexMarkers()} entirely.}
+other class.}
 
 \item{male_threshold, female_threshold, pseudocount}{used to compute
 \code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)}
@@ -77,17 +74,16 @@ by name -- works for any modality.
 \item For \code{"RNA"} only, a \strong{metadata column name} (a single string)
 already present on \code{input} (Seurat/\code{SingleCellExperiment}) -- resolved
 per cell, then collapsed to one value per replicate via
-\code{replicate_labels} (first value seen within each replicate).
+\code{replicate_labels}.
 \item For \code{"RNA"} only, an \strong{unnamed vector with one value per cell}
 in \code{input}.
 \item For \code{"ATAC"}/\code{"WGS"} only, an
 \strong{unnamed vector the same length as \code{input}} in batch mode (matched
 positionally, in the same order), or a single value for a single \code{input}.
 \item For \code{"ATAC"} \strong{with \code{cell_metadata}, or with \code{barcode_labels}
-supplied} (see below), this parameter switches roles entirely:
-rather than the usual "check against a call" semantics above, it
-becomes a column name in \code{cell_metadata} or a vector the same
-length as \code{barcode_labels}/\code{cell_metadata} (one value per cell).
+supplied} this parameter becomes a column name in \code{cell_metadata} or a
+vector the same length as \code{barcode_labels}/\code{cell_metadata} (one value per
+cell).
 }}
 
 \item{replicate_labels}{\itemize{
@@ -99,17 +95,15 @@ from each file's name: a single value for a single \code{input}, or a
 vector the same length as \code{input} (in the same order) for batch
 mode.
 \item For \code{"ATAC"} \strong{with \code{cell_metadata}, or with \code{barcode_labels}
-supplied}, this switches roles the same way \code{reported_sex} does
-above: a column name in \code{cell_metadata}, or a vector (the same length
-as \code{barcode_labels}, if \code{cell_metadata} itself isn't supplied -- see
-\code{extractATAC()}), resolved the same way as \code{extractATAC()}'s own
-\code{replicate_labels} argument.
+supplied}, this should be a column name in \code{cell_metadata}, or a vector
+(the same length as \code{barcode_labels}, if \code{cell_metadata} itself isn't
+supplied)
 }}
 
 \item{barcode_labels}{\strong{\code{"ATAC"} only}, and only meaningful alongside
-\code{cell_metadata} or as a directly-supplied vector, for a \strong{pooled,
-multi-donor} fragment file (splitting one file's fragments into one
-pseudobulked row per donor/replicate -- see \code{extractATAC()}). Same
+\code{cell_metadata} or as a directly-supplied vector, for a
+\strong{pooled, multi-donor} fragment file (splitting one file's fragments into
+one pseudobulked row per donor/replicate). Same
 column-name-or-vector form as \code{replicate_labels}/\code{reported_sex} above:
 \itemize{
 \item A column name in \code{cell_metadata}
@@ -121,40 +115,26 @@ other scenario -- a single fragment file, a batch of files, or any
 non-ATAC modality.}
 
 \item{cell_metadata}{\strong{\code{"ATAC"} only}. Optional data frame for a
-\strong{pooled, multi-donor} fragment file (e.g. a \verb{cellranger-atac aggr}-aggregated file, as CellxGene ATAC datasets typically are) --
-splits that one file's fragments into one pseudobulked row per
-donor/replicate. Can be left \code{NULL} if \code{barcode_labels}/
-\code{replicate_labels} are supplied directly as vectors instead. \code{NULL}
-(the default) is correct for every other scenario. See \code{?extractATAC}.}
+\strong{pooled, multi-donor} fragment file -- splits that one file's fragments
+into one pseudobulked row per donor/replicate. Can be left \code{NULL} if
+\code{barcode_labels}/\code{replicate_labels} are supplied directly as vectors
+instead. Default = \code{NULL}.}
 
 \item{min_total_signal}{\strong{\code{"ATAC"}/\code{"RNA"} only}. Minimum total signal
-to trust a score (depth gate) -- for \code{"ATAC"}, total fragments across
+to trust a score -- for \code{"ATAC"}, total fragments across
 all female+male regions combined; for \code{"RNA"}, total counts across
-every gene, not just markers (library size). Default 0 (off) -- the
-right value depends on your typical per-replicate depth (and, for
-ATAC, region sizes).}
+every gene. Default 0 (off) -- the right value depends on your typical
+per-replicate depth (and, for ATAC, region sizes).}
 
-\item{min_female_markers_in_dataset, min_male_markers_in_dataset}{\strong{\code{"ATAC"}/\code{"RNA"} only}, computed differently per modality. For
-\code{"ATAC"}: minimum number of individual female or male regions (out of
-however many are in the marker reference) \emph{detected} (nonzero
-coverage) in a given replicate to trust its score -- these two are
-OR'd together, not AND'd (a confident single-sex replicate correctly
-shows nothing on the other class's regions). For \code{"RNA"}: a
-\strong{dataset-wide presence} check instead, not per-replicate -- minimum
-number of male-associated (or female-associated) marker genes that
-must be \emph{present as measured features} in \code{input} at all, regardless
-of expression level; if not met, errors immediately, since there's no
-signal to compute for that class on any replicate without them.
-Defaults: ATAC 1 and 1; RNA 2 and 1. See \code{?extractATAC}/\code{?extractRNA}.}
+\item{min_female_markers_in_dataset, min_male_markers_in_dataset}{\strong{\code{"RNA"} only}. Minimum number of marker genes that must be
+\emph{present as measured features} in \code{input} at all, regardless of expression
+level. Defaults: 2 and 1.}
 
 \item{min_markers_in_replicate}{\strong{\code{"ATAC"}/\code{"RNA"} only}. Minimum
-number of markers (male- and female-associated combined, not split by
-class) detected/expressed in a given replicate to trust its score --
-for \code{"ATAC"}, regions with nonzero coverage; for \code{"RNA"}, genes with
-nonzero expression. A replicate that fails this is not dropped or
-skipped -- it's labeled \code{"insufficient_evidence"} by \code{classifySex()}
-rather than a confident \code{"M"}/\code{"F"}/\code{"ambiguous"} call. Defaults: ATAC
-0 (off); RNA 1. See \code{?extractATAC}/\code{?extractRNA}.}
+number of markers detected/expressed in a given replicate to trust its
+score -- for \code{"ATAC"}, regions with nonzero coverage; for \code{"RNA"}, genes
+with nonzero expression. A replicate that fails this is labeled
+\code{"insufficient_evidence"}. Defaults: ATAC 1; RNA 1.}
 
 \item{use_assay}{\strong{\code{"RNA"} only}, for \code{Seurat}/\code{SingleCellExperiment}
 \code{input}. Which assay to pull counts from. Default \code{NULL} uses the
@@ -180,7 +160,8 @@ Can be set to \code{FALSE} for a cleaner output.}
 a list:
 \describe{
 \item{results}{a tibble including output columns \code{ratio}, \code{predicted_sex},
-\code{reported_sex} (if supplied) and \code{sex_mismatch}.}
+\code{reported_sex} (if supplied) and \code{sex_mismatch}. \code{sex_mismatch} is
+\code{TRUE} whenever \code{predicted_sex} doesn't match \code{reported_sex}.}
 \item{parameters}{a list recording the values used --
 \code{modality}, \code{species}, \code{genome_build}, \code{male_threshold},
 \code{female_threshold}, \code{pseudocount}.}

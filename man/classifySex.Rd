@@ -18,15 +18,13 @@ classifySex(
 
 \item{female_signal}{numeric vector of female-associated signal.}
 
-\item{pseudocount}{numeric added to numerator and denominator before
-taking the ratio, to avoid division by zero / instability at low
-signal. Default 1.}
-
-\item{male_threshold}{ratio strictly above this is called \code{"M"}.}
-
-\item{female_threshold}{ratio at or below this is called \code{"F"}. Values
-strictly between \code{female_threshold} and \code{male_threshold} are
-\code{"ambiguous"}.}
+\item{male_threshold, female_threshold, pseudocount}{used to compute
+\code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)}
+\code{pseudocount} is added to both the numerator and denominator before dividing,
+to avoid an unstable or undefined ratio when signal is low or exactly zero on
+one side -- but too large a \code{pseudocount} relative to typical signal
+magnitudes pulls every ratio toward 1 regardless of true sex, so check it
+against real signal values for your data before trusting the default}
 
 \item{evidence_ok}{logical, for internal use when function is run within
 \code{predictSex()}.}

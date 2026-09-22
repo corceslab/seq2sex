@@ -145,8 +145,7 @@ test_that("extractATAC's cell_metadata path errors when no barcode column exists
   expect_error(
     seq2sex:::.extractATACByReplicate("nonexistent.frag.tsv.gz", markers, cell_metadata,
                                       barcode_labels = NULL, replicate_labels = NULL, reported_sex = NULL,
-                                      min_total_signal = 0, min_female_markers_in_dataset = 1,
-                                      min_male_markers_in_dataset = 1, min_markers_in_replicate = 0),
+                                      min_total_signal = 0, min_markers_in_replicate = 0),
     "no 'barcode' column"
   )
 })
@@ -158,8 +157,7 @@ test_that("extractATAC's cell_metadata path errors when no replicate column exis
   expect_error(
     seq2sex:::.extractATACByReplicate("nonexistent.frag.tsv.gz", markers, cell_metadata,
                                       barcode_labels = NULL, replicate_labels = NULL, reported_sex = NULL,
-                                      min_total_signal = 0, min_female_markers_in_dataset = 1,
-                                      min_male_markers_in_dataset = 1, min_markers_in_replicate = 0),
+                                      min_total_signal = 0, min_markers_in_replicate = 0),
     "no 'replicate' column"
   )
 })
@@ -174,8 +172,7 @@ test_that("extractATAC's cell_metadata path errors on duplicate barcodes", {
   expect_error(
     seq2sex:::.extractATACByReplicate("nonexistent.frag.tsv.gz", markers, cell_metadata,
                                       barcode_labels = NULL, replicate_labels = NULL, reported_sex = NULL,
-                                      min_total_signal = 0, min_female_markers_in_dataset = 1,
-                                      min_male_markers_in_dataset = 1, min_markers_in_replicate = 0),
+                                      min_total_signal = 0, min_markers_in_replicate = 0),
     "must be unique"
   )
 })
@@ -304,7 +301,7 @@ test_that(".summariseATACByReplicate computes per-replicate signal and region co
 
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = c("donor1", "donor2"),
-    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1, min_markers_in_replicate = 0
+    min_total_signal = 0, min_markers_in_replicate = 0
   )
 
   expect_equal(result$replicate, c("donor1", "donor2"))
@@ -321,9 +318,12 @@ test_that(".summariseATACByReplicate gives a zero-signal row for a replicate wit
     replicate = "donor1", stringsAsFactors = FALSE
   )
 
+  # min_markers_in_replicate = 1 here (not 0) -- with 0, zero detected
+  # regions would trivially clear the gate (0 >= 0), no longer catching
+  # this scenario the way the removed per-class check used to.
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = c("donor1", "donor_with_no_fragments"),
-    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1, min_markers_in_replicate = 0
+    min_total_signal = 0, min_markers_in_replicate = 1
   )
 
   no_frags_row <- result[result$replicate == "donor_with_no_fragments", ]
@@ -332,32 +332,16 @@ test_that(".summariseATACByReplicate gives a zero-signal row for a replicate wit
   expect_false(no_frags_row$evidence_ok)
 })
 
-test_that(".summariseATACByReplicate's evidence_ok requires just ONE class to clear its threshold, not both", {
-  # 1 of 1 male region detected, 0 female regions detected -- this should
-  # PASS, since the two region-count thresholds are OR'd, not AND'd. A
-  # real single-sex donor correctly shows nothing on the other class's
-  # regions; requiring both would penalize exactly the clearest calls.
-  hits <- data.frame(
-    barcode = "a", region_id = "chrY:1-10", class = "male",
-    replicate = "donor1", stringsAsFactors = FALSE
-  )
-
-  result <- seq2sex:::.summariseATACByReplicate(
-    hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1, min_markers_in_replicate = 0
-  )
-
-  expect_true(result$evidence_ok)
-})
-
-test_that(".summariseATACByReplicate's evidence_ok fails only when NEITHER class clears its threshold", {
+test_that(".summariseATACByReplicate's evidence_ok fails when nothing is detected on either side", {
+  # min_markers_in_replicate = 1 here (not 0), for the same reason as
+  # above -- 0 would trivially pass regardless of real detection.
   hits <- data.frame(barcode = character(0), region_id = character(0),
                      class = character(0), replicate = character(0),
                      stringsAsFactors = FALSE)
 
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1, min_markers_in_replicate = 0
+    min_total_signal = 0, min_markers_in_replicate = 1
   )
 
   expect_false(result$evidence_ok)
@@ -372,15 +356,14 @@ test_that(".summariseATACByReplicate's min_markers_in_replicate gates on combine
 
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1,
-    min_markers_in_replicate = 2
+    min_total_signal = 0, min_markers_in_replicate = 2
   )
 
   expect_true(result$evidence_ok)
   expect_equal(result$n_total_regions_detected, 2)
 })
 
-test_that(".summariseATACByReplicate's min_markers_in_replicate can fail even when the per-class OR'd check passes", {
+test_that(".summariseATACByReplicate's min_markers_in_replicate fails when combined region count falls short", {
   hits <- data.frame(
     barcode = "a", region_id = "chrY:1-10", class = "male",
     replicate = "donor1", stringsAsFactors = FALSE
@@ -388,8 +371,7 @@ test_that(".summariseATACByReplicate's min_markers_in_replicate can fail even wh
 
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 1,
-    min_markers_in_replicate = 2
+    min_total_signal = 0, min_markers_in_replicate = 2
   )
 
   expect_false(result$evidence_ok)

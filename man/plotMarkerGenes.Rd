@@ -6,7 +6,8 @@
 \usage{
 plotMarkerGenes(
   object,
-  markers,
+  markers = NULL,
+  species = NULL,
   replicate_labels = NULL,
   use_assay = NULL,
   use_layer = NULL,
@@ -16,11 +17,34 @@ plotMarkerGenes(
   log_transform = TRUE,
   bins = 30,
   title = NULL,
-  subtitle = NULL
+  subtitle = NULL,
+  verbose = TRUE
 )
 }
 \arguments{
-\item{object, markers, replicate_labels, use_assay, use_layer}{passed to \code{getMarkerCPM()}.}
+\item{object}{An object of class \code{Seurat}, \code{SingleCellExperiment}, or a
+plain feature (gene) x replicate/cell matrix of raw counts.}
+
+\item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.
+Left \code{NULL} (the default), resolved internally via
+\code{getSexMarkers(species = species, assay = "RNA")} -- pass \code{markers}
+directly instead if you need a mouse reference, a custom marker set,
+or a specific genome build's gene list.}
+
+\item{species}{\strong{only used if \code{markers} is left \code{NULL}} -- which
+species' shipped marker reference to use. Default \code{"human"}.}
+
+\item{replicate_labels}{For \code{Seurat}/\code{SingleCellExperiment} objects: either
+a single metadata column name, or a vector of length \code{ncol(object)}.
+For a plain matrix: a vector of length \code{ncol(object)} assigning each
+column to a pseudobulk replicate.}
+
+\item{use_assay}{For \code{Seurat}/\code{SingleCellExperiment} objects, which assay
+to pull counts from. Default \code{NULL} uses the active assay (Seurat) or
+the \code{"counts"} assay (SingleCellExperiment).}
+
+\item{use_layer}{For \code{Seurat} objects only, which layer (formerly
+"slot") to pull counts from. Default \code{NULL} uses \code{"counts"}.}
 
 \item{reported_sex, predicted_sex}{optional named or positional vectors,
 matched loosely (first letter, case-insensitive).}
@@ -33,6 +57,10 @@ replicate, requires \code{ggbeeswarm}/\code{ggrepel}).}
 \item{bins}{Number of histogram bins (histogram only).}
 
 \item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied.}
+
+\item{verbose}{A Boolean value indicating whether to use verbose output
+during the execution of this function. Defaults to \code{TRUE}.
+Can be set to \code{FALSE} for a cleaner output.}
 }
 \value{
 a \code{ggplot2} object.

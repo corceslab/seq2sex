@@ -13,7 +13,22 @@ getMarkerCPM(
 )
 }
 \arguments{
-\item{object, markers, replicate_labels, use_assay, use_layer}{as in \code{extractRNA()}.}
+\item{object}{An object of class \code{Seurat}, \code{SingleCellExperiment}, or a
+plain feature (gene) x replicate/cell matrix of raw counts.}
+
+\item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
+
+\item{replicate_labels}{For \code{Seurat}/\code{SingleCellExperiment} objects: either
+a single metadata column name, or a vector of length \code{ncol(object)}.
+For a plain matrix: a vector of length \code{ncol(object)} assigning each
+column to a pseudobulk replicate.}
+
+\item{use_assay}{For \code{Seurat}/\code{SingleCellExperiment} objects, which assay
+to pull counts from. Default \code{NULL} uses the active assay (Seurat) or
+the \code{"counts"} assay (SingleCellExperiment).}
+
+\item{use_layer}{For \code{Seurat} objects only, which layer (formerly
+"slot") to pull counts from. Default \code{NULL} uses \code{"counts"}.}
 }
 \value{
 a long-format tibble: \code{gene}, \code{class}, \code{replicate}, \code{cpm}.

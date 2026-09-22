@@ -8,9 +8,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 # Combine predicted + reported sex into one category ---------------------------
 #
-# Used for plot coloring. A mismatch is always "mismatch", regardless of
-# direction; direction belongs in the subtitle text instead (see
-# .mismatchSubtitleLines()).
+# Used for plot coloring.
 
 .mismatchCategory <- function(predicted = NULL,
                               reported = NULL) {
@@ -22,8 +20,6 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
   dplyr::case_when(
     is.na(predicted) & !is.na(reported_std) ~ reported_std,
     is.na(reported_std) ~ predicted,
-    predicted == "insufficient_evidence" ~ predicted,
-    predicted == "ambiguous" ~ predicted,
     predicted == reported_std ~ predicted,
     TRUE ~ "mismatch"
   )
@@ -156,7 +152,18 @@ seq2sexPalette <- function() {
 #' Exposes the gene-level detail `extractRNA()` collapses into
 #' `male_signal`/`female_signal`.
 #'
-#' @param object,markers,replicate_labels,use_assay,use_layer as in `extractRNA()`.
+#' @param object An object of class `Seurat`, `SingleCellExperiment`, or a
+#'   plain feature (gene) x replicate/cell matrix of raw counts.
+#' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
+#' @param replicate_labels For `Seurat`/`SingleCellExperiment` objects: either
+#'   a single metadata column name, or a vector of length `ncol(object)`.
+#'   For a plain matrix: a vector of length `ncol(object)` assigning each
+#'   column to a pseudobulk replicate.
+#' @param use_assay For `Seurat`/`SingleCellExperiment` objects, which assay
+#'   to pull counts from. Default `NULL` uses the active assay (Seurat) or
+#'   the `"counts"` assay (SingleCellExperiment).
+#' @param use_layer For `Seurat` objects only, which layer (formerly
+#'   "slot") to pull counts from. Default `NULL` uses `"counts"`.
 #'
 #' @return a long-format tibble: `gene`, `class`, `replicate`, `cpm`.
 #' @export
@@ -215,7 +222,24 @@ getMarkerCPM <- function(object,
 #' supplied, colors by their combination and lists any mismatch in the
 #' subtitle (and, for `plot_type = "dotplot"`, labels it on the plot too).
 #'
-#' @param object,markers,replicate_labels,use_assay,use_layer passed to `getMarkerCPM()`.
+#' @param object An object of class `Seurat`, `SingleCellExperiment`, or a
+#'   plain feature (gene) x replicate/cell matrix of raw counts.
+#' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
+#'   Left `NULL` (the default), resolved internally via
+#'   `getSexMarkers(species = species, assay = "RNA")` -- pass `markers`
+#'   directly instead if you need a mouse reference, a custom marker set,
+#'   or a specific genome build's gene list.
+#' @param species **only used if `markers` is left `NULL`** -- which
+#'   species' shipped marker reference to use. Default `"human"`.
+#' @param replicate_labels For `Seurat`/`SingleCellExperiment` objects: either
+#'   a single metadata column name, or a vector of length `ncol(object)`.
+#'   For a plain matrix: a vector of length `ncol(object)` assigning each
+#'   column to a pseudobulk replicate.
+#' @param use_assay For `Seurat`/`SingleCellExperiment` objects, which assay
+#'   to pull counts from. Default `NULL` uses the active assay (Seurat) or
+#'   the `"counts"` assay (SingleCellExperiment).
+#' @param use_layer For `Seurat` objects only, which layer (formerly
+#'   "slot") to pull counts from. Default `NULL` uses `"counts"`.
 #' @param reported_sex,predicted_sex optional named or positional vectors,
 #'   matched loosely (first letter, case-insensitive).
 #' @param plot_type `"histogram"` (default) or `"dotplot"` (one point per
@@ -223,11 +247,13 @@ getMarkerCPM <- function(object,
 #' @param log_transform Plot `log1p(cpm)` (default) or raw CPM.
 #' @param bins Number of histogram bins (histogram only).
 #' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied.
+#' @inheritParams predictSex
 #'
 #' @return a `ggplot2` object.
 #' @export
 plotMarkerGenes <- function(object,
-                             markers,
+                             markers = NULL,
+                             species = NULL,
                              replicate_labels = NULL,
                              use_assay = NULL,
                              use_layer = NULL,
@@ -237,12 +263,24 @@ plotMarkerGenes <- function(object,
                              log_transform = TRUE,
                              bins = 30,
                              title = NULL,
-                             subtitle = NULL) {
+                             subtitle = NULL,
+                             verbose = TRUE) {
   plot_type <- match.arg(plot_type)
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     stop("Package 'ggplot2' is required for plotting functions (install.packages('ggplot2'))", call. = FALSE)
   }
+  
+  if (is.null(markers)) {
+    if (is.null(species)) species <- "human"
+    species <- match.arg(species, choices = c("human", "mouse"))
+    if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Resolving ", species,
+                          " RNA sex markers..")
+    markers <- getSexMarkers(species = species, assay = "RNA")
+  } else {
+    .warnIfUnused(species, "species", "when markers is supplied directly")
+  }
 
+  if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Computing marker gene CPM values..")
   cpm_long <- getMarkerCPM(object, markers, replicate_labels, use_assay, use_layer)
   cpm_long$gene <- factor(cpm_long$gene, levels = unique(markers$gene))
   cpm_long$plot_value <- if (log_transform) log1p(cpm_long$cpm) else cpm_long$cpm
@@ -270,11 +308,14 @@ plotMarkerGenes <- function(object,
     if (!is.null(mismatch_lines)) subtitle <- paste(mismatch_lines, collapse = "\n")
   }
 
-  if (plot_type == "histogram") {
+  if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Building plot..")
+  result <- if (plot_type == "histogram") {
     .plotMarkerGenesHistogram(cpm_long, bins, log_transform, title, subtitle)
   } else {
     .plotMarkerGenesDotplot(cpm_long, log_transform, has_reported, title, subtitle)
   }
+  if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Done..")
+  result
 }
 
 # Histogram variant of plotMarkerGenes() ---------------------------
@@ -543,8 +584,7 @@ plotSexSignal <- function(results,
     NULL
   }
 
-  # Reordered so overlapping points draw with mismatches (then ambiguous,
-  # then insufficient_evidence) on top of M/F -- see .orderByCategoryPriority().
+  # Reorder
   results <- .orderByCategoryPriority(results)
 
   if (is.null(title)) title <- "Male- vs. female-associated signal"
