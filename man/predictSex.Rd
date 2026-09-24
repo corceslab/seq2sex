@@ -55,13 +55,40 @@ on \code{modality}:
 Supplying only one of the two keeps the shipped default for the
 other class.}
 
-\item{male_threshold, female_threshold, pseudocount}{used to compute
-\code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)}
-\code{pseudocount} is added to both the numerator and denominator before dividing,
-to avoid an unstable or undefined ratio when signal is low or exactly zero on
-one side -- but too large a \code{pseudocount} relative to typical signal
-magnitudes pulls every ratio toward 1 regardless of true sex, so check it
-against real signal values for your data before trusting the default}
+\item{male_threshold, female_threshold}{used to compute
+\code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)},
+then classify \code{ratio > male_threshold} as \code{"M"}, \code{ratio <= female_threshold}
+as \code{"F"}, and anything in between as \code{"ambiguous"}. Each defaults to \code{NULL},
+which -- along with the explicit string \code{"auto"} -- triggers automatic
+calibration instead of a fixed value, tried in this order:
+\itemize{
+\item If there's a real mix of known-M and known-F \code{reported_sex} values
+(at least a couple of each), thresholds are chosen to minimize
+disagreement with them.
+\item Otherwise, if the \code{ratio} distribution across replicates shows a
+genuine two-peaked (bimodal) shape, thresholds are set around the valley
+between the two peaks.
+\item Otherwise -- too few replicates, or a real single-sex dataset with
+no \code{reported_sex} and no second mode to find -- falls back to the fixed
+modality defaults (\code{RNA}:  male > 1, female <= 0.1; \code{ATAC}: male > 0.5,
+female <= 0.1; \code{WGS}:  male > 0.5, female <= 0.2).
+}
+\code{male_threshold}/\code{female_threshold} must either both be left \code{NULL}/\code{"auto"}
+(calibrated together, since they're chosen as a pair) or both be given
+explicit numeric values overriding calibration entirely -- mixing one
+automatic and one manual isn't supported. The method actually used
+(\code{"reported_sex_calibration"}, \code{"valley"}, \code{"default"}, or \code{"manual"}) is
+recorded in the returned \code{parameters$threshold_method}, alongside the
+resolved numeric values themselves in \code{parameters$male_threshold}/
+\code{parameters$female_threshold} -- worth checking rather than assuming, given
+calibration can fall back silently.}
+
+\item{pseudocount}{added to both the numerator and denominator before
+dividing, to avoid an unstable or undefined ratio when signal is low or
+exactly zero on one side -- but too large a \code{pseudocount} relative to
+typical signal magnitudes pulls every ratio toward 1 regardless of true
+sex, so check it against real signal values for your data before trusting
+the default}
 
 \item{reported_sex}{optional -- a known/reported sex to check the call
 against, adding \code{reported_sex} and \code{sex_mismatch} columns to the
@@ -80,8 +107,9 @@ in \code{input}.
 \item For \code{"ATAC"}/\code{"WGS"} only, an
 \strong{unnamed vector the same length as \code{input}} in batch mode (matched
 positionally, in the same order), or a single value for a single \code{input}.
-\item For \code{"ATAC"} \strong{with \code{cell_metadata}, or with \code{barcode_labels}
-supplied} this parameter becomes a column name in \code{cell_metadata} or a
+\item For \code{"ATAC"}
+\strong{with \code{cell_metadata}, or with \code{barcode_labels} supplied} this
+parameter becomes a column name in \code{cell_metadata} or a
 vector the same length as \code{barcode_labels}/\code{cell_metadata} (one value per
 cell).
 }}
@@ -94,10 +122,10 @@ overrides the replicate identifier that would otherwise be derived
 from each file's name: a single value for a single \code{input}, or a
 vector the same length as \code{input} (in the same order) for batch
 mode.
-\item For \code{"ATAC"} \strong{with \code{cell_metadata}, or with \code{barcode_labels}
-supplied}, this should be a column name in \code{cell_metadata}, or a vector
-(the same length as \code{barcode_labels}, if \code{cell_metadata} itself isn't
-supplied)
+\item For \code{"ATAC"}
+\strong{with \code{cell_metadata}, or with \code{barcode_labels} supplied}, this should be
+a column name in \code{cell_metadata}, or a vector (the same length as
+\code{barcode_labels}, if \code{cell_metadata} itself isn't supplied)
 }}
 
 \item{barcode_labels}{\strong{\code{"ATAC"} only}, and only meaningful alongside
@@ -164,20 +192,13 @@ a list:
 \code{TRUE} whenever \code{predicted_sex} doesn't match \code{reported_sex}.}
 \item{parameters}{a list recording the values used --
 \code{modality}, \code{species}, \code{genome_build}, \code{male_threshold},
-\code{female_threshold}, \code{pseudocount}.}
+\code{female_threshold}, \code{pseudocount}, and \code{threshold_method} (one of
+\code{"manual"}, \code{"reported_sex_calibration"}, \code{"valley"}, \code{"default"} --
+see \code{male_threshold}/\code{female_threshold} above).}
 }
 }
 \description{
 Looks up the right sex-associated marker reference, extracts data, and
 classifies the predicted sex. Accepts either a single input, or -- for
 \code{"ATAC"}/\code{"WGS"} only -- a vector of file paths to process as a batch.
-}
-\details{
-Default thresholds (override via \code{male_threshold}/\code{female_threshold} if
-your own validation data suggests otherwise):
-\itemize{
-\item \code{RNA}:  male > 1, female <= 0.1
-\item \code{ATAC}: male > 0.5, female <= 0.1
-\item \code{WGS}:  male > 0.5, female <= 0.2
-}
 }

@@ -85,7 +85,7 @@ test_that("predictSex's parameters element records explicit threshold overrides"
 test_that("predictSex batch mode also returns list(results=, parameters=), with parameters shared across the batch", {
   output <- predictSex(verbose = FALSE, 
     input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
-    species = "human", female_threshold = 0.3
+    species = "human", male_threshold = 0.5, female_threshold = 0.3
   )
 
   expect_named(output, c("results", "parameters"))

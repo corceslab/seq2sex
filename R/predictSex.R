@@ -24,13 +24,39 @@
 #'   }
 #'   Supplying only one of the two keeps the shipped default for the
 #'   other class.
-#' @param male_threshold,female_threshold,pseudocount used to compute 
-#' `ratio = (male_signal + pseudocount) / (female_signal + pseudocount)` 
-#' `pseudocount` is added to both the numerator and denominator before dividing, 
-#' to avoid an unstable or undefined ratio when signal is low or exactly zero on 
-#' one side -- but too large a `pseudocount` relative to typical signal 
-#' magnitudes pulls every ratio toward 1 regardless of true sex, so check it 
-#' against real signal values for your data before trusting the default
+#' @param male_threshold,female_threshold used to compute 
+#' `ratio = (male_signal + pseudocount) / (female_signal + pseudocount)`,
+#' then classify `ratio > male_threshold` as `"M"`, `ratio <= female_threshold`
+#' as `"F"`, and anything in between as `"ambiguous"`. Each defaults to `NULL`,
+#' which -- along with the explicit string `"auto"` -- triggers automatic
+#' calibration instead of a fixed value, tried in this order:
+#' \itemize{
+#'   \item If there's a real mix of known-M and known-F `reported_sex` values
+#'   (at least a couple of each), thresholds are chosen to minimize
+#'   disagreement with them.
+#'   \item Otherwise, if the `ratio` distribution across replicates shows a
+#'   genuine two-peaked (bimodal) shape, thresholds are set around the valley
+#'   between the two peaks.
+#'   \item Otherwise -- too few replicates, or a real single-sex dataset with
+#'   no `reported_sex` and no second mode to find -- falls back to the fixed
+#'   modality defaults (`RNA`:  male > 1, female <= 0.1; `ATAC`: male > 0.5, 
+#'   female <= 0.1; `WGS`:  male > 0.5, female <= 0.2).
+#' }
+#' `male_threshold`/`female_threshold` must either both be left `NULL`/`"auto"`
+#' (calibrated together, since they're chosen as a pair) or both be given
+#' explicit numeric values overriding calibration entirely -- mixing one
+#' automatic and one manual isn't supported. The method actually used
+#' (`"reported_sex_calibration"`, `"valley"`, `"default"`, or `"manual"`) is
+#' recorded in the returned `parameters$threshold_method`, alongside the
+#' resolved numeric values themselves in `parameters$male_threshold`/
+#' `parameters$female_threshold` -- worth checking rather than assuming, given
+#' calibration can fall back silently.
+#' @param pseudocount added to both the numerator and denominator before
+#' dividing, to avoid an unstable or undefined ratio when signal is low or
+#' exactly zero on one side -- but too large a `pseudocount` relative to
+#' typical signal magnitudes pulls every ratio toward 1 regardless of true
+#' sex, so check it against real signal values for your data before trusting
+#' the default
 #' @param reported_sex optional -- a known/reported sex to check the call
 #'   against, adding `reported_sex` and `sex_mismatch` columns to the
 #'   output. Values are matched loosely (first letter, case-insensitive), so 
@@ -48,8 +74,9 @@
 #'     \item For `"ATAC"`/`"WGS"` only, an 
 #'     **unnamed vector the same length as `input`** in batch mode (matched
 #'      positionally, in the same order), or a single value for a single `input`.
-#'     \item For `"ATAC"` **with `cell_metadata`, or with `barcode_labels`
-#'     supplied** this parameter becomes a column name in `cell_metadata` or a 
+#'     \item For `"ATAC"` 
+#'     **with `cell_metadata`, or with `barcode_labels` supplied** this 
+#'     parameter becomes a column name in `cell_metadata` or a 
 #'     vector the same length as `barcode_labels`/`cell_metadata` (one value per 
 #'     cell).
 #'   }
@@ -62,10 +89,10 @@
 #'   from each file's name: a single value for a single `input`, or a
 #'   vector the same length as `input` (in the same order) for batch
 #'   mode. 
-#'   \item For `"ATAC"` **with `cell_metadata`, or with `barcode_labels`
-#'   supplied**, this should be a column name in `cell_metadata`, or a vector 
-#'   (the same length as `barcode_labels`, if `cell_metadata` itself isn't 
-#'   supplied)
+#'   \item For `"ATAC"` 
+#'   **with `cell_metadata`, or with `barcode_labels` supplied**, this should be 
+#'   a column name in `cell_metadata`, or a vector (the same length as 
+#'   `barcode_labels`, if `cell_metadata` itself isn't supplied)
 #'   }
 #' @param barcode_labels **`"ATAC"` only**, and only meaningful alongside
 #'   `cell_metadata` or as a directly-supplied vector, for a 
@@ -122,15 +149,10 @@
 #'     `TRUE` whenever `predicted_sex` doesn't match `reported_sex`.}
 #'     \item{parameters}{a list recording the values used --
 #'     `modality`, `species`, `genome_build`, `male_threshold`,
-#'     `female_threshold`, `pseudocount`.}
+#'     `female_threshold`, `pseudocount`, and `threshold_method` (one of
+#'     `"manual"`, `"reported_sex_calibration"`, `"valley"`, `"default"` --
+#'     see `male_threshold`/`female_threshold` above).}
 #'   }
-#'
-#' @details
-#' Default thresholds (override via `male_threshold`/`female_threshold` if
-#' your own validation data suggests otherwise):
-#' - `RNA`:  male > 1, female <= 0.1
-#' - `ATAC`: male > 0.5, female <= 0.1
-#' - `WGS`:  male > 0.5, female <= 0.2
 #'
 #' @export
 predictSex <- function(input,
@@ -159,6 +181,21 @@ predictSex <- function(input,
   species <- match.arg(species)
   
   stopifnot("verbose must be a single logical value" = is.logical(verbose) && length(verbose) == 1)
+  
+  is_auto <- function(x) is.null(x) || identical(x, "auto")
+  if (!is_auto(male_threshold) && !(is.numeric(male_threshold) && length(male_threshold) == 1)) {
+    stop("male_threshold must be NULL, \"auto\", or a single numeric value.", call. = FALSE)
+  }
+  if (!is_auto(female_threshold) && !(is.numeric(female_threshold) && length(female_threshold) == 1)) {
+    stop("female_threshold must be NULL, \"auto\", or a single numeric value.", call. = FALSE)
+  }
+  if (xor(is_auto(male_threshold), is_auto(female_threshold))) {
+    stop("male_threshold and female_threshold must either both be left NULL/\"auto\" ",
+         "(calibrated together automatically) or both be given explicit numeric ",
+         "values -- mixing one automatic and one manual isn't supported, since ",
+         "they're calibrated as a pair.", call. = FALSE)
+  }
+  auto_threshold <- is_auto(male_threshold)
   
   is_batch <- modality %in% c("ATAC", "WGS") && length(input) > 1
   
@@ -207,8 +244,12 @@ predictSex <- function(input,
     ATAC = list(male = 0.5, female = 0.1),
     WGS  = list(male = 0.5, female = 0.2)
   )
-  if (is.null(male_threshold))   male_threshold   <- defaults[[modality]]$male
-  if (is.null(female_threshold)) female_threshold <- defaults[[modality]]$female
+  # For the first pass (extraction + classification below), auto mode
+  # uses the modality default purely as a placeholder -- it gets
+  # recalibrated and re-classified afterward, once real signal exists to
+  # calibrate from. Manual mode's explicit values just pass through as-is.
+  resolved_male_threshold   <- if (auto_threshold) defaults[[modality]]$male   else male_threshold
+  resolved_female_threshold <- if (auto_threshold) defaults[[modality]]$female else female_threshold
   
   markers <- getSexMarkers(species = species, assay = modality, genome_build = genome_build)
   if (!is.null(female_markers) || !is.null(male_markers)) {
@@ -218,13 +259,12 @@ predictSex <- function(input,
   if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Resolved ", species,
                         " ", modality, " sex markers..")
   
-  # Record parameters
+  # Record parameters (male_threshold/female_threshold/threshold_method
+  # added after calibration below, once real values exist)
   parameters <- list(
     modality = modality,
     species = species,
     genome_build = genome_build,
-    male_threshold = male_threshold,
-    female_threshold = female_threshold,
     pseudocount = pseudocount
   )
   
@@ -238,7 +278,7 @@ predictSex <- function(input,
                           modality, " input..")
     results <- .predictSexOne(
       input = input, modality = modality, markers = markers,
-      male_threshold = male_threshold, female_threshold = female_threshold,
+      male_threshold = resolved_male_threshold, female_threshold = resolved_female_threshold,
       pseudocount = pseudocount, reported_sex = reported_sex,
       replicate_labels = replicate_labels, barcode_labels = barcode_labels,
       cell_metadata = cell_metadata, min_total_signal = min_total_signal,
@@ -247,8 +287,13 @@ predictSex <- function(input,
       min_markers_in_replicate = min_markers_in_replicate,
       use_assay = use_assay, use_layer = use_layer, min_cells = min_cells
     )
+    calibration <- .applyAutoThresholds(results, auto_threshold, pseudocount,
+                                        defaults[[modality]]$male, defaults[[modality]]$female)
+    parameters$male_threshold <- if (auto_threshold) calibration$male_threshold else male_threshold
+    parameters$female_threshold <- if (auto_threshold) calibration$female_threshold else female_threshold
+    parameters$threshold_method <- calibration$method
     if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Done.")
-    return(list(results = results, parameters = parameters))
+    return(list(results = calibration$results, parameters = parameters))
   }
   
   # --- Batch mode: modality is "ATAC" or "WGS", input is a vector of files ---
@@ -270,7 +315,7 @@ predictSex <- function(input,
     tryCatch(
       .predictSexOne(
         input = input[[i]], modality = modality, markers = markers,
-        male_threshold = male_threshold, female_threshold = female_threshold,
+        male_threshold = resolved_male_threshold, female_threshold = resolved_female_threshold,
         pseudocount = pseudocount, reported_sex = this_reported_sex,
         replicate_labels = this_replicate_label, barcode_labels = barcode_labels,
         cell_metadata = cell_metadata, min_total_signal = min_total_signal,
@@ -305,7 +350,14 @@ predictSex <- function(input,
   
   if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Done.")
   
-  list(results = dplyr::bind_rows(results_list), parameters = parameters)
+  combined <- dplyr::bind_rows(results_list)
+  calibration <- .applyAutoThresholds(combined, auto_threshold, pseudocount,
+                                      defaults[[modality]]$male, defaults[[modality]]$female)
+  parameters$male_threshold <- if (auto_threshold) calibration$male_threshold else male_threshold
+  parameters$female_threshold <- if (auto_threshold) calibration$female_threshold else female_threshold
+  parameters$threshold_method <- calibration$method
+  
+  list(results = calibration$results, parameters = parameters)
 }
 
 # Runs predictSex() for a single input (one file, or one RNA object) --

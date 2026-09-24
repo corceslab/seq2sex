@@ -18,13 +18,40 @@ classifySex(
 
 \item{female_signal}{numeric vector of female-associated signal.}
 
-\item{male_threshold, female_threshold, pseudocount}{used to compute
-\code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)}
-\code{pseudocount} is added to both the numerator and denominator before dividing,
-to avoid an unstable or undefined ratio when signal is low or exactly zero on
-one side -- but too large a \code{pseudocount} relative to typical signal
-magnitudes pulls every ratio toward 1 regardless of true sex, so check it
-against real signal values for your data before trusting the default}
+\item{pseudocount}{added to both the numerator and denominator before
+dividing, to avoid an unstable or undefined ratio when signal is low or
+exactly zero on one side -- but too large a \code{pseudocount} relative to
+typical signal magnitudes pulls every ratio toward 1 regardless of true
+sex, so check it against real signal values for your data before trusting
+the default}
+
+\item{male_threshold, female_threshold}{used to compute
+\code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)},
+then classify \code{ratio > male_threshold} as \code{"M"}, \code{ratio <= female_threshold}
+as \code{"F"}, and anything in between as \code{"ambiguous"}. Each defaults to \code{NULL},
+which -- along with the explicit string \code{"auto"} -- triggers automatic
+calibration instead of a fixed value, tried in this order:
+\itemize{
+\item If there's a real mix of known-M and known-F \code{reported_sex} values
+(at least a couple of each), thresholds are chosen to minimize
+disagreement with them.
+\item Otherwise, if the \code{ratio} distribution across replicates shows a
+genuine two-peaked (bimodal) shape, thresholds are set around the valley
+between the two peaks.
+\item Otherwise -- too few replicates, or a real single-sex dataset with
+no \code{reported_sex} and no second mode to find -- falls back to the fixed
+modality defaults (\code{RNA}:  male > 1, female <= 0.1; \code{ATAC}: male > 0.5,
+female <= 0.1; \code{WGS}:  male > 0.5, female <= 0.2).
+}
+\code{male_threshold}/\code{female_threshold} must either both be left \code{NULL}/\code{"auto"}
+(calibrated together, since they're chosen as a pair) or both be given
+explicit numeric values overriding calibration entirely -- mixing one
+automatic and one manual isn't supported. The method actually used
+(\code{"reported_sex_calibration"}, \code{"valley"}, \code{"default"}, or \code{"manual"}) is
+recorded in the returned \code{parameters$threshold_method}, alongside the
+resolved numeric values themselves in \code{parameters$male_threshold}/
+\code{parameters$female_threshold} -- worth checking rather than assuming, given
+calibration can fall back silently.}
 
 \item{evidence_ok}{logical, for internal use when function is run within
 \code{predictSex()}.}

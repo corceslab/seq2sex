@@ -1,0 +1,265 @@
+# ---------------------------------------------------------------------------
+# .calibrateFromReportedSex
+# ---------------------------------------------------------------------------
+
+test_that(".calibrateFromReportedSex finds thresholds that separate clearly-bimodal signal", {
+  # 5 clear males (high ratio), 5 clear females (low ratio)
+  male_signal   <- c(500, 480, 520, 510, 490,   5,   4,   6,   5,   5)
+  female_signal <- c(5,     4,   6,   5,   5, 500, 480, 520, 510, 490)
+  reported_std  <- c("M","M","M","M","M","F","F","F","F","F")
+
+  result <- seq2sex:::.calibrateFromReportedSex(
+    male_signal, female_signal, reported_std, pseudocount = 1,
+    default_male = 1, default_female = 0.1
+  )
+
+  expect_equal(result$method, "reported_sex_calibration")
+  ratio <- (male_signal + 1) / (female_signal + 1)
+  called <- ifelse(ratio > result$male_threshold, "M",
+                    ifelse(ratio <= result$female_threshold, "F", "ambiguous"))
+  expect_true(all(called == reported_std))
+})
+
+test_that(".calibrateFromReportedSex returns NULL with too few known-sex replicates", {
+  result <- seq2sex:::.calibrateFromReportedSex(
+    male_signal = c(500, 5), female_signal = c(5, 500), reported_std = c("M", "F"),
+    pseudocount = 1, default_male = 1, default_female = 0.1
+  )
+  expect_null(result)
+})
+
+test_that(".calibrateFromReportedSex breaks ties toward the modality default", {
+  # Symmetric, well-separated signal -- many threshold pairs achieve zero
+  # mismatches, so the tie-break should prefer whichever is closest to
+  # the supplied default rather than an arbitrary one
+  male_signal   <- c(500, 500, 5, 5)
+  female_signal <- c(5, 5, 500, 500)
+  reported_std  <- c("M", "M", "F", "F")
+
+  result <- seq2sex:::.calibrateFromReportedSex(
+    male_signal, female_signal, reported_std, pseudocount = 1,
+    default_male = 1, default_female = 0.1
+  )
+
+  expect_equal(result$male_threshold, 1)
+  expect_equal(result$female_threshold, 0.1)
+})
+
+# ---------------------------------------------------------------------------
+# .calibrateFromValley
+# ---------------------------------------------------------------------------
+
+test_that(".calibrateFromValley finds a threshold pair separating a genuinely bimodal distribution", {
+  set.seed(1)
+  male_signal   <- c(rnorm(10, 500, 20), rnorm(10, 5, 1))
+  female_signal <- c(rnorm(10, 5, 1), rnorm(10, 500, 20))
+  male_signal   <- pmax(male_signal, 0.01)
+  female_signal <- pmax(female_signal, 0.01)
+
+  result <- seq2sex:::.calibrateFromValley(male_signal, female_signal, pseudocount = 1)
+
+  expect_equal(result$method, "valley")
+  expect_true(result$female_threshold < result$male_threshold)
+  # The valley should sit somewhere between the two true clusters, not
+  # off in one corner
+  expect_true(result$female_threshold > 0.1 && result$female_threshold < 10)
+  expect_true(result$male_threshold > 1 && result$male_threshold < 100)
+})
+
+test_that(".calibrateFromValley returns NULL for a single-sex (unimodal) distribution", {
+  set.seed(2)
+  # All replicates look female-like -- one mode only, no real second peak
+  male_signal   <- pmax(rnorm(15, 5, 1), 0.01)
+  female_signal <- pmax(rnorm(15, 500, 20), 0.01)
+
+  result <- seq2sex:::.calibrateFromValley(male_signal, female_signal, pseudocount = 1)
+
+  expect_null(result)
+})
+
+test_that(".calibrateFromValley returns NULL with too few replicates", {
+  result <- seq2sex:::.calibrateFromValley(c(500, 5, 500), c(5, 500, 5), pseudocount = 1)
+  expect_null(result)
+})
+
+# ---------------------------------------------------------------------------
+# .autoThresholds -- tier fall-through
+# ---------------------------------------------------------------------------
+
+test_that(".autoThresholds prefers reported-sex calibration when enough known sex is available", {
+  male_signal   <- c(500, 480, 520, 510, 5, 4, 6, 5)
+  female_signal <- c(5, 4, 6, 5, 500, 480, 520, 510)
+  reported_sex  <- c("M", "M", "M", "M", "F", "F", "F", "F")
+
+  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex, pseudocount = 1,
+                                      default_male = 1, default_female = 0.1)
+
+  expect_equal(result$method, "reported_sex_calibration")
+})
+
+test_that(".autoThresholds falls through to valley-finding without enough known reported sex", {
+  set.seed(3)
+  male_signal   <- c(rnorm(10, 500, 20), rnorm(10, 5, 1))
+  female_signal <- c(rnorm(10, 5, 1), rnorm(10, 500, 20))
+  male_signal   <- pmax(male_signal, 0.01)
+  female_signal <- pmax(female_signal, 0.01)
+
+  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex = NULL, pseudocount = 1,
+                                      default_male = 1, default_female = 0.1)
+
+  expect_equal(result$method, "valley")
+})
+
+test_that(".autoThresholds falls through to the modality default for a single-sex dataset with no reported sex", {
+  set.seed(4)
+  male_signal   <- pmax(rnorm(15, 5, 1), 0.01)
+  female_signal <- pmax(rnorm(15, 500, 20), 0.01)
+
+  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex = NULL, pseudocount = 1,
+                                      default_male = 1, default_female = 0.1)
+
+  expect_equal(result, list(male_threshold = 1, female_threshold = 0.1, method = "default"))
+})
+
+test_that(".autoThresholds falls through to the modality default for a single-sex dataset with all-one reported sex", {
+  set.seed(5)
+  male_signal   <- pmax(rnorm(15, 5, 1), 0.01)
+  female_signal <- pmax(rnorm(15, 500, 20), 0.01)
+  reported_sex  <- rep("F", 15)
+
+  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex, pseudocount = 1,
+                                      default_male = 1, default_female = 0.1)
+
+  expect_equal(result$method, "default")
+})
+
+test_that(".autoThresholds falls through to the modality default with too few replicates for anything", {
+  result <- seq2sex:::.autoThresholds(c(500, 5), c(5, 500), reported_sex = c("M", "F"), pseudocount = 1,
+                                      default_male = 1, default_female = 0.1)
+  expect_equal(result$method, "default")
+})
+
+# ---------------------------------------------------------------------------
+# predictSex() integration -- validation of the NULL/"auto"/numeric forms
+# ---------------------------------------------------------------------------
+
+test_that("predictSex errors when male_threshold is not NULL, 'auto', or numeric", {
+  counts <- makeTestCounts()
+  expect_error(
+    predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
+              replicate_labels = colnames(counts), male_threshold = "not_auto",
+              male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")),
+    "male_threshold must be NULL"
+  )
+})
+
+test_that("predictSex errors when one threshold is auto and the other is manual", {
+  counts <- makeTestCounts()
+  expect_error(
+    predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
+              replicate_labels = colnames(counts), male_threshold = "auto", female_threshold = 0.1,
+              male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")),
+    "mixing one automatic and one manual"
+  )
+})
+
+test_that("predictSex's manual thresholds are unaffected by the auto-calibration machinery", {
+  counts <- makeTestCounts()
+  output <- predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
+                       replicate_labels = colnames(counts), male_threshold = 2, female_threshold = 0.2,
+                       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"))
+
+  expect_equal(output$parameters$male_threshold, 2)
+  expect_equal(output$parameters$female_threshold, 0.2)
+  expect_equal(output$parameters$threshold_method, "manual")
+})
+
+test_that("predictSex's default (NULL) thresholds fall back to the modality default for a tiny fixture, recording that method", {
+  counts <- makeTestCounts()
+  output <- predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
+                       replicate_labels = colnames(counts),
+                       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"))
+
+  # makeTestCounts() has only 4 replicates -- too few for either
+  # calibration tier, so this should fall straight through to the same
+  # modality default predictSex() has always used
+  expect_equal(output$parameters$threshold_method, "default")
+  expect_equal(output$parameters$male_threshold, 1)
+  expect_equal(output$parameters$female_threshold, 0.1)
+})
+
+test_that("predictSex's explicit 'auto' string behaves the same as leaving thresholds at NULL", {
+  counts <- makeTestCounts()
+  output <- predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
+                       replicate_labels = colnames(counts),
+                       male_threshold = "auto", female_threshold = "auto",
+                       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"))
+
+  expect_equal(output$parameters$threshold_method, "default")
+})
+
+test_that("predictSex's auto-calibration recalibrates from real reported_sex-labeled RNA signal", {
+  # 8 replicates with clearly bimodal signal and a full reported_sex mix
+  # -- enough for the reported-sex calibration tier to actually kick in,
+  # via a real (mocked) predictSex() call end to end
+  testthat::local_mocked_bindings(
+    extractRNA = function(...) {
+      tibble::tibble(
+        replicate = paste0("s", 1:8),
+        male_signal   = c(500, 480, 520, 510, 5, 4, 6, 5),
+        female_signal = c(5, 4, 6, 5, 500, 480, 520, 510),
+        evidence_ok = TRUE
+      )
+    },
+    .package = "seq2sex"
+  )
+
+  reported <- c(M = "M", M2 = "M", M3 = "M", M4 = "M", F = "F", F2 = "F", F3 = "F", F4 = "F")
+  names(reported) <- paste0("s", 1:8)
+
+  output <- predictSex(verbose = FALSE, input = matrix(0, 1, 8, dimnames = list("g", paste0("s", 1:8))),
+                       modality = "RNA", species = "human",
+                       replicate_labels = paste0("s", 1:8), reported_sex = reported)
+
+  expect_equal(output$parameters$threshold_method, "reported_sex_calibration")
+  expect_true(all(!output$results$sex_mismatch))
+})
+
+# ---------------------------------------------------------------------------
+# .applyAutoThresholds -- rows that failed extraction entirely (batch
+# mode's error column) must keep their existing NA ratio/predicted_sex,
+# not get relabeled "insufficient_evidence" by the recalibration step
+# ---------------------------------------------------------------------------
+
+test_that(".applyAutoThresholds leaves failed rows' NA predicted_sex/ratio untouched", {
+  results <- tibble::tibble(
+    replicate = c("a", "b"),
+    male_signal = NA_real_, female_signal = NA_real_,
+    ratio = NA_real_, predicted_sex = NA_character_,
+    error = c("some extraction error", "another extraction error")
+  )
+
+  out <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 1,
+                                        default_male = 1, default_female = 0.1)
+
+  expect_true(all(is.na(out$results$predicted_sex)))
+  expect_true(all(is.na(out$results$ratio)))
+  expect_equal(out$method, "default")
+})
+
+test_that(".applyAutoThresholds classifies successful rows normally even when some rows in the same batch failed", {
+  results <- tibble::tibble(
+    replicate = c("a", "b", "c"),
+    male_signal = c(500, NA, 5), female_signal = c(5, NA, 500),
+    ratio = c(NA_real_, NA_real_, NA_real_),
+    predicted_sex = c(NA_character_, NA_character_, NA_character_),
+    error = c(NA_character_, "extraction failed", NA_character_)
+  )
+
+  out <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 1,
+                                        default_male = 1, default_female = 0.1)
+
+  expect_equal(out$results$predicted_sex[out$results$replicate == "a"], "M")
+  expect_equal(out$results$predicted_sex[out$results$replicate == "c"], "F")
+  expect_true(is.na(out$results$predicted_sex[out$results$replicate == "b"]))
+})
