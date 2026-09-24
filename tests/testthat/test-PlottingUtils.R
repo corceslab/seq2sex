@@ -40,8 +40,9 @@ test_that("seq2sexPalette returns the specific requested hex values", {
   pal <- seq2sexPalette()
 
   expect_equal(pal[["M"]], "#00B3EA")
-  expect_equal(pal[["F"]], "#FF7190")
+  expect_equal(pal[["F"]], "#FF4D73")
   expect_equal(pal[["insufficient_evidence"]], "#BBBBBB")
+  expect_equal(pal[["mismatch"]], "#FFB300")
 })
 
 # ---------------------------------------------------------------------------

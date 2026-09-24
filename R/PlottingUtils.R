@@ -151,10 +151,10 @@ seq2sexTheme <- function(color = "black",
 seq2sexPalette <- function() {
   c(
     "M"                     = "#00B3EA",
-    "F"                     = "#FF7190",
+    "F"                     = "#FF4D73",
     "ambiguous"             = "#C9A0DC",
     "insufficient_evidence" = "#BBBBBB",
-    "mismatch"              = "#FF9F1C"
+    "mismatch"              = "#FFB300"
   )
 }
 
@@ -395,11 +395,11 @@ plotMarkerGenes <- function(object,
   }
 
   p <- ggplot2::ggplot(cpm_long, mapping) +
-    ggbeeswarm::geom_beeswarm(shape = 21, size = 2.4, stroke = 0.6, color = "grey30",
+    ggbeeswarm::geom_beeswarm(shape = 21, size = 2.4, stroke = 0.6, color = "black",
                                corral = "random", corral.width = 0.7) +
     ggplot2::facet_wrap(~gene, scales = "free_y") +
     seq2sexTheme() +
-    ggplot2::scale_fill_manual(values = seq2sexPalette(), na.value = "grey70") +
+    ggplot2::scale_fill_manual(values = seq2sexPalette(), na.value = "#BBBBBB") +
     ggplot2::labs(
       x = if (has_reported) "Reported sex" else NULL,
       y = if (log_transform) "Log1p CPM" else "CPM",
@@ -533,7 +533,7 @@ plotSexRatio <- function(results,
     ggplot2::geom_histogram(bins = bins, position = "stack") +
     ggplot2::geom_vline(xintercept = vlines, linetype = "dashed") +
     seq2sexTheme() +
-    ggplot2::scale_fill_manual(values = seq2sexPalette(), na.value = "grey70") +
+    ggplot2::scale_fill_manual(values = seq2sexPalette(), na.value = "#BBBBBB") +
     ggplot2::labs(
       x = if (log_scale) "Log10(male-associated / female-associated signal ratio)" else "Male-associated / female-associated signal ratio",
       y = "Count",
@@ -624,9 +624,9 @@ plotSexSignal <- function(results,
 
   ggplot2::ggplot(results, ggplot2::aes(x = plot_x, y = plot_y, fill = plot_category)) +
     ggplot2::geom_abline(intercept = thresholds$intercept, slope = thresholds$slope, linetype = "dashed") +
-    ggplot2::geom_point(shape = 21, size = 2.6, color = "grey30", stroke = 0.6) +
+    ggplot2::geom_point(shape = 21, size = 2.6, color = "black", stroke = 0.6) +
     seq2sexTheme() +
-    ggplot2::scale_fill_manual(values = seq2sexPalette(), na.value = "grey70") +
+    ggplot2::scale_fill_manual(values = seq2sexPalette(), na.value = "#BBBBBB") +
     ggplot2::labs(
       x = if (log_scale) "Log10(female-associated signal)" else "Female-associated signal",
       y = if (log_scale) "Log10(male-associated signal)" else "Male-associated signal",
