@@ -46,8 +46,60 @@ test_that(".calibrateFromReportedSex breaks ties toward the modality default", {
 })
 
 # ---------------------------------------------------------------------------
-# .calibrateFromValley
+# .anchorToGap
 # ---------------------------------------------------------------------------
+
+test_that(".anchorToGap finds the midpoint (in log10 space) of the nearest real gap", {
+  # Values at 1 and 100 -- the only real gap is between them, regardless
+  # of where threshold starts within it
+  result <- seq2sex:::.anchorToGap(ratio = c(1, 100), threshold = 5)
+  expect_equal(result, 10^((log10(1) + log10(100)) / 2))
+})
+
+test_that(".anchorToGap anchors to the NEAREST gap, not just any gap, when there are several", {
+  # Three clusters: near 1, near 10, near 1000. A threshold sitting just
+  # above 10 should anchor to the gap between 10 and 1000, not the one
+  # between 1 and 10 -- it's on the wrong side of that one entirely.
+  result <- seq2sex:::.anchorToGap(ratio = c(1, 1, 10, 10, 1000, 1000), threshold = 11)
+  expect_equal(result, 10^((log10(10) + log10(1000)) / 2))
+})
+
+test_that(".anchorToGap falls back to the input threshold when nothing exists on one side", {
+  # Nothing in the data is above 1000
+  result <- seq2sex:::.anchorToGap(ratio = c(1, 5, 10), threshold = 1000)
+  expect_equal(result, 1000)
+})
+
+# ---------------------------------------------------------------------------
+# .calibrateFromReportedSex + gap-anchoring together
+# ---------------------------------------------------------------------------
+
+test_that(".calibrateFromReportedSex anchors the threshold to the real cluster edge, not just past the outlier", {
+  # Same shape as the outlier test above, but with the male cluster much
+  # further away (ratio ~500) -- a threshold that just barely clears the
+  # outlier (ratio ~2.67) would sit nowhere near where real male signal
+  # actually begins. This confirms it lands out near the real cluster
+  # instead of hugging the one hard case.
+  male_signal   <- c(rep(5, 10), rep(50000, 10), 15)
+  female_signal <- c(rep(500, 10), rep(5, 10), 5)
+  reported_std  <- c(rep("F", 10), rep("M", 10), "F")
+
+  result <- seq2sex:::.calibrateFromReportedSex(
+    male_signal, female_signal, reported_std, pseudocount = 1,
+    default_male = 0.5, default_female = 0.1
+  )
+
+  outlier_ratio <- (15 + 1) / (5 + 1)
+  m_cluster_ratio <- (50000 + 1) / (5 + 1)
+
+  # Still correctly ambiguous, not swept into the male cluster
+  expect_true(outlier_ratio <= result$male_threshold)
+  # But no longer sitting right on top of the outlier either -- roughly
+  # midway (in log space) to where the real male cluster begins, not
+  # just barely past it
+  expect_true(result$male_threshold > outlier_ratio * 2)
+  expect_true(result$male_threshold < m_cluster_ratio / 2)
+})
 
 test_that(".calibrateFromValley finds a threshold pair separating a genuinely bimodal distribution", {
   set.seed(1)

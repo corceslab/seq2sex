@@ -54,12 +54,22 @@
 # widening the ambiguous zone around a genuinely hard-to-call point over
 # confidently guessing wrong, rather than treating both outcomes as
 # equally bad. Ties are broken toward whichever candidate is closest to
-# the modality default, so calibration doesn't drift arbitrarily when
-# multiple threshold pairs score equally well. Returns NULL (falls
-# through to the next tier) if there isn't enough known-sex data to
-# calibrate against at all -- this function doesn't repeat the
-# n_known_m/n_known_f gate its caller already applied, but does still
-# guard against an unusably small absolute sample size.
+# the modality default, giving a starting point for the anchoring step
+# below. Returns NULL (falls through to the next tier) if there isn't
+# enough known-sex data to calibrate against at all -- this function
+# doesn't repeat the n_known_m/n_known_f gate its caller already applied,
+# but does still guard against an unusably small absolute sample size.
+#
+# The grid search alone only ever looks at known-labeled replicates, so
+# it has no sense of where the real (possibly unlabeled) data actually
+# sits -- it can leave a threshold sitting right on top of a hard case
+# instead of out at the edge of where a real cluster begins, or drift
+# outward past a labeled point's own cluster for no real benefit. The
+# anchoring step below corrects both: it uses the known labels only to
+# decide which side of the boundary is which, then re-places the exact
+# boundary value using the FULL ratio distribution (labeled and
+# unlabeled together), at the midpoint of whichever real gap in the data
+# is nearest to the grid-search's answer.
 
 .calibrateFromReportedSex <- function(male_signal, female_signal, reported_std, pseudocount,
                                       default_male, default_female,
@@ -71,7 +81,8 @@
   male_candidates <- seq(0.2, 5, by = 0.1)
   female_candidates <- seq(0.05, 2, by = 0.05)
 
-  best <- NULL
+  grid_male <- NULL
+  grid_female <- NULL
   best_score <- Inf
   best_dist <- Inf
   for (mt in male_candidates) {
@@ -92,11 +103,43 @@
       if (score < best_score || (score == best_score && dist < best_dist)) {
         best_score <- score
         best_dist <- dist
-        best <- list(male_threshold = mt, female_threshold = ft, method = "reported_sex_calibration")
+        grid_male <- mt
+        grid_female <- ft
       }
     }
   }
-  best
+  if (is.null(grid_male)) return(NULL)
+
+  anchored_male <- .anchorToGap(ratio, grid_male)
+  anchored_female <- .anchorToGap(ratio, grid_female)
+
+  # Guard against the anchoring step pushing the two thresholds past
+  # each other -- falls back to the grid-search values in that (very
+  # unlikely) case rather than returning an invalid (female >= male) pair.
+  if (anchored_female < anchored_male) {
+    male_threshold <- anchored_male
+    female_threshold <- anchored_female
+  } else {
+    male_threshold <- grid_male
+    female_threshold <- grid_female
+  }
+
+  list(male_threshold = male_threshold, female_threshold = female_threshold,
+       method = "reported_sex_calibration")
+}
+
+# Re-places a grid-chosen threshold at the midpoint (in log10 space) of
+# the real gap in `ratio` nearest to it: the nearest value strictly
+# above `threshold`, and the nearest value at or below it. Falls back to
+# `threshold` unchanged if either side has no real data to anchor to
+# (e.g. nothing in the dataset actually falls above/below it).
+
+.anchorToGap <- function(ratio, threshold) {
+  ratio <- ratio[is.finite(ratio) & ratio > 0]
+  above <- suppressWarnings(min(ratio[ratio > threshold]))
+  at_or_below <- suppressWarnings(max(ratio[ratio <= threshold]))
+  if (!is.finite(above) || !is.finite(at_or_below)) return(threshold)
+  10^((log10(above) + log10(at_or_below)) / 2)
 }
 
 # Tier 2: find the valley between two modes in log10(ratio) ---------------------------
