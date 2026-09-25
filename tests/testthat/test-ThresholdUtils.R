@@ -263,3 +263,38 @@ test_that(".applyAutoThresholds classifies successful rows normally even when so
   expect_equal(out$results$predicted_sex[out$results$replicate == "c"], "F")
   expect_true(is.na(out$results$predicted_sex[out$results$replicate == "b"]))
 })
+
+# ---------------------------------------------------------------------------
+# .calibrateFromReportedSex -- an isolated outlier sitting in the gap
+# between two clean clusters should be absorbed into "ambiguous", not
+# forced into a confident (and wrong) call just because it happens to
+# sit slightly closer to one threshold than the other
+# ---------------------------------------------------------------------------
+
+test_that(".calibrateFromReportedSex widens the ambiguous zone around a genuine outlier rather than guessing wrong", {
+  # Two clean, well-separated clusters (10 female-like, 10 male-like),
+  # plus one isolated point sitting alone in the gap between them --
+  # reported F, but with signal that looks intermediate, not confidently
+  # female. A calibration that just minimizes raw disagreement has no
+  # reason to prefer calling this one "ambiguous" over "M"; this checks
+  # that it does anyway.
+  male_signal   <- c(rep(5, 10), rep(500, 10), 15)
+  female_signal <- c(rep(500, 10), rep(5, 10), 5)
+  reported_std  <- c(rep("F", 10), rep("M", 10), "F")
+
+  result <- seq2sex:::.calibrateFromReportedSex(
+    male_signal, female_signal, reported_std, pseudocount = 1,
+    default_male = 0.5, default_female = 0.1
+  )
+
+  outlier_ratio <- (15 + 1) / (5 + 1)
+  expect_true(outlier_ratio <= result$male_threshold)
+  expect_true(outlier_ratio > result$female_threshold)
+
+  # And the two clean clusters are still called correctly -- this isn't
+  # just trivially widening the ambiguous zone to cover everything
+  called <- ifelse((male_signal + 1) / (female_signal + 1) > result$male_threshold, "M",
+                    ifelse((male_signal + 1) / (female_signal + 1) <= result$female_threshold, "F", "ambiguous"))
+  expect_true(all(called[1:10] == "F"))
+  expect_true(all(called[11:20] == "M"))
+})

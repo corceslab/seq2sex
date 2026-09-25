@@ -47,17 +47,23 @@
 
 # Tier 1: grid-search thresholds against known reported sex ---------------------------
 #
-# Minimizes mismatches against replicates with a known M/F reported sex;
-# ties are broken toward whichever candidate is closest to the modality
-# default, so calibration doesn't drift arbitrarily when multiple
-# threshold pairs score equally well. Returns NULL (falls through to the
-# next tier) if there isn't enough known-sex data to calibrate against at
-# all -- this function doesn't repeat the n_known_m/n_known_f gate its
-# caller already applied, but does still guard against an unusably small
-# absolute sample size.
+# Minimizes a weighted penalty against replicates with a known M/F
+# reported sex: a confident wrong call (predicted M when reported F, or
+# vice versa) costs a full point, while an ambiguous call on the same
+# sample costs much less (ambiguous_penalty) -- so the search prefers
+# widening the ambiguous zone around a genuinely hard-to-call point over
+# confidently guessing wrong, rather than treating both outcomes as
+# equally bad. Ties are broken toward whichever candidate is closest to
+# the modality default, so calibration doesn't drift arbitrarily when
+# multiple threshold pairs score equally well. Returns NULL (falls
+# through to the next tier) if there isn't enough known-sex data to
+# calibrate against at all -- this function doesn't repeat the
+# n_known_m/n_known_f gate its caller already applied, but does still
+# guard against an unusably small absolute sample size.
 
 .calibrateFromReportedSex <- function(male_signal, female_signal, reported_std, pseudocount,
-                                      default_male, default_female) {
+                                      default_male, default_female,
+                                      ambiguous_penalty = 0.25) {
   ratio <- (male_signal + pseudocount) / (female_signal + pseudocount)
   known <- !is.na(reported_std) & reported_std %in% c("M", "F") & !is.na(ratio)
   if (sum(known) < 4) return(NULL)
@@ -66,16 +72,25 @@
   female_candidates <- seq(0.05, 2, by = 0.05)
 
   best <- NULL
-  best_n_mismatch <- Inf
+  best_score <- Inf
   best_dist <- Inf
   for (mt in male_candidates) {
     for (ft in female_candidates) {
       if (ft >= mt) next
       called <- ifelse(ratio[known] > mt, "M", ifelse(ratio[known] <= ft, "F", "ambiguous"))
-      n_mismatch <- sum(called != reported_std[known])
+      # A confident wrong call (predicted M when reported F, or vice
+      # versa) is a much worse outcome than an ambiguous call on the
+      # same sample -- scored accordingly, rather than counting both as
+      # one equally-bad "mismatch". Without this distinction, the
+      # optimizer has no incentive to widen the ambiguous zone around a
+      # genuinely hard-to-call point instead of just guessing.
+      wrong <- (called == "M" & reported_std[known] == "F") |
+        (called == "F" & reported_std[known] == "M")
+      ambiguous <- called == "ambiguous"
+      score <- sum(wrong) + ambiguous_penalty * sum(ambiguous)
       dist <- abs(mt - default_male) + abs(ft - default_female)
-      if (n_mismatch < best_n_mismatch || (n_mismatch == best_n_mismatch && dist < best_dist)) {
-        best_n_mismatch <- n_mismatch
+      if (score < best_score || (score == best_score && dist < best_dist)) {
+        best_score <- score
         best_dist <- dist
         best <- list(male_threshold = mt, female_threshold = ft, method = "reported_sex_calibration")
       }
