@@ -277,6 +277,68 @@ test_that(".mismatchSubtitleLines returns one line per sample when multiple are 
   expect_equal(lines, c("a: F (reported), M (predicted)", "b: M (reported), F (predicted)"))
 })
 
+test_that(".mismatchSubtitleLines still lists individually at exactly the summarize threshold", {
+  # summarize_threshold defaults to 10 -- exactly 10 flagged rows should
+  # NOT trigger summarizing (only strictly more than 10 should)
+  df <- data.frame(
+    replicate = paste0("r", 1:10),
+    reported_sex = rep("F", 10),
+    predicted_sex = rep("M", 10),
+    mismatch = rep(TRUE, 10)
+  )
+
+  lines <- seq2sex:::.mismatchSubtitleLines(df)
+
+  expect_length(lines, 10)
+  expect_true(all(grepl("^r[0-9]+: F \\(reported\\), M \\(predicted\\)$", lines)))
+})
+
+test_that(".mismatchSubtitleLines summarizes by (reported, predicted) combination past the threshold", {
+  df <- data.frame(
+    replicate = paste0("r", 1:11),
+    reported_sex = rep("F", 11),
+    predicted_sex = rep("M", 11),
+    mismatch = rep(TRUE, 11)
+  )
+
+  lines <- seq2sex:::.mismatchSubtitleLines(df)
+
+  expect_equal(lines, "11 replicates: F (reported), M (predicted)")
+})
+
+test_that(".mismatchSubtitleLines summarizes multiple combinations, sorted by count descending", {
+  # 8 F-reported-as-M, 3 M-reported-as-F, 1 M-reported-as-ambiguous --
+  # 12 total, past the threshold. The most common combination should
+  # come first.
+  df <- data.frame(
+    replicate = paste0("r", 1:12),
+    reported_sex = c(rep("F", 8), rep("M", 3), "M"),
+    predicted_sex = c(rep("M", 8), rep("F", 3), "ambiguous"),
+    mismatch = rep(TRUE, 12)
+  )
+
+  lines <- seq2sex:::.mismatchSubtitleLines(df)
+
+  expect_equal(lines, c(
+    "8 replicates: F (reported), M (predicted)",
+    "3 replicates: M (reported), F (predicted)",
+    "1 replicates: M (reported), ambiguous (predicted)"
+  ))
+})
+
+test_that(".mismatchSubtitleLines's summarize_threshold is adjustable", {
+  df <- data.frame(
+    replicate = paste0("r", 1:5),
+    reported_sex = rep("F", 5),
+    predicted_sex = rep("M", 5),
+    mismatch = rep(TRUE, 5)
+  )
+
+  lines <- seq2sex:::.mismatchSubtitleLines(df, summarize_threshold = 3)
+
+  expect_equal(lines, "5 replicates: F (reported), M (predicted)")
+})
+
 # ---------------------------------------------------------------------------
 # plotMarkerGenes
 # ---------------------------------------------------------------------------

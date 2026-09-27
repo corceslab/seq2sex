@@ -40,12 +40,25 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 # Build mismatch subtitle lines ---------------------------
 #
-# One "replicate: X (reported), Y (predicted)" line per flagged row in df.
-# Returns NULL if nothing is flagged.
+# One "replicate: X (reported), Y (predicted)" line per flagged row in df,
+# UNLESS more than summarize_threshold rows are flagged -- past that, the
+# subtitle would grow without bound as a dataset gets larger, so it
+# collapses instead to one line per (reported, predicted) combination,
+# with a count ("11 replicates: M (reported), F (predicted)"), sorted
+# with the most common combination first. Returns NULL if nothing is
+# flagged.
 
-.mismatchSubtitleLines <- function(df) {
+.mismatchSubtitleLines <- function(df, summarize_threshold = 10) {
   flagged <- df[which(df$mismatch), , drop = FALSE]
   if (nrow(flagged) == 0) return(NULL)
+
+  if (nrow(flagged) > summarize_threshold) {
+    grouped <- dplyr::count(flagged, reported_sex, predicted_sex, name = "n")
+    grouped <- grouped[order(-grouped$n), ]
+    return(paste0(grouped$n, " replicates: ", grouped$reported_sex, " (reported), ",
+                  grouped$predicted_sex, " (predicted)"))
+  }
+
   paste0(flagged$replicate, ": ", flagged$reported_sex, " (reported), ",
          flagged$predicted_sex, " (predicted)")
 }
