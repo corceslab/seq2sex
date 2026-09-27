@@ -144,6 +144,16 @@ test_that(".mismatchCategory falls back to predicted sex alone when reported is 
   expect_equal(cat, c("M", "F", "ambiguous"))
 })
 
+test_that(".mismatchCategory treats an unrecognized reported sex as missing, mixed with real M/F labels", {
+  # An "unknown"-labeled replicate shouldn't get colored as a mismatch
+  # just because "unknown" != the predicted category -- it should fall
+  # back to predicted sex alone, same as if reported_sex were NA for
+  # that one replicate.
+  cat <- seq2sex:::.mismatchCategory(predicted = c("M", "F", "M"),
+                                     reported = c("male", "unknown", "female"))
+  expect_equal(cat, c("M", "F", "mismatch"))
+})
+
 # ---------------------------------------------------------------------------
 # .isSexMismatch (shared internal helper) -- decoupled from
 # .mismatchCategory() above: this is TRUE for ambiguous/insufficient_evidence
@@ -180,6 +190,12 @@ test_that(".isSexMismatch is NA when reported is NULL", {
 test_that(".isSexMismatch normalizes lenient reported spellings (male/female)", {
   result <- seq2sex:::.isSexMismatch(predicted = c("M", "F"), reported = c("male", "female"))
   expect_equal(result, c(FALSE, FALSE))
+})
+
+test_that(".isSexMismatch is NA for an unrecognized reported sex, mixed with real M/F labels", {
+  result <- seq2sex:::.isSexMismatch(predicted = c("M", "F", "M"),
+                                     reported = c("male", "unknown", "female"))
+  expect_equal(result, c(FALSE, NA, TRUE))
 })
 
 # ---------------------------------------------------------------------------

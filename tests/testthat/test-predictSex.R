@@ -567,6 +567,60 @@ test_that(".addSexMismatch marks ambiguous/insufficient_evidence calls as mismat
 })
 
 # ---------------------------------------------------------------------------
+# .standardizeReportedSex -- shared helper; an unrecognized reported_sex
+# value (an explicit "unknown"/"not reported" category, a blank string,
+# etc.) must be treated as missing (NA), not as some other known sex
+# ---------------------------------------------------------------------------
+
+test_that(".standardizeReportedSex recognizes M/F, case-insensitively and by first letter", {
+  result <- seq2sex:::.standardizeReportedSex(c("M", "female", "F", "Male", "m", "f"))
+  expect_equal(result, c("M", "F", "F", "M", "M", "F"))
+})
+
+test_that(".standardizeReportedSex converts anything not recognizably M/F to NA", {
+  result <- seq2sex:::.standardizeReportedSex(c("unknown", "not reported", "", "U", NA, "other"))
+  expect_true(all(is.na(result)))
+})
+
+test_that(".addSexMismatch treats an unrecognized reported_sex value as missing, not as a mismatch", {
+  output <- tibble::tibble(replicate = c("a", "b", "c"), predicted_sex = c("M", "F", "M"))
+
+  out2 <- seq2sex:::.addSexMismatch(output, input = NULL, modality = "ATAC",
+                                     reported_sex = c("M", "unknown", "F"))
+
+  # The raw label is preserved in reported_sex itself...
+  expect_equal(out2$reported_sex, c("M", "unknown", "F"))
+  # ...but sex_mismatch treats "unknown" the same as if it were never
+  # reported at all -- NA, not a mismatch just because "unknown" != "M"/"F"
+  expect_equal(out2$sex_mismatch, c(FALSE, NA, TRUE))
+})
+
+test_that("predictSex reports how many replicates had an unrecognized reported_sex", {
+  counts <- makeTestCounts()
+
+  expect_message(
+    predictSex(input = counts, modality = "RNA", species = "human",
+              replicate_labels = colnames(counts),
+              reported_sex = c("M", "unknown", "F", "F"),
+              male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")),
+    "Reported sex was not recognized as male or female for 1 of 4 replicate\\(s\\)"
+  )
+})
+
+test_that("predictSex does not emit the unrecognized-reported-sex message when everything is recognized", {
+  counts <- makeTestCounts()
+
+  msgs <- testthat::capture_messages(
+    predictSex(input = counts, modality = "RNA", species = "human",
+              replicate_labels = colnames(counts),
+              reported_sex = c("M", "M", "F", "F"),
+              male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"))
+  )
+
+  expect_false(any(grepl("not recognized", msgs)))
+})
+
+# ---------------------------------------------------------------------------
 # predictSex() batch mode (ATAC/WGS with a vector input)
 # ---------------------------------------------------------------------------
 #

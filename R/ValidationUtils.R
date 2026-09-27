@@ -90,6 +90,23 @@
   unname(per_replicate[replicate_order])
 }
 
+# Standardize a reported_sex vector to "M"/"F"/NA ---------------------------
+#
+# Matched loosely (first letter, case-insensitive) -- but critically,
+# anything that ISN'T recognizably "M" or "F" after that (an explicit
+# "unknown"/"not reported" category, a blank string, or a genuine NA)
+# becomes NA here, not left as some other letter. Every place that
+# compares a predicted sex against a reported one uses this, so an
+# unrecognized reported_sex value is consistently treated as missing --
+# never as a known-but-different sex, which would otherwise show up as a
+# spurious mismatch.
+
+.standardizeReportedSex <- function(reported_sex) {
+  std <- toupper(substr(as.character(reported_sex), 1, 1))
+  std[!std %in% c("M", "F")] <- NA_character_
+  std
+}
+
 # Warn when a supplied parameter won't actually be used ---------------------------
 #
 # Called at the point where a parameter's provided value is known to be

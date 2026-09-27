@@ -15,7 +15,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
   n <- max(length(predicted), length(reported), 0)
   if (is.null(predicted)) predicted <- rep(NA_character_, n)
   if (is.null(reported))  reported  <- rep(NA_character_, n)
-  reported_std <- toupper(substr(reported, 1, 1))
+  reported_std <- .standardizeReportedSex(reported)
 
   dplyr::case_when(
     is.na(predicted) & !is.na(reported_std) ~ reported_std,
@@ -34,7 +34,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 .isSexMismatch <- function(predicted, reported) {
   if (is.null(reported)) return(rep(NA, length(predicted)))
-  reported_std <- toupper(substr(reported, 1, 1))
+  reported_std <- .standardizeReportedSex(reported)
   ifelse(is.na(reported_std), NA, predicted != reported_std)
 }
 
@@ -297,7 +297,7 @@ plotMarkerGenes <- function(object,
   cpm_long$plot_value <- if (log_transform) log1p(cpm_long$cpm) else cpm_long$cpm
 
   if (!is.null(reported_sex)) {
-    reported_sex <- toupper(substr(reported_sex, 1, 1))
+    reported_sex <- .standardizeReportedSex(reported_sex)
     cpm_long <- .joinReplicateVector(cpm_long, reported_sex, "reported_sex")
   }
   if (!is.null(predicted_sex)) {
@@ -380,7 +380,7 @@ plotMarkerGenes <- function(object,
     stop("Package 'ggbeeswarm' is required for plot_type = 'dotplot' (install.packages('ggbeeswarm'))", call. = FALSE)
   }
 
-  cpm_long$x_group <- if (has_reported) toupper(substr(cpm_long$reported_sex, 1, 1)) else "All replicates"
+  cpm_long$x_group <- if (has_reported) .standardizeReportedSex(cpm_long$reported_sex) else "All replicates"
 
   # Reordered once, here, before either layer below is built -- both the
   # point layer and the ggrepel label layer read the same cpm_long, so
@@ -507,7 +507,7 @@ plotSexRatio <- function(results,
 
   has_reported <- "reported_sex" %in% names(results)
   if (has_reported) {
-    results$reported_sex <- toupper(substr(results$reported_sex, 1, 1))
+    results$reported_sex <- .standardizeReportedSex(results$reported_sex)
   }
   results$plot_category <- .mismatchCategory(
     results$predicted_sex,
@@ -588,7 +588,7 @@ plotSexSignal <- function(results,
 
   has_reported <- "reported_sex" %in% names(results)
   if (has_reported) {
-    results$reported_sex <- toupper(substr(results$reported_sex, 1, 1))
+    results$reported_sex <- .standardizeReportedSex(results$reported_sex)
   }
   results$plot_category <- .mismatchCategory(
     results$predicted_sex,

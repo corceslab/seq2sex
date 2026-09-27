@@ -191,6 +191,23 @@ test_that(".autoThresholds falls through to the modality default with too few re
   expect_equal(result$method, "default")
 })
 
+test_that(".autoThresholds does not count an unrecognized reported_sex label toward the known-sex minimum", {
+  # Only 1 real M and 1 real F -- below min_known_per_class (2) -- plus
+  # one "unknown"-labeled replicate that must NOT be miscounted as a
+  # second known label of either class (which would wrongly let
+  # calibration proceed with too little real ground truth). Kept under
+  # min_replicates_for_valley (6) too, so tier 2 can't confound this
+  # specific check.
+  male_signal   <- c(500, 5, 50)
+  female_signal <- c(5, 500, 50)
+  reported_sex  <- c("M", "F", "unknown")
+
+  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex, pseudocount = 1,
+                                      default_male = 1, default_female = 0.1)
+
+  expect_equal(result$method, "default")
+})
+
 # ---------------------------------------------------------------------------
 # predictSex() integration -- validation of the NULL/"auto"/numeric forms
 # ---------------------------------------------------------------------------
@@ -316,7 +333,30 @@ test_that(".applyAutoThresholds classifies successful rows normally even when so
   expect_true(is.na(out$results$predicted_sex[out$results$replicate == "b"]))
 })
 
-# ---------------------------------------------------------------------------
+test_that(".applyAutoThresholds re-derives sex_mismatch as NA for an unrecognized reported_sex, not a mismatch", {
+  results <- tibble::tibble(
+    replicate = c("a", "b", "c", "d"),
+    male_signal   = c(500, 480, 5, 4),
+    female_signal = c(5, 4, 500, 480),
+    ratio = NA_real_, predicted_sex = NA_character_,
+    reported_sex = c("M", "unknown", "F", "M")
+  )
+
+  out <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 1,
+                                        default_male = 1, default_female = 0.1)
+
+  # "b" is masked as unrecognized here to isolate the specific claim: an
+  # unrecognized label -> NA, not a mismatch, regardless of what the
+  # underlying signal would have called. "d" is a genuine mismatch
+  # (signal looks female, but reported male) kept alongside it to
+  # confirm real mismatches still get flagged correctly -- this isn't
+  # just suppressing sex_mismatch across the board.
+  expect_true(is.na(out$results$sex_mismatch[out$results$replicate == "b"]))
+  expect_false(out$results$sex_mismatch[out$results$replicate == "a"])
+  expect_false(out$results$sex_mismatch[out$results$replicate == "c"])
+  expect_true(out$results$sex_mismatch[out$results$replicate == "d"])
+})
+
 # .calibrateFromReportedSex -- an isolated outlier sitting in the gap
 # between two clean clusters should be absorbed into "ambiguous", not
 # forced into a confident (and wrong) call just because it happens to

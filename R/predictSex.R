@@ -292,6 +292,9 @@ predictSex <- function(input,
     parameters$male_threshold <- if (auto_threshold) calibration$male_threshold else male_threshold
     parameters$female_threshold <- if (auto_threshold) calibration$female_threshold else female_threshold
     parameters$threshold_method <- calibration$method
+    if ("reported_sex" %in% names(calibration$results)) {
+      .reportUnrecognizedReportedSex(calibration$results$reported_sex, verbose)
+    }
     if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Done.")
     return(list(results = calibration$results, parameters = parameters))
   }
@@ -356,6 +359,9 @@ predictSex <- function(input,
   parameters$male_threshold <- if (auto_threshold) calibration$male_threshold else male_threshold
   parameters$female_threshold <- if (auto_threshold) calibration$female_threshold else female_threshold
   parameters$threshold_method <- calibration$method
+  if ("reported_sex" %in% names(calibration$results)) {
+    .reportUnrecognizedReportedSex(calibration$results$reported_sex, verbose)
+  }
   
   list(results = calibration$results, parameters = parameters)
 }
@@ -487,12 +493,32 @@ predictSex <- function(input,
   }
   
   output$reported_sex <- resolved
-  reported_std <- toupper(substr(resolved, 1, 1))
+  reported_std <- .standardizeReportedSex(resolved)
   output$sex_mismatch <- dplyr::case_when(
     is.na(reported_std) ~ NA,
     TRUE ~ output$predicted_sex != reported_std
   )
   output
+}
+
+# Reports how many replicates had a reported_sex value that didn't
+# standardize to "M"/"F" -- an explicit "unknown"/"not reported" category,
+# a blank string, or a genuine NA all count the same way here, since all
+# of them get treated identically as missing from this point on (see
+# .standardizeReportedSex() in ValidationUtils.R). Called once on the
+# final assembled results (both single-input and batch mode go through
+# this same point), not per-file inside a batch, which would otherwise
+# fragment this into a repeated, noisy message across many files.
+
+.reportUnrecognizedReportedSex <- function(reported_sex, verbose) {
+  if (!verbose || is.null(reported_sex)) return(invisible(NULL))
+  n_unrecognized <- sum(is.na(.standardizeReportedSex(reported_sex)))
+  if (n_unrecognized > 0) {
+    message(format(Sys.time(), "%Y-%m-%d %X"), " : Reported sex was not recognized as male or ",
+            "female for ", n_unrecognized, " of ", length(reported_sex),
+            " replicate(s), treated as missing.")
+  }
+  invisible(NULL)
 }
 
 # Splices user-supplied female_markers/male_markers into a getSexMarkers()

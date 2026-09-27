@@ -21,7 +21,7 @@
                             min_known_per_class = 2,
                             min_replicates_for_valley = 6) {
   reported_std <- if (!is.null(reported_sex)) {
-    toupper(substr(as.character(reported_sex), 1, 1))
+    .standardizeReportedSex(reported_sex)
   } else {
     NULL
   }
@@ -227,7 +227,7 @@
     results$predicted_sex <- new_predicted
 
     if (!is.null(reported)) {
-      reported_std <- toupper(substr(reported, 1, 1))
+      reported_std <- .standardizeReportedSex(reported)
       new_mismatch <- if ("sex_mismatch" %in% names(results)) results$sex_mismatch else rep(NA, nrow(results))
       new_mismatch[!failed] <- dplyr::case_when(
         is.na(reported_std[!failed]) ~ NA,
