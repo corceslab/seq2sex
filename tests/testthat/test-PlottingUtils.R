@@ -924,9 +924,11 @@ test_that("plotSexSignal log-scales both axes by default", {
 
   p <- plotSexSignal(results)
 
-  # See note above -- compare (x, y) pairs as a set, not positionally
+  # See note above -- compare (x, y) pairs as a set, not positionally.
+  # +1 is the default pseudocount (classifySex() output has no
+  # parameters$pseudocount to pull from, so it falls back to the default)
   expect_setequal(paste(p$data$plot_x, p$data$plot_y),
-                   paste(log10(results$female_signal), log10(results$male_signal)))
+                   paste(log10(results$female_signal + 1), log10(results$male_signal + 1)))
 })
 
 test_that("plotSexSignal errors clearly when required columns are missing", {
@@ -1128,4 +1130,32 @@ test_that("plotSexSignal pulls thresholds from a predictSex()-shaped list's para
   geom_classes <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
   abline_layer <- p$layers[[which(geom_classes == "GeomAbline")]]
   expect_equal(sort(abline_layer$data$intercept), sort(log10(c(0.5, 0.3))))
+})
+
+test_that("plotSexSignal keeps a zero-signal replicate visible instead of dropping it via log10(0) = -Inf", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  # A replicate with EXACTLY zero female-associated signal -- without a
+  # pseudocount added before logging, log10(0) is -Inf, which ggplot2
+  # silently drops from the plot entirely (not shown as an out-of-range
+  # point, just gone, with no visible sign anything was omitted).
+  results <- classifySex(male_signal = c(500, 5), female_signal = c(5, 0))
+
+  p <- plotSexSignal(results)
+
+  expect_true(all(is.finite(p$data$plot_x)))
+  expect_true(all(is.finite(p$data$plot_y)))
+  expect_equal(nrow(p$data), 2)
+})
+
+test_that("plotSexSignal pulls pseudocount from a predictSex()-shaped list's parameters", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results_df <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500), pseudocount = 5)
+  output <- list(results = results_df, parameters = list(pseudocount = 5))
+
+  p <- plotSexSignal(output)
+
+  expect_setequal(paste(p$data$plot_x, p$data$plot_y),
+                   paste(log10(results_df$female_signal + 5), log10(results_df$male_signal + 5)))
 })

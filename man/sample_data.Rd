@@ -5,7 +5,7 @@
 \alias{sample_data}
 \title{Sample dataset: sample_data}
 \format{
-A Seurat object with 9 features across 1000 cells:
+A Seurat object with 9 features across 1300 cells:
 \describe{
 \item{counts}{Count matrix}
 \item{meta.data}{Metadata columns: replicate, reported_sex}

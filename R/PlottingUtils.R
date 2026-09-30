@@ -450,25 +450,31 @@ plotMarkerGenes <- function(object,
 #
 # Accepts either predictSex()'s list (results + parameters) or a plain
 # results tibble (e.g. classifySex() output). male_threshold/
-# female_threshold, left NULL, are pulled from parameters when available,
-# falling back to default_male/default_female otherwise
+# female_threshold/pseudocount, left NULL, are pulled from parameters
+# when available, falling back to default_male/default_female/
+# default_pseudocount otherwise
 
 .resolvePredictSexInput <- function(x,
                                     male_threshold,
                                     female_threshold,
                                     default_male,
-                                    default_female) {
+                                    default_female,
+                                    pseudocount = NULL,
+                                    default_pseudocount = 1) {
   if (is.list(x) && !is.data.frame(x) && "results" %in% names(x)) {
     results <- x$results
     if (is.null(male_threshold))   male_threshold   <- x$parameters$male_threshold
     if (is.null(female_threshold)) female_threshold <- x$parameters$female_threshold
+    if (is.null(pseudocount))      pseudocount      <- x$parameters$pseudocount
   } else {
     results <- x
   }
   if (is.null(male_threshold))   male_threshold   <- default_male
   if (is.null(female_threshold)) female_threshold <- default_female
+  if (is.null(pseudocount))      pseudocount      <- default_pseudocount
 
-  list(results = results, male_threshold = male_threshold, female_threshold = female_threshold)
+  list(results = results, male_threshold = male_threshold, female_threshold = female_threshold,
+       pseudocount = pseudocount)
 }
 
 #' Plot the male-/female-associated ratio distribution
@@ -565,12 +571,18 @@ plotSexRatio <- function(results,
 #' @param results a tibble with `male_signal`/`female_signal`/`predicted_sex`
 #'   columns (any modality's `classifySex()` output), or the whole list
 #'   returned by `predictSex()` -- if the latter, `male_threshold`/
-#'   `female_threshold` are pulled from its `parameters` automatically
-#'   unless overridden below. `reported_sex`/`replicate`, if present, enable
-#'   mismatch coloring and the subtitle listing.
+#'   `female_threshold`/`pseudocount` are pulled from its `parameters`
+#'   automatically unless overridden below. `reported_sex`/`replicate`, if
+#'   present, enable mismatch coloring and the subtitle listing.
 #' @param male_threshold,female_threshold thresholds used to generate
 #'   `results`. Left `NULL`, pulled from `results$parameters` if `results`
 #'   is `predictSex()`'s list output, else default to `1`/`0.1`.
+#' @param pseudocount added to `male_signal`/`female_signal` before taking
+#'   `log10()` on the log scale, matching the same pseudocount-inclusive
+#'   ratio `classifySex()` actually classified on -- without this, a
+#'   replicate with exactly zero signal on one side would silently
+#'   disappear from the plot (`log10(0)` is `-Inf`). Left `NULL`, pulled
+#'   from `results$parameters` if available, else defaults to `1`.
 #' @param log_scale Plot both axes on `log10()` (default) or raw scale.
 #' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied.
 #'
@@ -579,6 +591,7 @@ plotSexRatio <- function(results,
 plotSexSignal <- function(results,
                            male_threshold = NULL,
                            female_threshold = NULL,
+                           pseudocount = NULL,
                            log_scale = TRUE,
                            title = NULL,
                            subtitle = NULL) {
@@ -586,18 +599,25 @@ plotSexSignal <- function(results,
     stop("Package 'ggplot2' is required for plotting functions (install.packages('ggplot2'))", call. = FALSE)
   }
   resolved <- .resolvePredictSexInput(results, male_threshold, female_threshold,
-                                      default_male = 1, default_female = 0.1)
+                                      default_male = 1, default_female = 0.1,
+                                      pseudocount = pseudocount)
   results <- resolved$results
   male_threshold <- resolved$male_threshold
   female_threshold <- resolved$female_threshold
+  pseudocount <- resolved$pseudocount
 
   if (!all(c("male_signal", "female_signal", "predicted_sex") %in% names(results))) {
     stop("results must contain 'male_signal', 'female_signal', and 'predicted_sex' ",
          "columns -- the output of classifySex() or predictSex()", call. = FALSE)
   }
 
-  results$plot_x <- if (log_scale) log10(results$female_signal) else results$female_signal
-  results$plot_y <- if (log_scale) log10(results$male_signal) else results$male_signal
+  # pseudocount added before logging, matching the SAME pseudocount-
+  # inclusive ratio classifySex() actually classified on -- without it, a
+  # replicate with exactly zero signal on one side gives log10(0) = -Inf,
+  # which ggplot2 silently drops from the plot entirely rather than
+  # showing it at the edge where it belongs.
+  results$plot_x <- if (log_scale) log10(results$female_signal + pseudocount) else results$female_signal
+  results$plot_y <- if (log_scale) log10(results$male_signal + pseudocount) else results$male_signal
 
   has_reported <- "reported_sex" %in% names(results)
   if (has_reported) {

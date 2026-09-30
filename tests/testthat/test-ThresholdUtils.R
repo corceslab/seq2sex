@@ -390,3 +390,60 @@ test_that(".calibrateFromReportedSex widens the ambiguous zone around a genuine 
   expect_true(all(called[1:10] == "F"))
   expect_true(all(called[11:20] == "M"))
 })
+
+# ---------------------------------------------------------------------------
+# .autoThresholds -- all-one-sex shortcut overrides valley-finding even
+# when the signal itself happens to look genuinely bimodal
+# ---------------------------------------------------------------------------
+
+test_that(".autoThresholds skips valley-finding entirely when reported_sex indicates all-one-sex, even if the signal looks genuinely bimodal", {
+  set.seed(6)
+  # Deliberately bimodal-LOOKING signal (two well-separated clusters) --
+  # exactly the shape valley-finding would normally split on -- but
+  # reported_sex says every replicate is "F". Confirms the all-one-sex
+  # shortcut overrides what the distribution's shape alone would suggest,
+  # rather than letting a spurious "valley" through just because the
+  # signal happens to cluster into two groups.
+  male_signal   <- c(rnorm(8, 500, 20), rnorm(8, 5, 1))
+  female_signal <- c(rnorm(8, 5, 1), rnorm(8, 500, 20))
+  male_signal   <- pmax(male_signal, 0.01)
+  female_signal <- pmax(female_signal, 0.01)
+  reported_sex  <- rep("F", 16)
+
+  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex, pseudocount = 1,
+                                      default_male = 1, default_female = 0.1)
+
+  expect_equal(result$method, "default")
+})
+
+# ---------------------------------------------------------------------------
+# .applyAutoThresholds -- insufficient_evidence rows excluded from
+# calibration, but still reclassified
+# ---------------------------------------------------------------------------
+
+test_that(".applyAutoThresholds excludes insufficient_evidence rows from calibration, but still reclassifies them", {
+  # 4 clean M, 4 clean F, plus one row reported "F" but with a
+  # male-looking ratio and evidence_ok=FALSE. If this row leaked into
+  # calibration it would be visible to the grid search as a "reported F,
+  # looks like M" case; excluded, it never influences where the
+  # threshold lands at all.
+  results <- tibble::tibble(
+    replicate = paste0("r", 1:9),
+    male_signal   = c(rep(500, 4), rep(5, 4), 500),
+    female_signal = c(rep(5, 4), rep(500, 4), 5),
+    ratio = NA_real_, predicted_sex = NA_character_,
+    reported_sex = c(rep("M", 4), rep("F", 4), "F"),
+    evidence_ok = c(rep(TRUE, 8), FALSE)
+  )
+
+  out <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 1,
+                                        default_male = 1, default_female = 0.1)
+
+  expect_equal(out$method, "reported_sex_calibration")
+  # Forced to insufficient_evidence regardless of threshold
+  # (evidence_ok=FALSE), not "M" despite its male-looking ratio
+  expect_equal(out$results$predicted_sex[9], "insufficient_evidence")
+  # The 8 clean replicates are still confidently, correctly classified
+  expect_equal(out$results$predicted_sex[1:4], rep("M", 4))
+  expect_equal(out$results$predicted_sex[5:8], rep("F", 4))
+})

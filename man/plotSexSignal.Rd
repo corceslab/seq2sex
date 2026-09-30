@@ -8,6 +8,7 @@ plotSexSignal(
   results,
   male_threshold = NULL,
   female_threshold = NULL,
+  pseudocount = NULL,
   log_scale = TRUE,
   title = NULL,
   subtitle = NULL
@@ -17,13 +18,20 @@ plotSexSignal(
 \item{results}{a tibble with \code{male_signal}/\code{female_signal}/\code{predicted_sex}
 columns (any modality's \code{classifySex()} output), or the whole list
 returned by \code{predictSex()} -- if the latter, \code{male_threshold}/
-\code{female_threshold} are pulled from its \code{parameters} automatically
-unless overridden below. \code{reported_sex}/\code{replicate}, if present, enable
-mismatch coloring and the subtitle listing.}
+\code{female_threshold}/\code{pseudocount} are pulled from its \code{parameters}
+automatically unless overridden below. \code{reported_sex}/\code{replicate}, if
+present, enable mismatch coloring and the subtitle listing.}
 
 \item{male_threshold, female_threshold}{thresholds used to generate
 \code{results}. Left \code{NULL}, pulled from \code{results$parameters} if \code{results}
 is \code{predictSex()}'s list output, else default to \code{1}/\code{0.1}.}
+
+\item{pseudocount}{added to \code{male_signal}/\code{female_signal} before taking
+\code{log10()} on the log scale, matching the same pseudocount-inclusive
+ratio \code{classifySex()} actually classified on -- without this, a
+replicate with exactly zero signal on one side would silently
+disappear from the plot (\code{log10(0)} is \code{-Inf}). Left \code{NULL}, pulled
+from \code{results$parameters} if available, else defaults to \code{1}.}
 
 \item{log_scale}{Plot both axes on \code{log10()} (default) or raw scale.}
 

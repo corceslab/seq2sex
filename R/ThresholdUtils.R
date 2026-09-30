@@ -2,19 +2,23 @@
 # Automatic threshold calibration for predictSex()
 # ---------------------------------------------------------------------------
 #
-# Three tiers, tried in order, each falling through to the next if it
-# doesn't have enough real evidence to calibrate from:
+# Tried in order, each falling through to the next if it doesn't have
+# enough real evidence to calibrate from:
 #   1. Reported-sex calibration: if there's a real mix of known-M and
 #      known-F replicates, grid-search thresholds that minimize
 #      disagreement with them.
-#   2. Valley-finding: if reported_sex isn't usable (absent, or all one
-#      sex -- no contrast to calibrate against), look for genuine
-#      bimodality in log10(ratio) and set thresholds around the valley
-#      between the two modes.
-#   3. Modality default: if neither tier finds enough real signal to
-#      calibrate from (too few replicates, a genuinely single-sex
-#      dataset, or a unimodal distribution), fall back to the same fixed
-#      default predictSex() has always used.
+#   2. If reported_sex is usable and every known replicate is the SAME
+#      sex, that's trusted directly -- falls straight to the modality
+#      default rather than letting the next tier search the signal
+#      distribution's shape for a second mode that ground truth already
+#      rules out.
+#   3. Valley-finding: if reported_sex isn't usable at all (absent, or
+#      not covered by tiers 1-2), look for genuine bimodality in
+#      log10(ratio) and set thresholds around the valley between the
+#      two modes.
+#   4. Modality default: if nothing above finds enough real signal to
+#      calibrate from (too few replicates, or a unimodal distribution),
+#      fall back to the same fixed default predictSex() has always used.
 
 .autoThresholds <- function(male_signal, female_signal, reported_sex, pseudocount,
                             default_male, default_female,
@@ -26,6 +30,12 @@
     NULL
   }
 
+  known_sexes <- if (!is.null(reported_std)) {
+    unique(reported_std[!is.na(reported_std) & reported_std %in% c("M", "F")])
+  } else {
+    character(0)
+  }
+
   if (!is.null(reported_std)) {
     known <- !is.na(reported_std) & reported_std %in% c("M", "F")
     n_known_m <- sum(reported_std[known] == "M")
@@ -35,6 +45,16 @@
                                               pseudocount, default_male, default_female)
       if (!is.null(calibrated)) return(calibrated)
     }
+  }
+
+  # If every known replicate is the SAME reported sex, trust that
+  # directly rather than letting valley-finding search the signal
+  # distribution's shape for a second mode -- ground truth already says
+  # there shouldn't be one, so any "valley" found here would be a false
+  # positive (density noise, not a genuine M/F split), regardless of how
+  # the distribution happens to look.
+  if (length(known_sexes) == 1) {
+    return(list(male_threshold = default_male, female_threshold = default_female, method = "default"))
   }
 
   if (length(male_signal) >= min_replicates_for_valley) {
@@ -199,17 +219,28 @@
   # "insufficient_evidence" (a real classification, not the same thing as
   # "extraction failed and there's nothing to classify at all").
   failed <- if ("error" %in% names(results)) !is.na(results$error) else rep(FALSE, nrow(results))
+  evidence_ok_all <- if ("evidence_ok" %in% names(results)) results$evidence_ok else rep(TRUE, nrow(results))
+
+  # Rows already known to have insufficient_evidence (too little signal
+  # to trust ANY call) are excluded from calibration specifically -- their
+  # ratio is too noisy to help decide WHERE the thresholds should go, even
+  # though the extraction itself didn't fail outright. They're still
+  # re-classified below like everything else, and will still correctly
+  # come out as insufficient_evidence regardless of the calibrated
+  # threshold, since that classifySex() rule fires before the threshold
+  # comparison is even reached.
+  calibration_exclude <- failed | !evidence_ok_all
 
   reported <- if ("reported_sex" %in% names(results)) results$reported_sex else NULL
   calibrated <- .autoThresholds(
-    male_signal = results$male_signal[!failed], female_signal = results$female_signal[!failed],
-    reported_sex = if (!is.null(reported)) reported[!failed] else NULL, pseudocount = pseudocount,
+    male_signal = results$male_signal[!calibration_exclude],
+    female_signal = results$female_signal[!calibration_exclude],
+    reported_sex = if (!is.null(reported)) reported[!calibration_exclude] else NULL,
+    pseudocount = pseudocount,
     default_male = default_male, default_female = default_female
   )
 
   if (any(!failed)) {
-    evidence_ok_all <- if ("evidence_ok" %in% names(results)) results$evidence_ok else rep(TRUE, nrow(results))
-
     cls <- classifySex(
       male_signal = results$male_signal[!failed], female_signal = results$female_signal[!failed],
       pseudocount = pseudocount, male_threshold = calibrated$male_threshold,
