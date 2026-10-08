@@ -11,7 +11,14 @@
 #'   support a vector `input`, since one call already handles many
 #'   samples via `replicate_labels`.
 #' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"`.
-#' @param species one of `"human"`, `"mouse"`.
+#' @param species one of `"human"`, `"mouse"`, `"chimp"`, `"macaque"`,
+#'   `"marmoset"`, `"mouse_lemur"`, `"pig"`, `"rat"`. Only `"human"`/
+#'   `"mouse"` currently ship markers for every modality (`"RNA"`,
+#'   `"ATAC"`, `"WGS"`) -- the others currently ship `"RNA"` markers only
+#'   (built from the same human/mouse marker genes, not yet independently
+#'   validated against real data from each species); requesting `"ATAC"`/
+#'   `"WGS"` for one of them fails at `getSexMarkers()` with a clear
+#'   message naming the missing file, rather than here.
 #' @param genome_build required for `"ATAC"` (e.g. `"hg38"`); not used for
 #'   `"RNA"`/`"WGS"`
 #' @param female_markers,male_markers optional overrides for the shipped
@@ -157,7 +164,8 @@
 #' @export
 predictSex <- function(input,
                        modality = c("ATAC", "WGS", "RNA"),
-                       species = c("human", "mouse"),
+                       species = c("human", "mouse", "chimp", "macaque", "marmoset",
+                                   "mouse_lemur", "pig", "rat"),
                        genome_build = NULL,
                        female_markers = NULL,
                        male_markers = NULL,

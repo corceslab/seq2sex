@@ -7,7 +7,8 @@
 predictSex(
   input,
   modality = c("ATAC", "WGS", "RNA"),
-  species = c("human", "mouse"),
+  species = c("human", "mouse", "chimp", "macaque", "marmoset", "mouse_lemur", "pig",
+    "rat"),
   genome_build = NULL,
   female_markers = NULL,
   male_markers = NULL,
@@ -39,7 +40,14 @@ samples via \code{replicate_labels}.}
 
 \item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 
-\item{species}{one of \code{"human"}, \code{"mouse"}.}
+\item{species}{one of \code{"human"}, \code{"mouse"}, \code{"chimp"}, \code{"macaque"},
+\code{"marmoset"}, \code{"mouse_lemur"}, \code{"pig"}, \code{"rat"}. Only \code{"human"}/
+\code{"mouse"} currently ship markers for every modality (\code{"RNA"},
+\code{"ATAC"}, \code{"WGS"}) -- the others currently ship \code{"RNA"} markers only
+(built from the same human/mouse marker genes, not yet independently
+validated against real data from each species); requesting \code{"ATAC"}/
+\code{"WGS"} for one of them fails at \code{getSexMarkers()} with a clear
+message naming the missing file, rather than here.}
 
 \item{genome_build}{required for \code{"ATAC"} (e.g. \code{"hg38"}); not used for
 \code{"RNA"}/\code{"WGS"}}

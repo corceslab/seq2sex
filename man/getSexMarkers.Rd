@@ -5,13 +5,21 @@
 \title{Get reference sex markers for a species/assay/genome build}
 \usage{
 getSexMarkers(
-  species = c("human", "mouse"),
+  species = c("human", "mouse", "chimp", "macaque", "marmoset", "mouse_lemur", "pig",
+    "rat"),
   assay = c("RNA", "ATAC", "WGS"),
   genome_build = NULL
 )
 }
 \arguments{
-\item{species}{one of \code{"human"}, \code{"mouse"}.}
+\item{species}{one of \code{"human"}, \code{"mouse"}, \code{"chimp"}, \code{"macaque"},
+\code{"marmoset"}, \code{"mouse_lemur"}, \code{"pig"}, \code{"rat"}. Only \code{"human"}/
+\code{"mouse"} currently ship markers for every modality (\code{"RNA"},
+\code{"ATAC"}, \code{"WGS"}) -- the others currently ship \code{"RNA"} markers only
+(built from the same human/mouse marker genes, not yet independently
+validated against real data from each species); requesting \code{"ATAC"}/
+\code{"WGS"} for one of them fails at \code{getSexMarkers()} with a clear
+message naming the missing file, rather than here.}
 
 \item{assay}{one of \code{"RNA"}, \code{"ATAC"}, \code{"WGS"}.}
 

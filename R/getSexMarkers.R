@@ -11,7 +11,8 @@
 #'   - `WGS`:  `chrom`, `class` (`"female"` or `"male"`)
 #'
 #' @export
-getSexMarkers <- function(species = c("human", "mouse"),
+getSexMarkers <- function(species = c("human", "mouse", "chimp", "macaque", "marmoset",
+                                       "mouse_lemur", "pig", "rat"),
                              assay = c("RNA", "ATAC", "WGS"),
                              genome_build = NULL) {
   species <- match.arg(species)

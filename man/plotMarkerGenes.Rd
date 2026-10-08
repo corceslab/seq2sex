@@ -32,7 +32,9 @@ directly instead if you need a mouse reference, a custom marker set,
 or a specific genome build's gene list.}
 
 \item{species}{\strong{only used if \code{markers} is left \code{NULL}} -- which
-species' shipped marker reference to use. Default \code{"human"}.}
+species' shipped marker reference to use. Default \code{"human"}. See
+\code{predictSex()}'s own \code{species} doc for the full list and which ones
+currently only ship RNA markers.}
 
 \item{replicate_labels}{For \code{Seurat}/\code{SingleCellExperiment} objects: either
 a single metadata column name, or a vector of length \code{ncol(object)}.

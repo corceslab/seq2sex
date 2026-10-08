@@ -254,7 +254,9 @@ getMarkerCPM <- function(object,
 #'   directly instead if you need a mouse reference, a custom marker set,
 #'   or a specific genome build's gene list.
 #' @param species **only used if `markers` is left `NULL`** -- which
-#'   species' shipped marker reference to use. Default `"human"`.
+#'   species' shipped marker reference to use. Default `"human"`. See
+#'   `predictSex()`'s own `species` doc for the full list and which ones
+#'   currently only ship RNA markers.
 #' @param replicate_labels For `Seurat`/`SingleCellExperiment` objects: either
 #'   a single metadata column name, or a vector of length `ncol(object)`.
 #'   For a plain matrix: a vector of length `ncol(object)` assigning each
@@ -296,7 +298,8 @@ plotMarkerGenes <- function(object,
   
   if (is.null(markers)) {
     if (is.null(species)) species <- "human"
-    species <- match.arg(species, choices = c("human", "mouse"))
+    species <- match.arg(species, choices = c("human", "mouse", "chimp", "macaque", "marmoset",
+                                              "mouse_lemur", "pig", "rat"))
     if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Resolving ", species,
                           " RNA sex markers..")
     markers <- getSexMarkers(species = species, assay = "RNA")
