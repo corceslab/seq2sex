@@ -35,7 +35,9 @@ from \code{results$parameters} if available, else defaults to \code{1}.}
 
 \item{log_scale}{Plot both axes on \code{log10()} (default) or raw scale.}
 
-\item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied.}
+\item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied,
+plus any sample that can't be plotted (non-finite value on the log scale, e.g.
+zero signal with \code{pseudocount = 0}) as \code{"<replicate>: <predicted_sex> (not plotted)"}.}
 }
 \value{
 a \code{ggplot2} object.

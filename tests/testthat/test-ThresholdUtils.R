@@ -75,7 +75,7 @@ test_that(".anchorToGap falls back to the input threshold when nothing exists on
 # ---------------------------------------------------------------------------
 
 test_that(".calibrateFromReportedSex anchors the threshold to the real cluster edge, not just past the outlier", {
-  # Same shape as the outlier test above, but with the male cluster much
+  # Same shape as the outlier test further down, but with the male cluster much
   # further away (ratio ~500) -- a threshold that just barely clears the
   # outlier (ratio ~2.67) would sit nowhere near where real male signal
   # actually begins. This confirms it lands out near the real cluster
@@ -196,8 +196,8 @@ test_that(".autoThresholds does not count an unrecognized reported_sex label tow
   # one "unknown"-labeled replicate that must NOT be miscounted as a
   # second known label of either class (which would wrongly let
   # calibration proceed with too little real ground truth). Kept under
-  # min_replicates_for_valley (6) too, so tier 2 can't confound this
-  # specific check.
+  # min_replicates_for_valley (6) too, so valley-finding (tier 3) can't
+  # confound this specific check.
   male_signal   <- c(500, 5, 50)
   female_signal <- c(5, 500, 50)
   reported_sex  <- c("M", "F", "unknown")
@@ -283,8 +283,7 @@ test_that("predictSex's auto-calibration recalibrates from real reported_sex-lab
     .package = "seq2sex"
   )
 
-  reported <- c(M = "M", M2 = "M", M3 = "M", M4 = "M", F = "F", F2 = "F", F3 = "F", F4 = "F")
-  names(reported) <- paste0("s", 1:8)
+  reported <- stats::setNames(c(rep("M", 4), rep("F", 4)), paste0("s", 1:8))
 
   output <- predictSex(verbose = FALSE, input = matrix(0, 1, 8, dimnames = list("g", paste0("s", 1:8))),
                        modality = "RNA", species = "human",
@@ -357,6 +356,7 @@ test_that(".applyAutoThresholds re-derives sex_mismatch as NA for an unrecognize
   expect_true(out$results$sex_mismatch[out$results$replicate == "d"])
 })
 
+# ---------------------------------------------------------------------------
 # .calibrateFromReportedSex -- an isolated outlier sitting in the gap
 # between two clean clusters should be absorbed into "ambiguous", not
 # forced into a confident (and wrong) call just because it happens to
@@ -446,4 +446,67 @@ test_that(".applyAutoThresholds excludes insufficient_evidence rows from calibra
   # The 8 clean replicates are still confidently, correctly classified
   expect_equal(out$results$predicted_sex[1:4], rep("M", 4))
   expect_equal(out$results$predicted_sex[5:8], rep("F", 4))
+})
+
+
+# ---------------------------------------------------------------------------
+# .applyAutoThresholds -- a marker class entirely absent from the dataset
+# (single-sex RNA data) skips calibration
+# ---------------------------------------------------------------------------
+
+test_that(".applyAutoThresholds skips calibration and uses defaults when a marker class was absent", {
+  # Male-associated signal is identically zero (class absent). With a mixed
+  # reported_sex this would otherwise trigger reported-sex calibration, which
+  # could move the thresholds to "explain away" the 4 reported-M replicates
+  # that look female.
+  results <- tibble::tibble(
+    replicate = paste0("r", 1:8),
+    male_signal = rep(0, 8),
+    female_signal = c(500, 480, 520, 510, 490, 505, 495, 500),
+    ratio = NA_real_, predicted_sex = NA_character_,
+    reported_sex = c(rep("F", 4), rep("M", 4)),
+    evidence_ok = TRUE,
+    absent_marker_class = "male"
+  )
+
+  out <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 1,
+                                        default_male = 1, default_female = 0.1)
+
+  expect_equal(out$method, "default")
+  expect_equal(out$male_threshold, 1)
+  expect_equal(out$female_threshold, 0.1)
+  expect_equal(out$results$predicted_sex, rep("F", 8))
+  expect_equal(out$results$sex_mismatch, c(rep(FALSE, 4), rep(TRUE, 4)))
+
+  # Contrast: the same rows without the absent-class marker DO calibrate, so
+  # it's the marker that causes the skip
+  results$absent_marker_class <- NULL
+  out_calibrated <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 1,
+                                                   default_male = 1, default_female = 0.1)
+  expect_equal(out_calibrated$method, "reported_sex_calibration")
+})
+
+# ---------------------------------------------------------------------------
+# .applyAutoThresholds -- WGS-style row with zero female signal (pseudocount 0)
+# ---------------------------------------------------------------------------
+
+test_that(".applyAutoThresholds handles a zero-female-signal row (pseudocount 0, evidence_ok = FALSE) without distorting calibration", {
+  # r5 has zero female (chrX) signal, so its ratio is infinite with
+  # pseudocount = 0. It must be excluded from calibration and come out as
+  # insufficient_evidence, while the 4 normal rows are classified correctly.
+  results <- tibble::tibble(
+    replicate = paste0("r", 1:5),
+    male_signal   = c(2, 2, 0.1, 0.1, 2),
+    female_signal = c(1, 1, 1, 1, 0),
+    ratio = NA_real_, predicted_sex = NA_character_,
+    reported_sex = c("M", "M", "F", "F", "F"),
+    evidence_ok = c(TRUE, TRUE, TRUE, TRUE, FALSE)
+  )
+
+  out <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 0,
+                                        default_male = 0.5, default_female = 0.2)
+
+  expect_equal(out$method, "reported_sex_calibration")
+  expect_equal(out$results$predicted_sex, c("M", "M", "F", "F", "insufficient_evidence"))
+  expect_true(is.infinite(out$results$ratio[5]))
 })

@@ -84,6 +84,47 @@
   dplyr::bind_rows(rows)
 }
 
+# WGS signal summary ---------------------------
+#
+# Internal helper for extractWGS(). idx is `samtools idxstats` output
+# (chrom, length, n_mapped, n_unmapped). The male/female signals are
+# mean mapped-reads-per-base across each class's contigs.
+#
+# evidence_ok is FALSE when female_signal is 0: chrX coverage should
+# essentially never be zero in real WGS data (including in males), so a zero
+# means a broken/empty/wrong-build input, not a real "no female signal"
+# result. This matters especially because WGS defaults to pseudocount = 0,
+# where male / 0 would otherwise give an infinite ratio and a confident
+# "M" call.
+
+.summariseWGS <- function(idx,
+                          markers,
+                          replicate_name,
+                          bam_file = replicate_name) {
+  merged <- merge(markers, idx, by = "chrom")
+  if (nrow(merged) == 0) {
+    stop("None of the marker chroms were found in ", bam_file,
+         "'s header -- check that markers' genome_build matches this BAM.", call. = FALSE)
+  }
+  merged$rate <- merged$n_mapped / merged$length
+
+  agg <- stats::aggregate(rate ~ class, data = merged, FUN = mean)
+  get_class <- function(cls) {
+    v <- agg$rate[agg$class == cls]
+    if (length(v) == 0) 0 else v
+  }
+
+  male_signal <- get_class("male")
+  female_signal <- get_class("female")
+
+  tibble::tibble(
+    replicate = replicate_name,
+    male_signal = male_signal,
+    female_signal = female_signal,
+    evidence_ok = female_signal > 0
+  )
+}
+
 # RNA-seq signal summary + per-object-type matrix builders ---------------------------
 #
 # Internal helpers for extractRNA(). .summariseRNA() is the shared step every
@@ -103,8 +144,43 @@
   male_genes <- intersect(markers$gene[markers$class == "male"], rownames(cpm_mat))
   female_genes <- intersect(markers$gene[markers$class == "female"], rownames(cpm_mat))
   
-  # Dataset-wide presence check
-  if (length(male_genes) < min_male_markers_in_dataset) {
+  # Single-sex datasets: if EVERY marker of one class is absent from the
+  # object (e.g. no Y-linked genes in an all-female dataset, because
+  # zero-count features were dropped), that class is treated as zero signal
+  # rather than an error -- with a warning, since absence is only informative
+  # if the genes were really measured. Only one class absent is supported;
+  # both absent means there is nothing to classify on.
+  male_absent <- length(male_genes) == 0
+  female_absent <- length(female_genes) == 0
+  absent_class <- NA_character_
+  if (male_absent && female_absent) {
+    stop("None of the male- or female-associated marker genes are present as ",
+         "measured features in this object -- check that gene symbols/species ",
+         "match, and (for Seurat/SCE) that use_assay points at the right assay.",
+         call. = FALSE)
+  }
+  if (male_absent || female_absent) {
+    absent_class <- if (male_absent) "male" else "female"
+    present_class <- if (male_absent) "female" else "male"
+    warning(
+      "None of the ", sum(markers$class == absent_class), " ", absent_class,
+      "-associated marker gene(s) are present as measured features in this ",
+      "object. Treating ", absent_class, "-associated signal as zero, so every ",
+      "replicate will be called ", if (male_absent) "female" else "male",
+      " (or ambiguous/insufficient_evidence) based on ", present_class,
+      "-associated signal alone. This is only valid if the dataset truly contains ",
+      "no ", absent_class, " samples (e.g. a single-sex cohort whose zero-count ",
+      "genes were filtered out). If the markers are missing for another reason ",
+      "(gene symbol or species mismatch, features removed by filtering, wrong ",
+      "assay), predictions will be wrong. Automatic threshold calibration is ",
+      "skipped and default thresholds are used. See `absent_marker_class` in ",
+      "the results.",
+      call. = FALSE
+    )
+  }
+  
+  # Dataset-wide presence check (a class entirely absent is handled above)
+  if (!male_absent && length(male_genes) < min_male_markers_in_dataset) {
     stop(
       "Only ", length(male_genes), " of ", sum(markers$class == "male"), " male-associated ",
       "marker gene(s) are present as measured features in this object ",
@@ -114,7 +190,7 @@
       call. = FALSE
     )
   }
-  if (length(female_genes) < min_female_markers_in_dataset) {
+  if (!female_absent && length(female_genes) < min_female_markers_in_dataset) {
     stop(
       "Only ", length(female_genes), " of ", sum(markers$class == "female"), " female-associated ",
       "marker gene(s) are present as measured features in this object ",
@@ -130,8 +206,9 @@
   
   n_male_present <- colSums(male_mat > 0, na.rm = TRUE)
   n_female_present <- colSums(female_mat > 0, na.rm = TRUE)
-  male_signal <- colMeans(male_mat, na.rm = TRUE)
-  female_signal <- colMeans(female_mat, na.rm = TRUE)
+  # colMeans() of a zero-row matrix is NaN; an absent class is zero signal
+  male_signal <- if (male_absent) rep(0, ncol(cpm_mat)) else colMeans(male_mat, na.rm = TRUE)
+  female_signal <- if (female_absent) rep(0, ncol(cpm_mat)) else colMeans(female_mat, na.rm = TRUE)
   n_total_present <- n_male_present + n_female_present
   
   # Per-replicate expression check
@@ -157,7 +234,8 @@
     n_male_genes_present = unname(n_male_present),
     n_female_genes_present = unname(n_female_present),
     n_total_genes_present = unname(n_total_present),
-    evidence_ok = unname(evidence_ok)
+    evidence_ok = unname(evidence_ok),
+    absent_marker_class = absent_class
   )
 }
 

@@ -115,11 +115,10 @@ test_that("single-sex dataset (markers present as rows, just not expressed) proc
   expect_true(all(output$evidence_ok))
 })
 
-test_that("dataset-wide check errors when a marker class is entirely missing as rows (male)", {
+test_that("a male marker class entirely missing as rows is treated as zero signal, with a warning", {
   # geneY1/geneY2 don't exist as rows AT ALL here -- not zero-valued, just
-  # structurally absent -- so there is no way to compute a male-associated
-  # signal for any sample. This should stop immediately rather than
-  # proceeding with a signal that can't exist.
+  # structurally absent (e.g. a female-only dataset with zero-count genes
+  # filtered out). Male-associated signal is set to 0 and a warning is issued.
   counts <- matrix(
     c(
       100, 120, 90,  110,  # geneX1
@@ -130,13 +129,19 @@ test_that("dataset-wide check errors when a marker class is entirely missing as 
   )
   markers <- makeTestMarkers()  # still references geneY1/geneY2, which aren't rows here
 
-  expect_error(
-    extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
+  expect_warning(
+    output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
     "male-associated"
   )
+  expect_equal(output$male_signal, rep(0, 4))
+  expect_false(anyNA(output$male_signal))
+  expect_equal(output$female_signal, c(100000, 120000, 90000, 110000))
+  expect_equal(output$n_male_genes_present, rep(0L, 4))
+  expect_equal(output$absent_marker_class, rep("male", 4))
+  expect_true(all(output$evidence_ok))
 })
 
-test_that("dataset-wide check errors when a marker class is entirely missing as rows (female)", {
+test_that("a female marker class entirely missing as rows is treated as zero signal, with a warning", {
   counts <- matrix(
     c(
       100, 90,  110, 95,   # geneY1
@@ -148,9 +153,32 @@ test_that("dataset-wide check errors when a marker class is entirely missing as 
   )
   markers <- makeTestMarkers()  # still references geneX1, which isn't a row here
 
-  expect_error(
-    extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
+  expect_warning(
+    output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
     "female-associated"
+  )
+  expect_equal(output$female_signal, rep(0, 4))
+  expect_false(anyNA(output$female_signal))
+  expect_equal(output$n_female_genes_present, rep(0L, 4))
+  expect_equal(output$absent_marker_class, rep("female", 4))
+})
+
+test_that("absent_marker_class is NA when both classes are present", {
+  counts <- makeTestCounts()
+  output <- extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = colnames(counts))
+  expect_true(all(is.na(output$absent_marker_class)))
+})
+
+test_that("both marker classes entirely missing still errors", {
+  counts <- matrix(
+    c(900, 880, 910, 890,
+      100, 120,  90, 110),
+    nrow = 2, byrow = TRUE,
+    dimnames = list(c("geneOther", "geneOther2"), paste0("s", 1:4))
+  )
+  expect_error(
+    extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = colnames(counts)),
+    "None of the marker genes"
   )
 })
 

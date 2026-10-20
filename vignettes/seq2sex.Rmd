@@ -246,15 +246,14 @@ WGS_results <- predictSex(
   modality = "WGS", 
   species = "human", 
   replicate_labels = WGS_metadata$replicate, 
-  reported_sex = WGS_reported_sex_demo,
-  pseudocount = 0 # Non-default, not recommended for general use
+  reported_sex = WGS_reported_sex_demo
 )
 WGS_results$results
 ```
 
 `predictSex()` returns a list: `results` (the tibble above) and `parameters` (containing the tresholds used, etc.). `plotSexRatio()`/`plotSexSignal()` accept this whole list directly and pull thresholds from `parameters` automatically -- see below.
 
-`pseudocount = 0` is a non-default value used here specifically because this WGS data is heavily downsampled. Not recommended for general use.
+**Pseudocount.** The pseudocount added to both signals before computing the male/female ratio is modality-specific: `predictSex()` uses **1 for RNA and ATAC** and **0 for WGS** by default (the value used is recorded in `WGS_results$parameters$pseudocount`). WGS can use 0 because chrX coverage should essentially never be zero. For the same reason, any WGS sample with zero female-associated (chrX) signal is labeled `insufficient_evidence` rather than being called, since a zero there points to a problem with the file (empty, wrong genome build, etc.) rather than a real result. You can override the default by passing `pseudocount` explicitly.
 
 ## Plot results
 
@@ -277,9 +276,10 @@ plotSexSignal(WGS_results)
 ------
 
 * **Custom markers**: `predictSex(..., female_markers = ..., male_markers = ...)` overrides the shipped reference without forking the package -- see `?predictSex`.
-* **Thresholds & evidence gating**: `male_threshold`/`female_threshold`/`pseudocount` (via `classifySex()`), plus modality-specific gates (`min_cells`, `min_total_signal`, etc.) should be adjusted per dataset if sexes do not separate cleanly.
+* **Thresholds & evidence gating**: `male_threshold`/`female_threshold`/`pseudocount` (via `classifySex()`; `pseudocount` defaults to 1 for RNA/ATAC and 0 for WGS), plus modality-specific gates (`min_cells`, `min_total_signal`, etc.) should be adjusted per dataset if sexes do not separate cleanly.
 * **Adding species/genome builds**: `getSexMarkers()` reads flat files from `inst/extdata/markers/`; adding a new species/build/region set needs no code changes -- see `inst/extdata/markers/README.md`. Species shipped right now, per modality:
-    * **RNA**: human, mouse
+    * **RNA**: human, mouse, chimp, macaque, marmoset, mouse lemur, pig, rat (all but human and mouse reuse the human/mouse marker genes and haven't been independently validated)
     * **ATAC**: human (hg38)
     * **WGS**: human, mouse
+* **Missing one sex's marker genes (RNA)**: if none of one sex's marker genes are measured features in the object (e.g. no Y-linked genes in an dataset truly composed of all females because zero-count genes were filtered out), that sex's signal is treated as zero and `predictSex()` issues a warning instead of an error. Automatic threshold calibration is skipped in this case (default thresholds are used), and the `absent_marker_class` column in the results records which class was absent.
 * **Plot styling**: `seq2sexTheme()`/`seq2sexPalette()` are exported directly for building your own plots in the same style.

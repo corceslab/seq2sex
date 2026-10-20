@@ -12,7 +12,10 @@
 #' @return a one-row tibble: `replicate` (`bam_file`'s basename), `male_signal`,
 #'   `female_signal` -- each the mean of (mapped reads / contig length) across
 #'   that class's contigs, so chromosome-length differences don't bias the
-#'   ratio the way raw read counts would.
+#'   ratio the way raw read counts would -- and `evidence_ok`. Female-associated
+#'   (chrX) signal should essentially never be zero in real WGS data, so
+#'   `evidence_ok` is `FALSE` whenever `female_signal` is 0 (which
+#'   `predictSex()` then labels `"insufficient_evidence"`).
 #'
 #' @export
 extractWGS <- function(bam_file, 
@@ -33,22 +36,5 @@ extractWGS <- function(bam_file,
   idx <- utils::read.delim(idx_file, header = FALSE,
                             col.names = c("chrom", "length", "n_mapped", "n_unmapped"))
 
-  merged <- merge(markers, idx, by = "chrom")
-  if (nrow(merged) == 0) {
-    stop("None of the marker chroms were found in ", bam_file,
-         "'s header -- check that markers' genome_build matches this BAM.", call. = FALSE)
-  }
-  merged$rate <- merged$n_mapped / merged$length
-
-  agg <- stats::aggregate(rate ~ class, data = merged, FUN = mean)
-  get_class <- function(cls) {
-    v <- agg$rate[agg$class == cls]
-    if (length(v) == 0) 0 else v
-  }
-
-  tibble::tibble(
-    replicate = replicate_name,
-    male_signal = get_class("male"),
-    female_signal = get_class("female")
-  )
+  .summariseWGS(idx, markers, replicate_name, bam_file)
 }

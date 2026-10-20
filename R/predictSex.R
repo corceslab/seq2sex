@@ -60,10 +60,15 @@
 #' calibration can fall back silently.
 #' @param pseudocount added to both the numerator and denominator before
 #' dividing, to avoid an unstable or undefined ratio when signal is low or
-#' exactly zero on one side -- but too large a `pseudocount` relative to
-#' typical signal magnitudes pulls every ratio toward 1 regardless of true
-#' sex, so check it against real signal values for your data before trusting
-#' the default
+#' exactly zero on one side. Default `NULL` resolves to a modality-specific 
+#' value: **1 for `"RNA"` and `"ATAC"`, 0 for `"WGS"`** (the resolved value is 
+#' recorded in `parameters$pseudocount`). WGS uses 0 because chrX coverage 
+#' should essentially never be zero, so no stabilization is needed -- and a 
+#' zero female-associated signal is instead labeled `"insufficient_evidence"` 
+#' (see Value). Supply a number to override. Too large a `pseudocount` relative 
+#' to typical signal magnitudes pulls every ratio toward 1 regardless of true
+#' sex, so check it against real signal values for your data. (`classifySex()`
+#' itself, when called directly, defaults to 1.)
 #' @param reported_sex optional -- a known/reported sex to check the call
 #'   against, adding `reported_sex` and `sex_mismatch` columns to the
 #'   output. Values are matched loosely (first letter, case-insensitive), so 
@@ -127,7 +132,10 @@
 #' @param min_female_markers_in_dataset,min_male_markers_in_dataset
 #'   **`"RNA"` only**. Minimum number of marker genes that must be 
 #'   *present as measured features* in `input` at all, regardless of expression 
-#'   level. Defaults: 2 and 1.
+#'   level. Defaults: 2 and 1. (Exception: if *no* markers of one class are 
+#'   present -- a single-sex dataset -- that class is treated as zero signal 
+#'   with a warning, thresholds are not auto-calibrated, and `absent_marker_class` 
+#'   is recorded in the results.)
 #' @param min_markers_in_replicate **`"ATAC"`/`"RNA"` only**. Minimum
 #'   number of markers detected/expressed in a given replicate to trust its 
 #'   score -- for `"ATAC"`, regions with nonzero coverage; for `"RNA"`, genes 
@@ -153,7 +161,9 @@
 #'   \describe{
 #'     \item{results}{a tibble including output columns `ratio`, `predicted_sex`, 
 #'     `reported_sex` (if supplied) and `sex_mismatch`. `sex_mismatch` is
-#'     `TRUE` whenever `predicted_sex` doesn't match `reported_sex`.}
+#'     `TRUE` whenever `predicted_sex` doesn't match `reported_sex`.
+#'     For `"WGS"`, a sample with zero female-associated (chrX) signal is 
+#'     labeled `"insufficient_evidence"`.}
 #'     \item{parameters}{a list recording the values used --
 #'     `modality`, `species`, `genome_build`, `male_threshold`,
 #'     `female_threshold`, `pseudocount`, and `threshold_method` (one of
@@ -171,7 +181,7 @@ predictSex <- function(input,
                        male_markers = NULL,
                        male_threshold = NULL,
                        female_threshold = NULL,
-                       pseudocount = 1,
+                       pseudocount = NULL,
                        reported_sex = NULL,
                        replicate_labels = NULL,
                        barcode_labels = NULL,
@@ -187,6 +197,15 @@ predictSex <- function(input,
                        verbose = TRUE) {
   modality <- match.arg(modality)
   species <- match.arg(species)
+  
+  # Modality-specific default pseudocount (WGS: chrX signal is never
+  # legitimately zero, and a zero is flagged as insufficient_evidence instead)
+  if (is.null(pseudocount)) {
+    pseudocount <- if (modality == "WGS") 0 else 1
+  } else if (!(is.numeric(pseudocount) && length(pseudocount) == 1 &&
+               !is.na(pseudocount) && pseudocount >= 0)) {
+    stop("pseudocount must be NULL or a single non-negative number.", call. = FALSE)
+  }
   
   stopifnot("verbose must be a single logical value" = is.logical(verbose) && length(verbose) == 1)
   

@@ -162,7 +162,7 @@
   10^((log10(above) + log10(at_or_below)) / 2)
 }
 
-# Tier 2: find the valley between two modes in log10(ratio) ---------------------------
+# Tier 3: find the valley between two modes in log10(ratio) ---------------------------
 #
 # Requires the smaller of the two tallest peaks to be a real peak (not
 # density noise relative to the taller one) and the two peaks to be
@@ -232,13 +232,24 @@
   calibration_exclude <- failed | !evidence_ok_all
 
   reported <- if ("reported_sex" %in% names(results)) results$reported_sex else NULL
-  calibrated <- .autoThresholds(
-    male_signal = results$male_signal[!calibration_exclude],
-    female_signal = results$female_signal[!calibration_exclude],
-    reported_sex = if (!is.null(reported)) reported[!calibration_exclude] else NULL,
-    pseudocount = pseudocount,
-    default_male = default_male, default_female = default_female
-  )
+
+  # If a whole marker class was absent from the dataset (single-sex RNA
+  # data), one signal is identically zero, so calibration has nothing real
+  # to learn from -- and calibrating against reported_sex would actively
+  # move the thresholds to "explain away" a swapped sample. Use the fixed
+  # defaults instead.
+  class_absent <- "absent_marker_class" %in% names(results) && any(!is.na(results$absent_marker_class))
+  calibrated <- if (class_absent) {
+    list(male_threshold = default_male, female_threshold = default_female, method = "default")
+  } else {
+    .autoThresholds(
+      male_signal = results$male_signal[!calibration_exclude],
+      female_signal = results$female_signal[!calibration_exclude],
+      reported_sex = if (!is.null(reported)) reported[!calibration_exclude] else NULL,
+      pseudocount = pseudocount,
+      default_male = default_male, default_female = default_female
+    )
+  }
 
   if (any(!failed)) {
     cls <- classifySex(

@@ -30,7 +30,9 @@ is \code{predictSex()}'s list output, else default to \code{1}/\code{0.1}.}
 
 \item{bins}{Number of histogram bins.}
 
-\item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied.}
+\item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied,
+plus any sample that can't be plotted (non-finite ratio, e.g. zero female
+signal with \code{pseudocount = 0}) as \code{"<replicate>: <predicted_sex> (not plotted)"}.}
 }
 \value{
 a \code{ggplot2} object.

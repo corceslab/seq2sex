@@ -63,6 +63,32 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
          flagged$predicted_sex, " (predicted)")
 }
 
+# Build "not plotted" subtitle lines ---------------------------
+#
+# Rows whose plotted value(s) are non-finite (e.g. log10(0) = -Inf, an
+# infinite ratio from a zero denominator with pseudocount = 0 -- as for a WGS
+# sample with zero chrX signal -- or an NA ratio from a failed extraction)
+# are silently dropped by ggplot2 at render time. They're listed in the
+# subtitle instead, as "replicate: predicted_sex (not plotted)", so they don't
+# just vanish. Past summarize_threshold rows (or with no `replicate` column),
+# collapses to one line per predicted_sex with a count, like
+# .mismatchSubtitleLines(). Returns NULL if every row is plottable.
+
+.notPlottedSubtitleLines <- function(df, plotted_cols, summarize_threshold = 10) {
+  not_plotted <- Reduce(`|`, lapply(plotted_cols, function(col) !is.finite(df[[col]])))
+  if (!any(not_plotted)) return(NULL)
+
+  flagged <- df[which(not_plotted), , drop = FALSE]
+  label <- ifelse(is.na(flagged$predicted_sex), "no call", flagged$predicted_sex)
+
+  if (nrow(flagged) > summarize_threshold || !"replicate" %in% names(flagged)) {
+    counts <- sort(table(label), decreasing = TRUE)
+    return(paste0(as.integer(counts), " replicates: ", names(counts), " (not plotted)"))
+  }
+
+  paste0(flagged$replicate, ": ", label, " (not plotted)")
+}
+
 # Join a replicate vector onto a long-format tibble ---------------------------
 #
 # Named vector matched by replicate; unnamed vector matched by position.
@@ -499,7 +525,9 @@ plotMarkerGenes <- function(object,
 #'   is `predictSex()`'s list output, else default to `1`/`0.1`.
 #' @param log_scale Plot `log10(ratio)` (default) or raw `ratio`.
 #' @param bins Number of histogram bins.
-#' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied.
+#' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied,
+#'   plus any sample that can't be plotted (non-finite ratio, e.g. zero female
+#'   signal with `pseudocount = 0`) as `"<replicate>: <predicted_sex> (not plotted)"`.
 #'
 #' @return a `ggplot2` object.
 #' @export
@@ -543,11 +571,16 @@ plotSexRatio <- function(results,
     NULL
   }
 
+  not_plotted_lines <- .notPlottedSubtitleLines(results, "plot_value")
+
   if (is.null(title)) title <- "Sex ratio distribution"
   if (is.null(subtitle)) {
     subtitle <- "Dashed lines show classification thresholds"
     if (!is.null(mismatch_lines)) {
       subtitle <- paste0(subtitle, "\n", "Mismatches:", "\n", paste(mismatch_lines, collapse = "\n"))
+    }
+    if (!is.null(not_plotted_lines)) {
+      subtitle <- paste0(subtitle, "\n", paste(not_plotted_lines, collapse = "\n"))
     }
   }
 
@@ -587,7 +620,9 @@ plotSexRatio <- function(results,
 #'   disappear from the plot (`log10(0)` is `-Inf`). Left `NULL`, pulled
 #'   from `results$parameters` if available, else defaults to `1`.
 #' @param log_scale Plot both axes on `log10()` (default) or raw scale.
-#' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied.
+#' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied,
+#'   plus any sample that can't be plotted (non-finite value on the log scale, e.g.
+#'   zero signal with `pseudocount = 0`) as `"<replicate>: <predicted_sex> (not plotted)"`.
 #'
 #' @return a `ggplot2` object.
 #' @export
@@ -638,6 +673,10 @@ plotSexSignal <- function(results,
     NULL
   }
 
+  # Samples with a non-finite plotted value (e.g. zero signal with
+  # pseudocount = 0) are dropped by ggplot2 -- list them in the subtitle
+  not_plotted_lines <- .notPlottedSubtitleLines(results, c("plot_x", "plot_y"))
+
   # Reorder
   results <- .orderByCategoryPriority(results)
 
@@ -646,6 +685,9 @@ plotSexSignal <- function(results,
     subtitle <- "Dashed lines show classification thresholds"
     if (!is.null(mismatch_lines)) {
       subtitle <- paste0(subtitle, "\n",  "Mismatches:", "\n", paste(mismatch_lines, collapse = "\n"))
+    }
+    if (!is.null(not_plotted_lines)) {
+      subtitle <- paste0(subtitle, "\n", paste(not_plotted_lines, collapse = "\n"))
     }
   }
 

@@ -1159,3 +1159,135 @@ test_that("plotSexSignal pulls pseudocount from a predictSex()-shaped list's par
   expect_setequal(paste(p$data$plot_x, p$data$plot_y),
                    paste(log10(results_df$female_signal + 5), log10(results_df$male_signal + 5)))
 })
+
+
+# ---------------------------------------------------------------------------
+# getMarkerCPM -- a marker class entirely absent from the object
+# ---------------------------------------------------------------------------
+
+test_that("getMarkerCPM works, without error or warning, when a whole marker class is absent", {
+  testthat::skip_if_not_installed("tidyr")
+
+  # No male marker rows at all (single-sex dataset with zero-count genes
+  # filtered out). extractRNA() warns and treats male signal as zero here;
+  # getMarkerCPM() just returns the genes that exist.
+  counts <- makeTestCounts()
+  counts_no_male <- counts[!rownames(counts) %in% c("geneY1", "geneY2"), , drop = FALSE]
+
+  expect_warning(
+    long <- getMarkerCPM(object = counts_no_male, markers = makeTestMarkers(),
+                         replicate_labels = colnames(counts_no_male)),
+    regexp = NA
+  )
+  expect_equal(unique(long$gene), "geneX1")
+  expect_false(any(long$class == "male"))
+})
+
+# ---------------------------------------------------------------------------
+# Samples that can't be plotted (non-finite value) are listed in the subtitle
+# ---------------------------------------------------------------------------
+#
+# WGS defaults to pseudocount = 0, so a sample with zero female (chrX) signal
+# has an infinite ratio / log10(0) position; a zero chrY signal gives a log
+# ratio of -Inf. ggplot2 drops non-finite values at render time, so these
+# samples are kept in p$data but listed in the subtitle as
+# "<replicate>: <predicted_sex> (not plotted)".
+
+wgs_zero_results <- function() {
+  results <- classifySex(
+    male_signal = c(2, 0.1, 2, 0), female_signal = c(1, 1, 0, 1),
+    pseudocount = 0, male_threshold = 0.5, female_threshold = 0.2,
+    evidence_ok = c(TRUE, TRUE, FALSE, TRUE)
+  )
+  # a, b: normal M/F.  c: zero chrX -> insufficient_evidence, infinite ratio.
+  # d: zero chrY, normal chrX -> confident F, but ratio 0 (-Inf on the log scale)
+  results$replicate <- c("a", "b", "c", "d")
+  list(results = results,
+       parameters = list(male_threshold = 0.5, female_threshold = 0.2, pseudocount = 0))
+}
+
+test_that(".notPlottedSubtitleLines returns NULL when every row is plottable", {
+  df <- data.frame(replicate = c("a", "b"), predicted_sex = c("M", "F"), plot_x = c(0, 1), plot_y = c(1, 0))
+  expect_null(seq2sex:::.notPlottedSubtitleLines(df, c("plot_x", "plot_y")))
+})
+
+test_that(".notPlottedSubtitleLines lists each non-finite row as 'replicate: call (not plotted)'", {
+  df <- data.frame(replicate = c("a", "b", "c"),
+                   predicted_sex = c("M", "insufficient_evidence", "F"),
+                   plot_x = c(0, -Inf, 1), plot_y = c(1, 0, NA))
+  lines <- seq2sex:::.notPlottedSubtitleLines(df, c("plot_x", "plot_y"))
+  expect_equal(lines, c("b: insufficient_evidence (not plotted)", "c: F (not plotted)"))
+})
+
+test_that(".notPlottedSubtitleLines labels an NA call 'no call'", {
+  df <- data.frame(replicate = "a", predicted_sex = NA_character_, plot_value = NA_real_)
+  expect_equal(seq2sex:::.notPlottedSubtitleLines(df, "plot_value"), "a: no call (not plotted)")
+})
+
+test_that(".notPlottedSubtitleLines summarizes by call past the threshold, and without a replicate column", {
+  df <- data.frame(replicate = paste0("r", 1:12),
+                   predicted_sex = c(rep("insufficient_evidence", 9), rep("F", 3)),
+                   plot_value = Inf)
+  expect_equal(seq2sex:::.notPlottedSubtitleLines(df, "plot_value"),
+               c("9 replicates: insufficient_evidence (not plotted)", "3 replicates: F (not plotted)"))
+
+  no_rep <- data.frame(predicted_sex = c("insufficient_evidence", "insufficient_evidence"), plot_value = c(Inf, Inf))
+  expect_equal(seq2sex:::.notPlottedSubtitleLines(no_rep, "plot_value"),
+               "2 replicates: insufficient_evidence (not plotted)")
+})
+
+test_that("plotSexRatio lists non-plottable WGS samples in the subtitle and keeps them in p$data", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  p <- plotSexRatio(wgs_zero_results())
+
+  expect_equal(nrow(p$data), 4)
+  expect_equal(p$labels$subtitle,
+               paste("Dashed lines show classification thresholds",
+                     "c: insufficient_evidence (not plotted)",
+                     "d: F (not plotted)", sep = "\n"))
+})
+
+test_that("plotSexSignal lists non-plottable WGS samples in the subtitle and keeps them in p$data", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  p <- plotSexSignal(wgs_zero_results())
+
+  expect_equal(nrow(p$data), 4)
+  expect_equal(p$labels$subtitle,
+               paste("Dashed lines show classification thresholds",
+                     "c: insufficient_evidence (not plotted)",
+                     "d: F (not plotted)", sep = "\n"))
+})
+
+test_that("the not-plotted lines follow the mismatch block in the subtitle", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  output <- wgs_zero_results()
+  output$results$reported_sex <- c("M", "F", "M", "F")  # c: insufficient_evidence vs reported M
+
+  p <- plotSexRatio(output)
+
+  expect_equal(p$labels$subtitle,
+               paste("Dashed lines show classification thresholds",
+                     "Mismatches:",
+                     "c: M (reported), insufficient_evidence (predicted)",
+                     "c: insufficient_evidence (not plotted)",
+                     "d: F (not plotted)", sep = "\n"))
+})
+
+test_that("an explicit subtitle suppresses the not-plotted lines too", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  p <- plotSexSignal(wgs_zero_results(), subtitle = "My subtitle")
+  expect_equal(p$labels$subtitle, "My subtitle")
+})
+
+test_that("plotSexSignal/plotSexRatio add no not-plotted lines when everything is finite (default pseudocount)", {
+  testthat::skip_if_not_installed("ggplot2")
+
+  results <- classifySex(male_signal = c(500, 5), female_signal = c(5, 0))  # zero female, pseudocount 1
+
+  expect_equal(plotSexSignal(results)$labels$subtitle, "Dashed lines show classification thresholds")
+  expect_equal(plotSexRatio(results)$labels$subtitle, "Dashed lines show classification thresholds")
+})

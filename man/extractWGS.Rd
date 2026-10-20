@@ -16,7 +16,10 @@ with columns \code{chrom}, \code{class} (\code{"female"}, \code{"male"}).}
 a one-row tibble: \code{replicate} (\code{bam_file}'s basename), \code{male_signal},
 \code{female_signal} -- each the mean of (mapped reads / contig length) across
 that class's contigs, so chromosome-length differences don't bias the
-ratio the way raw read counts would.
+ratio the way raw read counts would -- and \code{evidence_ok}. Female-associated
+(chrX) signal should essentially never be zero in real WGS data, so
+\code{evidence_ok} is \code{FALSE} whenever \code{female_signal} is 0 (which
+\code{predictSex()} then labels \code{"insufficient_evidence"}).
 }
 \description{
 Uses \verb{samtools idxstats}, which reads only the BAM/CRAM index (fast, no

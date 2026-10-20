@@ -1,5 +1,7 @@
 # ---------------------------------------------------------------------------
-# Tests for predictSex()'s female_markers/male_markers override
+# Tests for predictSex() and its internal helpers (.overrideMarkers(),
+# .addSexMismatch(), batch mode, unused-parameter warnings, single-sex
+# datasets, and modality-specific pseudocounts)
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
@@ -97,13 +99,15 @@ test_that("predictSex batch mode also returns list(results=, parameters=), with 
 test_that("predictSex: overriding only one side keeps the shipped default for the other class", {
   # Only male_markers is overridden here -- female should fall back to the
   # shipped human reference (XIST/TSIX), which aren't present in this tiny
-  # fixture matrix at all. That should fail the dataset-wide presence
-  # check for female markers, which is exactly what demonstrates the
-  # shipped default is genuinely still in effect, not silently dropped.
+  # fixture matrix at all. A marker class that is entirely absent from the
+  # object is treated as zero signal with a warning (single-sex support),
+  # so this shows up as an absent female class -- which is exactly what
+  # demonstrates the shipped default is genuinely still in effect, not
+  # silently dropped.
   counts <- makeTestCounts()
 
-  expect_error(
-    predictSex(verbose = FALSE, 
+  expect_warning(
+    output <- predictSex(verbose = FALSE, 
       input = counts,
       modality = "RNA",
       species = "human",
@@ -112,6 +116,8 @@ test_that("predictSex: overriding only one side keeps the shipped default for th
     ),
     "female-associated"
   )
+  expect_equal(output$results$absent_marker_class, rep("female", 4))
+  expect_equal(output$results$female_signal, rep(0, 4))
 })
 
 # ---------------------------------------------------------------------------
@@ -161,8 +167,8 @@ test_that(".overrideMarkers builds correct rows for WGS when both sides are supp
 
   expect_setequal(overridden$chrom[overridden$class == "female"], "chrX_custom")
   expect_setequal(overridden$chrom[overridden$class == "male"], "chrY_custom")
-  # No third class exists anymore -- overriding both sides should leave
-  # exactly these two rows, nothing else passed through
+  # Overriding both sides should leave exactly these two rows, nothing
+  # else passed through
   expect_equal(nrow(overridden), 2)
 })
 
@@ -252,7 +258,7 @@ test_that("predictSex flags a mismatch with an unnamed reported_sex vector, alig
 test_that("predictSex errors when RNA's unnamed reported_sex vector doesn't match cell count", {
   # RNA's unnamed-vector form is checked against ncol(input) (cell count),
   # not nrow(output) (replicate count) -- see the per-cell-vector tests
-  # earlier in this file for why. makeTestCounts() has 4 cells; this
+  # later in this file for why. makeTestCounts() has 4 cells; this
   # vector has 2 values, matching neither cell count nor replicate count,
   # so it should hit the per-cell-length error specifically.
   counts <- makeTestCounts()
@@ -940,7 +946,7 @@ test_that("predictSex overrides a WGS extractor's basename-derived replicate aft
   testthat::local_mocked_bindings(
     extractWGS = function(bam_file, markers) {
       tibble::tibble(replicate = tools::file_path_sans_ext(basename(bam_file)),
-                    male_signal = 500, female_signal = 10)
+                    male_signal = 500, female_signal = 10, evidence_ok = TRUE)
     },
     .package = "seq2sex"
   )
@@ -957,7 +963,7 @@ test_that("predictSex keeps the WGS extractor's basename-derived replicate when 
   testthat::local_mocked_bindings(
     extractWGS = function(bam_file, markers) {
       tibble::tibble(replicate = tools::file_path_sans_ext(basename(bam_file)),
-                    male_signal = 500, female_signal = 10)
+                    male_signal = 500, female_signal = 10, evidence_ok = TRUE)
     },
     .package = "seq2sex"
   )
@@ -1155,4 +1161,106 @@ test_that("predictSex does not warn about min_female_markers_in_dataset/min_male
     ),
     regexp = NA
   )
+})
+
+
+# Single-sex datasets (a whole marker class absent from the object) ---------------------------
+
+test_that("predictSex on a female-only dataset missing all male markers warns and calls F", {
+  counts <- matrix(
+    c(
+      100, 120, 90,  110,  # geneX1
+      900, 880, 910, 890   # geneOther
+    ),
+    nrow = 2, byrow = TRUE,
+    dimnames = list(c("geneX1", "geneOther"), paste0("f", 1:4))
+  )
+  expect_warning(
+    output <- predictSex(
+      input = counts, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts),
+      male_markers = c("geneY1", "geneY2"), female_markers = "geneX1",
+      verbose = FALSE
+    ),
+    "male-associated"
+  )
+  expect_equal(output$results$predicted_sex, rep("F", 4))
+  expect_equal(output$results$absent_marker_class, rep("male", 4))
+})
+
+test_that("a swapped sample in a single-sex dataset is flagged, not calibrated away", {
+  counts <- matrix(
+    c(
+      100, 120, 90,  110, 100, 105, # geneX1
+      900, 880, 910, 890, 900, 895  # geneOther
+    ),
+    nrow = 2, byrow = TRUE,
+    dimnames = list(c("geneX1", "geneOther"), paste0("f", 1:6))
+  )
+  # Mixed reported sex (3 M, 3 F) would normally trigger reported-sex
+  # calibration; with a class absent it must be skipped
+  reported <- c(f1 = "F", f2 = "F", f3 = "F", f4 = "M", f5 = "M", f6 = "M")
+  suppressWarnings(
+    output <- predictSex(
+      input = counts, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts), reported_sex = reported,
+      male_markers = c("geneY1", "geneY2"), female_markers = "geneX1",
+      verbose = FALSE
+    )
+  )
+  expect_equal(output$parameters$threshold_method, "default")
+  expect_equal(output$results$predicted_sex, rep("F", 6))
+  expect_equal(output$results$sex_mismatch, c(FALSE, FALSE, FALSE, TRUE, TRUE, TRUE))
+})
+
+
+# Modality-specific default pseudocount (WGS = 0, otherwise 1) ---------------------------
+
+test_that("predictSex defaults pseudocount to 0 for WGS and records it", {
+  testthat::local_mocked_bindings(
+    extractWGS = function(bam_file, markers) {
+      tibble::tibble(replicate = "s1", male_signal = 500, female_signal = 10, evidence_ok = TRUE)
+    },
+    .package = "seq2sex"
+  )
+  output <- predictSex(verbose = FALSE, input = "s1.bam", modality = "WGS", species = "human")
+  expect_equal(output$parameters$pseudocount, 0)
+  expect_equal(output$results$ratio, 50)   # 500 / 10, no pseudocount
+})
+
+test_that("an explicit pseudocount overrides the WGS default", {
+  testthat::local_mocked_bindings(
+    extractWGS = function(bam_file, markers) {
+      tibble::tibble(replicate = "s1", male_signal = 500, female_signal = 10, evidence_ok = TRUE)
+    },
+    .package = "seq2sex"
+  )
+  output <- predictSex(verbose = FALSE, input = "s1.bam", modality = "WGS", species = "human",
+                       pseudocount = 1)
+  expect_equal(output$parameters$pseudocount, 1)
+  expect_equal(output$results$ratio, 501 / 11)
+})
+
+test_that("predictSex rejects an invalid pseudocount", {
+  expect_error(
+    predictSex(verbose = FALSE, input = "s1.bam", modality = "WGS", species = "human",
+               pseudocount = -1),
+    "pseudocount must be"
+  )
+  expect_error(
+    predictSex(verbose = FALSE, input = "s1.bam", modality = "WGS", species = "human",
+               pseudocount = c(0, 1)),
+    "pseudocount must be"
+  )
+})
+
+test_that("a WGS sample flagged evidence_ok = FALSE (zero female signal) is insufficient_evidence", {
+  testthat::local_mocked_bindings(
+    extractWGS = function(bam_file, markers) {
+      tibble::tibble(replicate = "s1", male_signal = 500, female_signal = 0, evidence_ok = FALSE)
+    },
+    .package = "seq2sex"
+  )
+  output <- predictSex(verbose = FALSE, input = "s1.bam", modality = "WGS", species = "human")
+  expect_equal(output$results$predicted_sex, "insufficient_evidence")
 })

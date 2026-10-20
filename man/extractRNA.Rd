@@ -53,7 +53,9 @@ replicate to trust its score. Default 1.}
 a tibble: \code{replicate} (replicate/column name), \code{male_signal},
 \code{female_signal} (mean CPM across detected marker genes), \code{n_cells},
 \code{library_size}, \code{n_male_genes_present}, \code{n_female_genes_present},
-\code{n_total_genes_present}, \code{evidence_ok}.
+\code{n_total_genes_present}, \code{evidence_ok}, \code{absent_marker_class} (\code{NA}, or
+\code{"male"}/\code{"female"} if no marker of that class exists in the object; see
+Details).
 }
 \description{
 Extracts male-associated/female-associated gene-expression signal from
@@ -68,4 +70,13 @@ cell) to pseudobulk.
 \strong{\code{min_cells} and bulk data.} When every replicate has exactly one
 column mapped to it (the bulk case above), \code{n_cells} is 1 everywhere --
 the \code{min_cells} gate is skipped entirely in that case.
+
+\strong{Single-sex datasets.} If \emph{none} of the markers for one class are
+measured features in \code{object} (e.g. no Y-linked genes in an all-female
+dataset), that class's signal is set to 0 and a warning is issued, instead
+of an error. This is only valid when the dataset genuinely lacks that sex;
+a gene symbol/species mismatch or feature filtering would give wrong calls.
+If \emph{both} classes are entirely absent, an error is raised. Partial absence
+below \code{min_male_markers_in_dataset}/\code{min_female_markers_in_dataset} still
+errors.
 }

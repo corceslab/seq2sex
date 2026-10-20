@@ -20,10 +20,15 @@ classifySex(
 
 \item{pseudocount}{added to both the numerator and denominator before
 dividing, to avoid an unstable or undefined ratio when signal is low or
-exactly zero on one side -- but too large a \code{pseudocount} relative to
-typical signal magnitudes pulls every ratio toward 1 regardless of true
-sex, so check it against real signal values for your data before trusting
-the default}
+exactly zero on one side. Default \code{NULL} resolves to a modality-specific
+value: \strong{1 for \code{"RNA"} and \code{"ATAC"}, 0 for \code{"WGS"}} (the resolved value is
+recorded in \code{parameters$pseudocount}). WGS uses 0 because chrX coverage
+should essentially never be zero, so no stabilization is needed -- and a
+zero female-associated signal is instead labeled \code{"insufficient_evidence"}
+(see Value). Supply a number to override. Too large a \code{pseudocount} relative
+to typical signal magnitudes pulls every ratio toward 1 regardless of true
+sex, so check it against real signal values for your data. (\code{classifySex()}
+itself, when called directly, defaults to 1.)}
 
 \item{male_threshold, female_threshold}{used to compute
 \code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)},

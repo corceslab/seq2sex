@@ -24,8 +24,10 @@
 # checkDependencies() is mocked to a no-op there, and
 # .extractATACByReplicate() itself is mocked to capture what it actually
 # received -- this tests the construction/handoff logic specifically, not
-# the real extraction (covered by the .extractATACByReplicate()/
-# .summariseATACByReplicate() tests elsewhere in this file).
+# the real extraction. (.extractATACByReplicate()'s validation paths and
+# .summariseATACByReplicate() are tested below; the happy path through
+# bedtools/tabix needs real binaries and a real fragment file, and isn't
+# covered here.)
 
 test_that("extractATAC errors when only barcode_labels (not replicate_labels) is given without cell_metadata", {
   markers <- data.frame(chrom = "chrX", start = 1, end = 100, class = "female")
@@ -319,8 +321,7 @@ test_that(".summariseATACByReplicate gives a zero-signal row for a replicate wit
   )
 
   # min_markers_in_replicate = 1 here (not 0) -- with 0, zero detected
-  # regions would trivially clear the gate (0 >= 0), no longer catching
-  # this scenario the way the removed per-class check used to.
+  # regions would trivially clear the gate (0 >= 0).
   result <- seq2sex:::.summariseATACByReplicate(
     hits, replicate_labels = c("donor1", "donor_with_no_fragments"),
     min_total_signal = 0, min_markers_in_replicate = 1

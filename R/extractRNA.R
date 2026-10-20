@@ -30,7 +30,9 @@
 #' @return a tibble: `replicate` (replicate/column name), `male_signal`,
 #'   `female_signal` (mean CPM across detected marker genes), `n_cells`,
 #'   `library_size`, `n_male_genes_present`, `n_female_genes_present`,
-#'   `n_total_genes_present`, `evidence_ok`.
+#'   `n_total_genes_present`, `evidence_ok`, `absent_marker_class` (`NA`, or
+#'   `"male"`/`"female"` if no marker of that class exists in the object; see
+#'   Details).
 #'
 #' @details
 #' **No bulk_matrix/cell_matrix distinction.** For an already-bulk matrix, pass 
@@ -41,6 +43,15 @@
 #' **`min_cells` and bulk data.** When every replicate has exactly one
 #' column mapped to it (the bulk case above), `n_cells` is 1 everywhere --
 #' the `min_cells` gate is skipped entirely in that case.
+#'
+#' **Single-sex datasets.** If *none* of the markers for one class are
+#' measured features in `object` (e.g. no Y-linked genes in an all-female
+#' dataset), that class's signal is set to 0 and a warning is issued, instead
+#' of an error. This is only valid when the dataset genuinely lacks that sex;
+#' a gene symbol/species mismatch or feature filtering would give wrong calls.
+#' If *both* classes are entirely absent, an error is raised. Partial absence
+#' below `min_male_markers_in_dataset`/`min_female_markers_in_dataset` still
+#' errors.
 #'
 #' @export
 extractRNA <- function(object,
