@@ -199,7 +199,9 @@ level. Defaults: 2 and 1. (Exception: if \emph{no} markers of one class are
 present -- a single-sex dataset, or a species whose gene models lack
 e.g. XIST -- that class is treated as zero signal with a warning, the
 other class alone decides the call (see \code{male_threshold}),
-and \code{absent_marker_class} is recorded in the results.)}
+and \code{absent_marker_class} is recorded in the results. With the female
+markers absent, a single present male marker is accepted, with a
+warning, whatever \code{min_male_markers_in_dataset} is.)}
 
 \item{min_markers_in_replicate}{\strong{\code{"ATAC"}/\code{"RNA"} only}. Minimum
 number of markers detected/expressed in a given replicate to trust its

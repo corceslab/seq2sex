@@ -181,8 +181,23 @@
     )
   }
   
-  # Dataset-wide presence check (a class entirely absent is handled above)
-  if (!male_absent && length(male_genes) < min_male_markers_in_dataset) {
+  # Dataset-wide presence check (a class entirely absent is handled above).
+  # When the female class is absent, the male class is all there is: one
+  # present male marker is accepted (with a warning) rather than refusing the
+  # dataset (e.g. marmoset CellxGene data whose annotation has KDM5D as its
+  # only marker gene). The single-class depth gate still applies.
+  if (female_absent && length(male_genes) >= 1 &&
+      length(male_genes) < min_male_markers_in_dataset) {
+    warning(
+      "Only ", length(male_genes), " of ", sum(markers$class == "male"), " male-associated ",
+      "marker gene(s) (", paste(male_genes, collapse = ", "), ") present and no ",
+      "female-associated markers: classifying on ",
+      if (length(male_genes) == 1) "this one gene" else "these genes",
+      ". Calls rest on a single locus, so check them against other evidence ",
+      "where you can.", hint,
+      call. = FALSE
+    )
+  } else if (!male_absent && length(male_genes) < min_male_markers_in_dataset) {
     stop(
       "Only ", length(male_genes), " of ", sum(markers$class == "male"), " male-associated ",
       "marker gene(s) are present as measured features in this object ",

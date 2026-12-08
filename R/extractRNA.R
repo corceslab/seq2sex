@@ -70,7 +70,8 @@
 #' filtering would give wrong calls.
 #' If *both* classes are entirely absent, an error is raised. Partial absence
 #' below `min_male_markers_in_dataset`/`min_female_markers_in_dataset` still
-#' errors.
+#' errors, except that with the female markers absent one present male marker
+#' is accepted (with a warning).
 #'
 #' @export
 extractRNA <- function(object,

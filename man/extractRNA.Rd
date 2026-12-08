@@ -99,5 +99,6 @@ the species' gene models; a gene symbol/species mismatch or feature
 filtering would give wrong calls.
 If \emph{both} classes are entirely absent, an error is raised. Partial absence
 below \code{min_male_markers_in_dataset}/\code{min_female_markers_in_dataset} still
-errors.
+errors, except that with the female markers absent one present male marker
+is accepted (with a warning).
 }

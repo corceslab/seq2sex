@@ -175,7 +175,9 @@
 #'   present -- a single-sex dataset, or a species whose gene models lack
 #'   e.g. XIST -- that class is treated as zero signal with a warning, the
 #'   other class alone decides the call (see `male_threshold`),
-#'   and `absent_marker_class` is recorded in the results.)
+#'   and `absent_marker_class` is recorded in the results. With the female
+#'   markers absent, a single present male marker is accepted, with a
+#'   warning, whatever `min_male_markers_in_dataset` is.)
 #' @param min_markers_in_replicate **`"ATAC"`/`"RNA"` only**. Minimum
 #'   number of markers detected/expressed in a given replicate to trust its 
 #'   score -- for `"ATAC"`, regions with nonzero coverage; for `"RNA"`, genes 

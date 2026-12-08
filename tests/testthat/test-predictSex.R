@@ -1283,3 +1283,42 @@ test_that("predictSex on a mixed-sex matrix without the female markers calls bot
   expect_equal(output$results$predicted_sex, c("M", "M", "M", "F", "F", "F"))
   expect_equal(output$results$n_male_genes_measured, rep(2L, 6))
 })
+
+test_that("one male marker and no female markers: classified on that gene, with a warning", {
+  # e.g. marmoset CellxGene data whose annotation has KDM5D as its only marker
+  counts <- matrix(
+    c(
+      150, 0,   120, 1,   # geneY1 (the only marker present)
+      2e6, 2e6, 2e6, 2e6  # geneOther (depth)
+    ),
+    nrow = 2, byrow = TRUE,
+    dimnames = list(c("geneY1", "geneOther"), c("m1", "f1", "m2", "f2"))
+  )
+  w <- character(0)
+  output <- withCallingHandlers(
+    predictSex(
+      input = counts, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts),
+      male_markers = c("geneY1", "geneY2"), female_markers = "geneX1",
+      verbose = FALSE
+    ),
+    warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") }
+  )
+  expect_true(any(grepl("Only 1 of 2 male-associated marker gene\\(s\\) \\(geneY1\\)", w)))
+  expect_equal(output$parameters$threshold_method, "single_class_default")
+  calls <- setNames(output$results$predicted_sex, output$results$replicate)
+  expect_equal(unname(calls[c("m1", "f1", "m2", "f2")]), c("M", "F", "M", "F"))
+})
+
+test_that("one male marker with female markers present still errors", {
+  counts <- makeTestCounts()
+  counts_partial <- counts[rownames(counts) != "geneY2", , drop = FALSE]
+  expect_error(
+    suppressWarnings(predictSex(
+      input = counts_partial, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts_partial),
+      male_markers = c("geneY1", "geneY2"), female_markers = "geneX1", verbose = FALSE
+    )),
+    "Only 1 of 2 male-associated"
+  )
+})

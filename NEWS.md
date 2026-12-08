@@ -7,6 +7,9 @@
   every female in a dataset without XIST was called "M". A call that rests on absence needs enough depth (the
   measured marker genes must expect >= 10 reads at the calling level), otherwise `"insufficient_evidence"`. An
   all-male dataset with XIST filtered out is still called M from its Y signal.
+* With the female markers absent, one present male marker is now enough (with a warning); the RNA check otherwise
+  still needs at least 2 male markers. For datasets whose annotation has a single marker gene (marmoset CellxGene data
+  with KDM5D only).
 * `extractRNA()` output has `n_male_genes_measured` / `n_female_genes_measured` (marker genes present as features).
 * RNA marker files may have an `aliases` column (other feature names of the same gene, `;`-separated). A marker whose
   name is not a feature is matched through its first alias that is, and reported under the marker name. Used for
