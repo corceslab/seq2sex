@@ -412,3 +412,41 @@ test_that(".pseudobulkMatrix computes library size from the full matrix, not jus
   # Only marker genes should be in the returned counts matrix
   expect_setequal(rownames(pb$counts), c("geneY1", "geneY2", "geneX1"))
 })
+
+# Marker aliases (e.g. marmoset NCBI LOC IDs) ---------------------------
+
+test_that("a marker missing by name is matched through its alias and reported under its name", {
+  counts <- matrix(c(900, 5, 0, 0,    # LOC_X (an XIST alias)
+                     0, 0, 200, 150,  # LOC_Y (a UTY alias)
+                     40, 30, 35, 45,  # KDM5D
+                     1e5, 1e5, 1e5, 1e5),
+                   nrow = 4, byrow = TRUE,
+                   dimnames = list(c("LOC_X", "LOC_Y", "KDM5D", "GAPDH"), paste0("s", 1:4)))
+  markers <- tibble::tibble(gene = c("XIST", "UTY", "KDM5D"), class = c("female", "male", "male"),
+                            aliases = c("LOC_X", "LOC_Z;LOC_Y", NA))
+  out <- extractRNA(counts, markers, replicate_labels = colnames(counts), min_cells = 1)
+  expect_equal(out$n_female_genes_measured, rep(1L, 4))
+  expect_equal(out$n_male_genes_measured, rep(2L, 4))
+  expect_true(out$female_signal[1] > 1000)
+  cpm <- getMarkerCPM(counts, markers, replicate_labels = colnames(counts))
+  expect_setequal(unique(cpm$gene), c("XIST", "UTY", "KDM5D"))
+})
+
+test_that("a marker's own name wins over its alias", {
+  rows <- seq2sex:::.resolveMarkerRows(c("XIST", "UTY"), c("LOC_X", "LOC_Y"), c("XIST", "LOC_X", "LOC_Y"))
+  expect_equal(rows, c(XIST = "XIST", UTY = "LOC_Y"))
+})
+
+test_that("shipped marmoset markers match NCBI LOC features", {
+  m <- getSexMarkers("marmoset", "RNA")
+  expect_equal(m$aliases[m$gene == "XIST"], "LOC100894676")
+  rows <- seq2sex:::.resolveMarkerRows(m$gene, m$aliases, c("LOC100894676", "LOC118150929", "KDM5D", "LOC100412584"))
+  expect_setequal(names(rows), c("XIST", "UTY", "KDM5D", "NLGN4Y"))
+})
+
+test_that("naming a shipped marker in male_markers keeps its alias", {
+  m <- getSexMarkers("marmoset", "RNA")
+  o <- seq2sex:::.overrideMarkers(m, "RNA", female_markers = "XIST", male_markers = c("UTY", "KDM5D", "geneNew"))
+  expect_equal(o$aliases[o$gene == "XIST"], "LOC100894676")
+  expect_true(is.na(o$aliases[o$gene == "geneNew"]))
+})

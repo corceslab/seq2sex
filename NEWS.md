@@ -8,6 +8,13 @@
   measured marker genes must expect >= 10 reads at the calling level), otherwise `"insufficient_evidence"`. An
   all-male dataset with XIST filtered out is still called M from its Y signal.
 * `extractRNA()` output has `n_male_genes_measured` / `n_female_genes_measured` (marker genes present as features).
+* RNA marker files may have an `aliases` column (other feature names of the same gene, `;`-separated). A marker whose
+  name is not a feature is matched through its first alias that is, and reported under the marker name. Used for
+  marmoset, whose NCBI gene models name XIST, DDX3Y, UTY and NLGN4Y only as `LOC` IDs.
+* Marker lists from a DE check on public datasets (`inst/extdata/markers/README.md`):
+  - mouse: Zfy1 and Zfy2 dropped (testis-restricted); Gm26992 added as female (Xist locus).
+  - macaque: RPS4Y2 and CYorf15A added.
+  - marmoset: aliases for XIST (LOC100894676), DDX3Y, UTY and NLGN4Y.
 
 # seq2sex 0.2.0
 

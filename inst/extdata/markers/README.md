@@ -57,7 +57,7 @@ data.
 ## RNA markers added in 0.2.0
 
 - `bonobo_RNA.tsv`: a copy of `chimp_RNA.tsv` (same *Pan* symbols).
-- `orangutan_RNA.tsv`: the macaque gene set (XIST, TSIX and seven Y genes,
+- `orangutan_RNA.tsv`: the 0.2.0 macaque gene set (XIST, TSIX and seven Y genes,
   human symbols).
 - `cattle_RNA.tsv`: XIST + DDX3Y, EIF1AY, KDM5D, USP9Y, UTY, ZFY (human-style
   symbols; ARS-UCD1.2 includes a Y chromosome).
@@ -66,7 +66,36 @@ data.
 
 Species whose common reference assemblies have no Y chromosome (dog CanFam3/4,
 horse EquCab3, rabbit OryCun2, sheep Oar/Rambouillet) are not shipped: data
-mapped to them has no Y genes, and the single-sex path would call every
-replicate female. Marsupials (female marker RSX, not XIST) and Drosophila
+mapped to them has no Y genes, so every call would rest on XIST alone (the
+single-class rule). Marsupials (female marker RSX, not XIST) and Drosophila
 (roX1/roX2 male-only, no gene-level female marker) need a different marker
 design.
+
+## RNA marker changes in 0.2.1 (sex-marker DE check)
+
+Source: differential expression between donors of each sex on pseudobulks of
+public single-cell datasets (CS021 marker check, 2026-12-07; edgeR via
+permuteDE). Mouse 3 datasets / 784 donors, macaque 2 / 68, marmoset 2 / 227.
+
+- `mouse_RNA.tsv`: Zfy1 and Zfy2 dropped (< 0.5 CPM in males in every
+  dataset: testis-restricted). `Gm26992` added as a female marker: it overlaps
+  the Xist locus on the opposite strand (Ensembl chrX:102,465,616-102,525,311
+  vs Xist chrX:102,503,972-102,537,573, GRCm39) and carries the Xist signal in a
+  dataset whose features have no `Xist` row (female 570 CPM, male 0.7). The
+  mouse ATAC windows (above) are unchanged. No other mouse Y gene qualifies:
+  the remaining ones are testis-restricted (Uba1y, Sry, Zfy1/2), not male-specific
+  in the data (Usp9y), or weak lncRNA / pseudogenes (Gm29650, Gm4017; < 6 CPM).
+- `macaque_RNA.tsv`: RPS4Y2 and CYorf15A added (male-specific in both
+  datasets, >= 20-fold). Neither macaque dataset has any XIST signal: the
+  Mmul_10 Ensembl gene models lack XIST, so macaque calls usually rest on the
+  Y genes alone.
+- `marmoset_RNA.tsv`: new `aliases` column with NCBI gene IDs for markers that
+  the NCBI marmoset annotation (mCalJa1.2.pat.X) has only as `LOC` genes:
+  - DDX3Y = LOC118150930 (chrY, NCBI alias DDX3Y);
+  - UTY = LOC118150929 (chrY, alias UTY);
+  - NLGN4Y = LOC100412584 (chrY, "neuroligin 4 X-linked" on chrY);
+  - XIST = LOC100894676 ("uncharacterized", chrX:71,280,865-71,312,533 next to
+    CHIC1, the gene beside XIST in other primates; ~31 kb; female ~1,000 CPM,
+    64-fold over males).
+
+  All four are strongly sex-specific in SCP2706 (157 donors).

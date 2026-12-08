@@ -280,6 +280,26 @@
          "female_markers/male_markers yourself.")
 }
 
+# Marker gene -> feature row ---------------------------
+#
+# For each marker, the feature row to use: the marker's own name if it is a
+# feature, else the first of its aliases (";"-separated, from the marker
+# file's optional `aliases` column) that is. Returns a character vector of
+# row names, named by marker gene, for the markers found.
+.resolveMarkerRows <- function(marker_genes, aliases, features) {
+  if (is.null(aliases)) aliases <- rep(NA_character_, length(marker_genes))
+  rows <- vapply(seq_along(marker_genes), function(i) {
+    if (marker_genes[i] %in% features) return(marker_genes[i])
+    a <- aliases[i]
+    if (is.na(a) || !nzchar(a)) return(NA_character_)
+    hit <- intersect(trimws(strsplit(a, ";", fixed = TRUE)[[1]]), features)
+    if (length(hit)) hit[1] else NA_character_
+  }, character(1))
+  names(rows) <- marker_genes
+  rows <- rows[!is.na(rows)]
+  rows[!duplicated(rows)]
+}
+
 # Generate pseudobulk matrix ---------------------------
 #
 # Aggregate a feature x column matrix (any of base matrix, dgCMatrix, or a
@@ -289,7 +309,8 @@
 .pseudobulkMatrix <- function(counts, 
                               replicate_labels, 
                               marker_genes,
-                              n_cells = NULL) {
+                              n_cells = NULL,
+                              aliases = NULL) {
   if (is.null(replicate_labels)) {
     stop("replicate_labels is required -- a vector of length ncol(object) ",
          "assigning each column to a pseudobulk replicate. For an ",
@@ -312,7 +333,11 @@
   library_size <- as.numeric(Matrix::colSums(counts) %*% indicator)
   names(library_size) <- rep_levels
   
-  present_genes <- intersect(marker_genes, rownames(counts))
+  # Marker rows: the marker's own name, else its first alias present as a
+  # feature (e.g. marmoset UTY as NCBI LOC118150929); the row is renamed to
+  # the marker so everything downstream sees marker names
+  rows <- .resolveMarkerRows(marker_genes, aliases, rownames(counts))
+  present_genes <- names(rows)
   case_matches <- .caseMatches(setdiff(marker_genes, present_genes), rownames(counts))
   if (length(present_genes) == 0) {
     stop("None of the marker genes were found in object's row names -- ",
@@ -320,7 +345,8 @@
          "use_assay points at the right assay).", .caseHint(case_matches), call. = FALSE)
   }
   
-  pb_counts <- as.matrix(counts[present_genes, , drop = FALSE] %*% indicator)
+  pb_counts <- as.matrix(counts[unname(rows), , drop = FALSE] %*% indicator)
+  rownames(pb_counts) <- present_genes
   n_cells_out <- if (is.null(n_cells)) {
     as.integer(table(reps)[rep_levels])
   } else {
@@ -409,7 +435,8 @@
     }
     replicate_labels <- colnames(object)
   }
-  pb <- .pseudobulkMatrix(object, replicate_labels, markers$gene, n_cells = n_cells)
+  pb <- .pseudobulkMatrix(object, replicate_labels, markers$gene, n_cells = n_cells,
+                          aliases = markers[["aliases"]])
   .summariseRNA(pb$counts, pb$library_size, markers, n_cells_vec = pb$n_cells,
                 min_cells = min_cells, min_total_signal = min_total_signal,
                 min_male_markers_in_dataset = min_male_markers_in_dataset, min_female_markers_in_dataset = min_female_markers_in_dataset,

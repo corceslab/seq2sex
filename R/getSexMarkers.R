@@ -6,7 +6,11 @@
 #' @inheritParams predictSex
 #'
 #' @return a tibble of reference markers. Column layout depends on assay:
-#'   - `RNA`:  `gene`, `class` (`"female"` or `"male"`)
+#'   - `RNA`:  `gene`, `class` (`"female"` or `"male"`), and for some species
+#'     `aliases`: other feature names of the same gene, `";"`-separated (e.g.
+#'     NCBI `LOC` IDs in marmoset gene models that have no symbol). A marker
+#'     whose own name is not a feature in the data is matched through its
+#'     first alias that is, and reported under the marker name.
 #'   - `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`)
 #'   - `WGS`:  `chrom`, `class` (`"female"` or `"male"`)
 #'
@@ -49,6 +53,8 @@ getSexMarkers <- function(species = c("human", "mouse", "bonobo", "cattle", "chi
                               colClasses = c("character", "integer", "integer", "character"))
     tibble::as_tibble(bed)
   } else {
-    tibble::as_tibble(utils::read.delim(path, colClasses = "character"))
+    m <- tibble::as_tibble(utils::read.delim(path, colClasses = "character", na.strings = ""))
+    if ("aliases" %in% names(m)) m$aliases[is.na(m$aliases)] <- NA_character_
+    m
   }
 }

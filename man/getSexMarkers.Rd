@@ -34,7 +34,11 @@ species was chosen.}
 \value{
 a tibble of reference markers. Column layout depends on assay:
 \itemize{
-\item \code{RNA}:  \code{gene}, \code{class} (\code{"female"} or \code{"male"})
+\item \code{RNA}:  \code{gene}, \code{class} (\code{"female"} or \code{"male"}), and for some species
+\code{aliases}: other feature names of the same gene, \code{";"}-separated (e.g.
+NCBI \code{LOC} IDs in marmoset gene models that have no symbol). A marker
+whose own name is not a feature in the data is matched through its
+first alias that is, and reported under the marker name.
 \item \code{ATAC}: \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"})
 \item \code{WGS}:  \code{chrom}, \code{class} (\code{"female"} or \code{"male"})
 }

@@ -795,7 +795,10 @@ predictSex <- function(input,
     } else if (modality == "WGS") {
       tibble::tibble(chrom = as.character(x), class = cls)
     } else {
-      tibble::tibble(gene = as.character(x), class = cls)
+      out <- tibble::tibble(gene = as.character(x), class = cls)
+      # a shipped marker named again keeps its aliases (e.g. marmoset UTY)
+      if ("aliases" %in% names(markers)) out$aliases <- markers$aliases[match(out$gene, markers$gene)]
+      out
     }
   }
   

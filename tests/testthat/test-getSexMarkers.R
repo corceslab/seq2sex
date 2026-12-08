@@ -26,7 +26,7 @@ test_that("every supported species ships a well-formed RNA marker file", {
     m <- getSexMarkers(species = sp, assay = "RNA")
 
     expect_s3_class(m, "tbl_df")
-    expect_named(m, c("gene", "class"), info = sp)
+    expect_true(identical(names(m), c("gene", "class")) || identical(names(m), c("gene", "class", "aliases")), info = sp)
     expect_true(all(m$class %in% c("female", "male")), info = sp)
     expect_false(anyNA(m$gene) || any(m$gene == ""), info = sp)
     expect_false(anyDuplicated(m$gene) > 0, info = sp)

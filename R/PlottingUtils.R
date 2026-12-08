@@ -260,13 +260,13 @@ getMarkerCPM <- function(object,
     reps <- replicate_labels
   }
 
-  pb <- .pseudobulkMatrix(counts, reps, markers$gene)
+  pb <- .pseudobulkMatrix(counts, reps, markers$gene, aliases = markers[["aliases"]])
   cpm_mat <- sweep(pb$counts, 2, pb$library_size, "/") * 1e6
 
   long <- as.data.frame(cpm_mat)
   long$gene <- rownames(cpm_mat)
   long <- tidyr::pivot_longer(long, cols = -"gene", names_to = "replicate", values_to = "cpm")
-  long <- dplyr::left_join(long, markers, by = "gene")
+  long <- dplyr::left_join(long, markers[, c("gene", "class")], by = "gene")
   tibble::as_tibble(long[, c("gene", "class", "replicate", "cpm")])
 }
 
