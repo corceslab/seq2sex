@@ -124,7 +124,11 @@
 .UNSUPPORTED_SPECIES <- c(
   mouse_lemur = paste0("Mouse lemur is not supported: no mouse lemur reference assembly has a Y chromosome ",
                        "(Mmur_3.0, M.murinus_Inina_mat1.0/pat1.0) and none has an XIST gene model, so data ",
-                       "mapped to them has no sex marker genes.")
+                       "mapped to them has no sex marker genes."),
+  pig    = paste0("Pig is not supported: no public single-cell data with donors of both sexes was found to check ",
+                  "sex markers on (seq2sex 0.2.1). Give your own female_markers/male_markers with another species."),
+  cattle = paste0("Cattle is not supported: no public single-cell data with donors of both sexes was found to check ",
+                  "sex markers on (seq2sex 0.2.1). Give your own female_markers/male_markers with another species.")
 )
 .stopUnsupportedSpecies <- function(species) {
   if (is.character(species) && length(species) == 1 && species %in% names(.UNSUPPORTED_SPECIES)) {

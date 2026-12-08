@@ -59,7 +59,8 @@ data.
 - `bonobo_RNA.tsv`: a copy of `chimp_RNA.tsv` (same *Pan* symbols).
 - `orangutan_RNA.tsv`: the 0.2.0 macaque gene set (XIST, TSIX and seven Y genes,
   human symbols).
-- `cattle_RNA.tsv`: XIST + DDX3Y, EIF1AY, KDM5D, USP9Y, UTY, ZFY (human-style
+- `cattle_RNA.tsv` (removed in 0.2.1 with `pig_RNA.tsv`: no public data with donors of both sexes to check
+  them on): XIST + DDX3Y, EIF1AY, KDM5D, USP9Y, UTY, ZFY (human-style
   symbols; ARS-UCD1.2 includes a Y chromosome).
 - Other *Macaca* species (*M. fascicularis*, *M. nemestrina*) use
   `species = "macaque"`.

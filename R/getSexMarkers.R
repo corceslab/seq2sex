@@ -15,8 +15,8 @@
 #'   - `WGS`:  `chrom`, `class` (`"female"` or `"male"`)
 #'
 #' @export
-getSexMarkers <- function(species = c("human", "mouse", "bonobo", "cattle", "chimp", "macaque",
-                                       "marmoset", "orangutan", "pig", "rat"),
+getSexMarkers <- function(species = c("human", "mouse", "bonobo", "chimp", "macaque",
+                                       "marmoset", "orangutan", "rat"),
                              assay = c("RNA", "ATAC", "WGS"),
                              genome_build = NULL) {
   .stopUnsupportedSpecies(species)

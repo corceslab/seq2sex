@@ -2,8 +2,8 @@
 # seq2sex 0.2.0: new species, mouse ATAC markers, counts_type, case hints
 # ---------------------------------------------------------------------------
 
-test_that("bonobo, orangutan and cattle ship RNA markers with human-style symbols", {
-  for (sp in c("bonobo", "orangutan", "cattle")) {
+test_that("bonobo and orangutan ship RNA markers with human-style symbols", {
+  for (sp in c("bonobo", "orangutan")) {
     m <- getSexMarkers(species = sp, assay = "RNA")
     expect_true("XIST" %in% m$gene[m$class == "female"], info = sp)
     expect_gte(sum(m$class == "male"), 2)

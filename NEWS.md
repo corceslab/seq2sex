@@ -18,6 +18,9 @@
 * Mouse lemur removed (`species = "mouse_lemur"` now stops with the reason): no mouse lemur reference assembly has a Y
   chromosome (Mmur_3.0, used by Ensembl; M.murinus_Inina_mat1.0/pat1.0 from a female, the NCBI reference) and none
   has an XIST gene model, so mapped RNA data has no sex marker genes.
+* Pig and cattle removed (`species = "pig"` / `"cattle"` stop with the reason): no public single-cell data with donors
+  of both sexes was found to check their markers on. Such data can still be run with another `species` and your own
+  `female_markers` / `male_markers`.
 
 # seq2sex 0.2.0
 

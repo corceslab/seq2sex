@@ -15,11 +15,11 @@
 #'   row-bound output of several `extractATAC()`/`extractRNA()`/
 #'   `extractWGS()` calls, so they are classified and calibrated jointly.
 #' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"`.
-#' @param species one of `"human"`, `"mouse"`, `"bonobo"`, `"cattle"`,
+#' @param species one of `"human"`, `"mouse"`, `"bonobo"`,
 #'   `"chimp"`, `"macaque"` (any *Macaca*: the symbols are shared),
-#'   `"marmoset"`, `"orangutan"`, `"pig"`, `"rat"`. (Mouse lemur is not
-#'   supported: no mouse lemur reference assembly has a Y chromosome and none
-#'   has an XIST gene model, so RNA data mapped to them has no sex markers.) Only
+#'   `"marmoset"`, `"orangutan"`, `"rat"`. (Not supported: mouse lemur -- no
+#'   reference assembly has a Y chromosome or an XIST gene model; pig and
+#'   cattle -- no public data with donors of both sexes to check markers on.) Only
 #'   `"human"`/`"mouse"` ship markers for every modality (`"RNA"`, `"ATAC"`
 #'   -- human hg38, mouse mm10/mm39 -- and `"WGS"`); the others ship `"RNA"`
 #'   markers only (built from the same human/mouse marker genes, not yet
@@ -246,8 +246,8 @@
 #' @export
 predictSex <- function(input,
                        modality = c("ATAC", "WGS", "RNA"),
-                       species = c("human", "mouse", "bonobo", "cattle", "chimp", "macaque",
-                                   "marmoset", "orangutan", "pig", "rat"),
+                       species = c("human", "mouse", "bonobo", "chimp", "macaque",
+                                   "marmoset", "orangutan", "rat"),
                        genome_build = NULL,
                        female_markers = NULL,
                        male_markers = NULL,

@@ -7,8 +7,7 @@
 # works. (Adding a species/build is a data-only change, so a malformed new
 # file is the most likely way for this to break.)
 
-all_species <- c("human", "mouse", "chimp", "macaque", "marmoset",
-                 "pig", "rat")
+all_species <- c("human", "mouse", "chimp", "macaque", "marmoset", "rat")
 
 skip_if_no_marker_files <- function() {
   testthat::skip_if(!nzchar(system.file("extdata", "markers", package = "seq2sex")),
@@ -114,4 +113,6 @@ test_that("mouse lemur is refused with the reason", {
   expect_error(getSexMarkers("mouse_lemur", "RNA"), "no mouse lemur reference assembly has a Y chromosome")
   expect_error(predictSex(matrix(1, 1, 1, dimnames = list("XIST", "a")), "RNA", "mouse_lemur", verbose = FALSE),
                "Mouse lemur is not supported")
+  expect_error(getSexMarkers("pig", "RNA"), "Pig is not supported")
+  expect_error(getSexMarkers("cattle", "RNA"), "Cattle is not supported")
 })
