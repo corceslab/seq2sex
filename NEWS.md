@@ -1,3 +1,14 @@
+# seq2sex 0.2.1
+
+* One marker class absent from an RNA input (e.g. no XIST in macaque or chimp gene models, or a dataset without its
+  `Xist` row): the call now rests on the other class alone (`threshold_method = "single_class_default"`). With the
+  female markers absent: M if `male_signal` > 5 CPM, F if <= 1 CPM, ambiguous between. With the male markers absent: F
+  if `female_signal` >= 20 CPM, M if < 2 CPM. Before, the usual ratio thresholds could never call the absent sex, so
+  every female in a dataset without XIST was called "M". A call that rests on absence needs enough depth (the
+  measured marker genes must expect >= 10 reads at the calling level), otherwise `"insufficient_evidence"`. An
+  all-male dataset with XIST filtered out is still called M from its Y signal.
+* `extractRNA()` output has `n_male_genes_measured` / `n_female_genes_measured` (marker genes present as features).
+
 # seq2sex 0.2.0
 
 * Fixed: `predictSex(modality = "ATAC", input = <one file>, barcode_labels = <vector>, replicate_labels = <vector>)`

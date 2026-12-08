@@ -39,7 +39,9 @@
 #' @return a tibble: `replicate` (replicate/column name), `male_signal`,
 #'   `female_signal` (mean CPM across detected marker genes), `n_cells`,
 #'   `library_size`, `n_male_genes_present`, `n_female_genes_present`,
-#'   `n_total_genes_present`, `evidence_ok`, `absent_marker_class` (`NA`, or
+#'   `n_total_genes_present`, `n_male_genes_measured`, `n_female_genes_measured`
+#'   (marker genes of each class present as features), `evidence_ok`,
+#'   `absent_marker_class` (`NA`, or
 #'   `"male"`/`"female"` if no marker of that class exists in the object; see
 #'   Details).
 #'
@@ -61,8 +63,11 @@
 #' **Single-sex datasets.** If *none* of the markers for one class are
 #' measured features in `object` (e.g. no Y-linked genes in an all-female
 #' dataset), that class's signal is set to 0 and a warning is issued, instead
-#' of an error. This is only valid when the dataset genuinely lacks that sex;
-#' a gene symbol/species mismatch or feature filtering would give wrong calls.
+#' of an error. `predictSex()` then calls sex from the other class alone (see
+#' its `male_threshold`). This is valid when the genes are really unexpressed
+#' (a single-sex dataset whose zero-count genes were dropped) or missing from
+#' the species' gene models; a gene symbol/species mismatch or feature
+#' filtering would give wrong calls.
 #' If *both* classes are entirely absent, an error is raised. Partial absence
 #' below `min_male_markers_in_dataset`/`min_female_markers_in_dataset` still
 #' errors.

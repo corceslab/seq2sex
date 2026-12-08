@@ -47,12 +47,25 @@ between the two peaks.
 no \code{reported_sex} and no second mode to find -- falls back to the fixed
 modality defaults (\code{RNA}:  male > 1, female <= 0.1; \code{ATAC}: male > 0.5,
 female <= 0.1; \code{WGS}:  male > 0.5, female <= 0.2).
+\item If one marker class is entirely absent from an RNA input (see
+\code{min_female_markers_in_dataset}), calibration is skipped and the call
+rests on the other class alone (\code{"single_class_default"}): with the
+female markers absent, M if \code{male_signal} > 5 CPM and F if <= 1 CPM;
+with the male markers absent, F if \code{female_signal} >= 20 CPM and M if
+< 2 CPM (written as ratio thresholds, so \code{ratio} and the plots stay
+consistent). A call that rests on absence (F without female markers,
+M without male markers) also needs the replicate to be deep enough that
+the present class would have shown: at the calling level, the measured
+marker genes must expect >= 10 reads, otherwise the replicate is
+\code{"insufficient_evidence"} (this replaces \code{min_markers_in_replicate},
+which a replicate of the absent sex cannot meet).
 }
 \code{male_threshold}/\code{female_threshold} must either both be left \code{NULL}/\code{"auto"}
 (calibrated together, since they're chosen as a pair) or both be given
 explicit numeric values overriding calibration entirely -- mixing one
 automatic and one manual isn't supported. The method actually used
-(\code{"reported_sex_calibration"}, \code{"valley"}, \code{"default"}, or \code{"manual"}) is
+(\code{"reported_sex_calibration"}, \code{"valley"}, \code{"default"}, \code{"single_class_default"},
+or \code{"manual"}) is
 recorded in the returned \code{parameters$threshold_method}, alongside the
 resolved numeric values themselves in \code{parameters$male_threshold}/
 \code{parameters$female_threshold} -- worth checking rather than assuming, given

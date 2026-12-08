@@ -64,7 +64,9 @@ Default \code{NULL} counts columns as cells, as before.}
 a tibble: \code{replicate} (replicate/column name), \code{male_signal},
 \code{female_signal} (mean CPM across detected marker genes), \code{n_cells},
 \code{library_size}, \code{n_male_genes_present}, \code{n_female_genes_present},
-\code{n_total_genes_present}, \code{evidence_ok}, \code{absent_marker_class} (\code{NA}, or
+\code{n_total_genes_present}, \code{n_male_genes_measured}, \code{n_female_genes_measured}
+(marker genes of each class present as features), \code{evidence_ok},
+\code{absent_marker_class} (\code{NA}, or
 \code{"male"}/\code{"female"} if no marker of that class exists in the object; see
 Details).
 }
@@ -90,8 +92,11 @@ which keeps the CPM exact.
 \strong{Single-sex datasets.} If \emph{none} of the markers for one class are
 measured features in \code{object} (e.g. no Y-linked genes in an all-female
 dataset), that class's signal is set to 0 and a warning is issued, instead
-of an error. This is only valid when the dataset genuinely lacks that sex;
-a gene symbol/species mismatch or feature filtering would give wrong calls.
+of an error. \code{predictSex()} then calls sex from the other class alone (see
+its \code{male_threshold}). This is valid when the genes are really unexpressed
+(a single-sex dataset whose zero-count genes were dropped) or missing from
+the species' gene models; a gene symbol/species mismatch or feature
+filtering would give wrong calls.
 If \emph{both} classes are entirely absent, an error is raised. Partial absence
 below \code{min_male_markers_in_dataset}/\code{min_female_markers_in_dataset} still
 errors.

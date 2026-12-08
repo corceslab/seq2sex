@@ -72,12 +72,25 @@
 #'   no `reported_sex` and no second mode to find -- falls back to the fixed
 #'   modality defaults (`RNA`:  male > 1, female <= 0.1; `ATAC`: male > 0.5, 
 #'   female <= 0.1; `WGS`:  male > 0.5, female <= 0.2).
+#'   \item If one marker class is entirely absent from an RNA input (see
+#'   `min_female_markers_in_dataset`), calibration is skipped and the call
+#'   rests on the other class alone (`"single_class_default"`): with the
+#'   female markers absent, M if `male_signal` > 5 CPM and F if <= 1 CPM;
+#'   with the male markers absent, F if `female_signal` >= 20 CPM and M if
+#'   < 2 CPM (written as ratio thresholds, so `ratio` and the plots stay
+#'   consistent). A call that rests on absence (F without female markers,
+#'   M without male markers) also needs the replicate to be deep enough that
+#'   the present class would have shown: at the calling level, the measured
+#'   marker genes must expect >= 10 reads, otherwise the replicate is
+#'   `"insufficient_evidence"` (this replaces `min_markers_in_replicate`,
+#'   which a replicate of the absent sex cannot meet).
 #' }
 #' `male_threshold`/`female_threshold` must either both be left `NULL`/`"auto"`
 #' (calibrated together, since they're chosen as a pair) or both be given
 #' explicit numeric values overriding calibration entirely -- mixing one
 #' automatic and one manual isn't supported. The method actually used
-#' (`"reported_sex_calibration"`, `"valley"`, `"default"`, or `"manual"`) is
+#' (`"reported_sex_calibration"`, `"valley"`, `"default"`, `"single_class_default"`,
+#' or `"manual"`) is
 #' recorded in the returned `parameters$threshold_method`, alongside the
 #' resolved numeric values themselves in `parameters$male_threshold`/
 #' `parameters$female_threshold` -- worth checking rather than assuming, given
@@ -157,9 +170,10 @@
 #'   **`"RNA"` only**. Minimum number of marker genes that must be 
 #'   *present as measured features* in `input` at all, regardless of expression 
 #'   level. Defaults: 2 and 1. (Exception: if *no* markers of one class are 
-#'   present -- a single-sex dataset -- that class is treated as zero signal 
-#'   with a warning, thresholds are not auto-calibrated, and `absent_marker_class` 
-#'   is recorded in the results.)
+#'   present -- a single-sex dataset, or a species whose gene models lack
+#'   e.g. XIST -- that class is treated as zero signal with a warning, the
+#'   other class alone decides the call (see `male_threshold`),
+#'   and `absent_marker_class` is recorded in the results.)
 #' @param min_markers_in_replicate **`"ATAC"`/`"RNA"` only**. Minimum
 #'   number of markers detected/expressed in a given replicate to trust its 
 #'   score -- for `"ATAC"`, regions with nonzero coverage; for `"RNA"`, genes 
@@ -223,7 +237,7 @@
 #'     `modality`, `species`, `genome_build`, `male_threshold`,
 #'     `female_threshold`, `pseudocount`, `counts_type`, and
 #'     `threshold_method` (one of `"manual"`, `"reported_sex_calibration"`,
-#'     `"valley"`, `"default"`, or `"uncalibrated"` -- see
+#'     `"valley"`, `"default"`, `"single_class_default"`, or `"uncalibrated"` -- see
 #'     `male_threshold`/`female_threshold` and `counts_type` above).}
 #'   }
 #'
@@ -595,7 +609,7 @@ predictSex <- function(input,
 # kept) and sex_mismatch becomes NA. Manual and calibrated thresholds pass
 # through unchanged.
 .refuseDefaultThresholds <- function(calibration, counts_type) {
-  if (!identical(calibration$method, "default")) return(calibration)
+  if (!calibration$method %in% c("default", "single_class_default")) return(calibration)
   res <- calibration$results
   callable <- !is.na(res$predicted_sex) & res$predicted_sex %in% c("M", "F", "ambiguous")
   res$predicted_sex[callable] <- "uncalibrated"

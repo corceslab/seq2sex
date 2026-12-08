@@ -1206,7 +1206,7 @@ test_that("a swapped sample in a single-sex dataset is flagged, not calibrated a
       verbose = FALSE
     )
   )
-  expect_equal(output$parameters$threshold_method, "default")
+  expect_equal(output$parameters$threshold_method, "single_class_default")
   expect_equal(output$results$predicted_sex, rep("F", 6))
   expect_equal(output$results$sex_mismatch, c(FALSE, FALSE, FALSE, TRUE, TRUE, TRUE))
 })
@@ -1261,4 +1261,25 @@ test_that("a WGS sample flagged evidence_ok = FALSE (zero female signal) is insu
   )
   output <- predictSex(verbose = FALSE, input = "s1.bam", modality = "WGS", species = "human")
   expect_equal(output$results$predicted_sex, "insufficient_evidence")
+})
+
+test_that("predictSex on a mixed-sex matrix without the female markers calls both sexes", {
+  set.seed(1)
+  other <- rep(2e6, 6)
+  y1 <- c(300, 280, 320, 0, 1, 0)
+  y2 <- c(150, 160, 140, 0, 0, 1)
+  counts <- rbind(geneY1 = y1, geneY2 = y2, geneOther = other)
+  colnames(counts) <- paste0("s", 1:6)
+  expect_warning(
+    output <- predictSex(
+      input = counts, modality = "RNA", species = "human",
+      replicate_labels = colnames(counts),
+      male_markers = c("geneY1", "geneY2"), female_markers = "XIST_missing",
+      verbose = FALSE
+    ),
+    "female-associated"
+  )
+  expect_equal(output$parameters$threshold_method, "single_class_default")
+  expect_equal(output$results$predicted_sex, c("M", "M", "M", "F", "F", "F"))
+  expect_equal(output$results$n_male_genes_measured, rep(2L, 6))
 })

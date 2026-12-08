@@ -233,13 +233,24 @@
 
   reported <- if ("reported_sex" %in% names(results)) results$reported_sex else NULL
 
-  # If a whole marker class was absent from the dataset (single-sex RNA
-  # data), one signal is identically zero, so calibration has nothing real
-  # to learn from -- and calibrating against reported_sex would actively
-  # move the thresholds to "explain away" a swapped sample. Use the fixed
-  # defaults instead.
-  class_absent <- "absent_marker_class" %in% names(results) && any(!is.na(results$absent_marker_class))
-  calibrated <- if (class_absent) {
+  # If a whole marker class was absent from the dataset (a single-sex RNA
+  # dataset whose zero-count genes were dropped, or a species whose gene
+  # models lack e.g. XIST), one signal is identically zero, so calibration
+  # has nothing real to learn from -- and calibrating against reported_sex
+  # would actively move the thresholds to "explain away" a swapped sample.
+  # The usual defaults cannot call the absent sex at all either, so the
+  # single-class thresholds are used (see .singleClassThresholds()).
+  absent <- if ("absent_marker_class" %in% names(results)) unique(stats::na.omit(results$absent_marker_class)) else character(0)
+  class_absent <- length(absent) > 0
+  if (class_absent && length(absent) == 1 && pseudocount <= 0) {
+    warning("A marker class is absent and pseudocount is 0, so the ratio is undefined; ",
+            "pseudocount 1 is used to classify on the ", setdiff(c("male", "female"), absent),
+            "-associated signal alone.", call. = FALSE)
+    pseudocount <- 1
+  }
+  calibrated <- if (class_absent && length(absent) == 1) {
+    .singleClassThresholds(absent, pseudocount)
+  } else if (class_absent) {
     list(male_threshold = default_male, female_threshold = default_female, method = "default")
   } else {
     .autoThresholds(
@@ -265,6 +276,9 @@
     new_predicted <- results$predicted_sex
     new_ratio[!failed] <- cls$ratio
     new_predicted[!failed] <- cls$predicted_sex
+    if (identical(calibrated$method, "single_class_default")) {
+      new_predicted <- .singleClassDepthGate(results, new_predicted, absent)
+    }
     results$ratio <- new_ratio
     results$predicted_sex <- new_predicted
 
@@ -277,4 +291,56 @@
 
   list(results = results, male_threshold = calibrated$male_threshold,
        female_threshold = calibrated$female_threshold, method = calibrated$method)
+}
+
+# Single-class rule (one marker class absent from the data) ---------------------------
+#
+# With one class absent its signal is zero, so the ratio only tracks the
+# present class: female absent, ratio = (male + pc) / pc; male absent,
+# ratio = pc / (female + pc). The usual defaults (M > 1, F <= 0.1) then
+# cannot call the absent sex at all -- a female in a dataset whose XIST is
+# missing from the gene models is always "M". Instead the thresholds are
+# set on the present class's signal (mean CPM of its markers), written as
+# ratios so the ratio column and the plots stay consistent:
+#   female absent: M if male_signal > 5,     F if male_signal <= 1
+#   male absent:   F if female_signal >= 20, M if female_signal < 2
+# (Observed, 3' scRNA pseudobulks: Y markers 45-280 CPM in males, < 1 in
+# females; XIST ~1000 CPM in females, < 5 in males.)
+.SINGLE_CLASS_CPM <- list(
+  male   = c(call = 5,  absent = 1),   # present class male (female absent)
+  female = c(call = 20, absent = 2)    # present class female (male absent)
+)
+
+.singleClassThresholds <- function(absent, pseudocount) {
+  pc <- pseudocount
+  if (absent == "female") {
+    cut <- .SINGLE_CLASS_CPM$male
+    list(male_threshold = (cut[["call"]] + pc) / pc, female_threshold = (cut[["absent"]] + pc) / pc,
+         method = "single_class_default")
+  } else {
+    cut <- .SINGLE_CLASS_CPM$female
+    list(male_threshold = pc / (cut[["absent"]] + pc), female_threshold = pc / (cut[["call"]] + pc),
+         method = "single_class_default")
+  }
+}
+
+# A call that rests on the ABSENCE of the present class's signal (F when
+# the female markers are absent, M when the male markers are) is only
+# informative if the replicate is deep enough that the present class would
+# have shown up: at the calling level (5 CPM male, 20 CPM female per gene),
+# the measured marker genes together must expect >= 10 reads. Shallower
+# replicates become insufficient_evidence. Skipped when library_size or the
+# measured-gene count is unknown (e.g. a signal table without them).
+.SINGLE_CLASS_MIN_EXPECTED_READS <- 10
+
+.singleClassDepthGate <- function(results, predicted, absent) {
+  present <- setdiff(c("male", "female"), absent)
+  n_col <- paste0("n_", present, "_genes_measured")
+  if (!all(c("library_size", n_col) %in% names(results))) return(predicted)
+  absence_call <- if (absent == "female") "F" else "M"
+  expected <- results$library_size / 1e6 * .SINGLE_CLASS_CPM[[present]][["call"]] * results[[n_col]]
+  shallow <- !is.na(predicted) & predicted == absence_call & !is.na(expected) &
+    expected < .SINGLE_CLASS_MIN_EXPECTED_READS
+  predicted[shallow] <- "insufficient_evidence"
+  predicted
 }

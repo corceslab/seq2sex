@@ -168,16 +168,15 @@
     warning(
       "None of the ", sum(markers$class == absent_class), " ", absent_class,
       "-associated marker gene(s) are present as measured features in this ",
-      "object. Treating ", absent_class, "-associated signal as zero, so every ",
-      "replicate will be called ", if (male_absent) "female" else "male",
-      " (or ambiguous/insufficient_evidence) based on ", present_class,
-      "-associated signal alone. This is only valid if the dataset truly contains ",
-      "no ", absent_class, " samples (e.g. a single-sex cohort whose zero-count ",
-      "genes were filtered out). If the markers are missing for another reason ",
-      "(gene symbol or species mismatch, features removed by filtering, wrong ",
-      "assay), predictions will be wrong. Automatic threshold calibration is ",
-      "skipped and default thresholds are used. See `absent_marker_class` in ",
-      "the results.", hint,
+      "object. Treating ", absent_class, "-associated signal as zero and classifying ",
+      "on ", present_class, "-associated signal alone (with automatic thresholds: ",
+      if (male_absent) "F at >= 20 CPM, M below 2 CPM" else "M above 5 CPM, F at <= 1 CPM",
+      "; see `absent_marker_class` in the results). This is valid if the genes are ",
+      "really unexpressed (a single-sex cohort whose zero-count genes were filtered ",
+      "out) or missing from the annotation (e.g. no XIST in a species' gene models). ",
+      "If they were removed for another reason (gene symbol or species mismatch, ",
+      "filtering, wrong assay), check the calls. Calls that rest on the absence of ",
+      present_class, "-associated signal need enough depth to be informative.", hint,
       call. = FALSE
     )
   }
@@ -214,8 +213,13 @@
   female_signal <- if (female_absent) rep(0, ncol(cpm_mat)) else colMeans(female_mat, na.rm = TRUE)
   n_total_present <- n_male_present + n_female_present
   
-  # Per-replicate expression check
-  genes_ok <- n_total_present >= min_markers_in_replicate
+  # Per-replicate expression check. With one class absent, a replicate of
+  # the absent sex legitimately has no marker detected (a female without
+  # XIST in the gene models shows no Y genes), so the check is skipped;
+  # predictSex() gates such absence calls on depth instead
+  # (.singleClassDepthGate()).
+  genes_ok <- if (male_absent || female_absent) rep(TRUE, length(n_total_present))
+              else n_total_present >= min_markers_in_replicate
   
   # Cell counts supplied with an already-pseudobulked input (n_cells): gate
   # on them, NA meaning bulk (no cell count, not gated). Otherwise a bulk
@@ -243,6 +247,8 @@
     n_male_genes_present = unname(n_male_present),
     n_female_genes_present = unname(n_female_present),
     n_total_genes_present = unname(n_total_present),
+    n_male_genes_measured = length(male_genes),
+    n_female_genes_measured = length(female_genes),
     evidence_ok = unname(evidence_ok),
     absent_marker_class = absent_class
   )
