@@ -27,12 +27,12 @@ test_that("seq2sexTheme supports axis text rotation", {
 # seq2sexPalette
 # ---------------------------------------------------------------------------
 
-test_that("seq2sexPalette returns the fixed 5-category palette", {
+test_that("seq2sexPalette returns the fixed 6-category palette", {
   pal <- seq2sexPalette()
 
   expect_type(pal, "character")
-  expect_length(pal, 5)
-  expect_named(pal, c("M", "F", "ambiguous", "insufficient_evidence", "mismatch"))
+  expect_length(pal, 6)
+  expect_named(pal, c("M", "F", "ambiguous", "insufficient_evidence", "uncalibrated", "mismatch"))
   expect_true(all(grepl("^#[0-9A-Fa-f]{6}$", pal)))
 })
 
@@ -176,10 +176,10 @@ test_that(".isSexMismatch is TRUE for ambiguous when reported sex is known", {
   expect_equal(result, c(TRUE, TRUE))
 })
 
-test_that(".isSexMismatch is TRUE for insufficient_evidence when reported sex is known", {
+test_that(".isSexMismatch is NA for insufficient_evidence even when reported sex is known", {
   result <- seq2sex:::.isSexMismatch(predicted = c("insufficient_evidence", "insufficient_evidence"),
                                      reported = c("M", "F"))
-  expect_equal(result, c(TRUE, TRUE))
+  expect_equal(result, c(NA, NA))
 })
 
 test_that(".isSexMismatch is NA when reported is NULL", {
@@ -1264,14 +1264,14 @@ test_that("the not-plotted lines follow the mismatch block in the subtitle", {
   testthat::skip_if_not_installed("ggplot2")
 
   output <- wgs_zero_results()
-  output$results$reported_sex <- c("M", "F", "M", "F")  # c: insufficient_evidence vs reported M
+  output$results$reported_sex <- c("M", "F", "M", "M")  # d: F vs reported M (c: insufficient_evidence is not a mismatch)
 
   p <- plotSexRatio(output)
 
   expect_equal(p$labels$subtitle,
                paste("Dashed lines show classification thresholds",
                      "Mismatches:",
-                     "c: M (reported), insufficient_evidence (predicted)",
+                     "d: M (reported), F (predicted)",
                      "c: insufficient_evidence (not plotted)",
                      "d: F (not plotted)", sep = "\n"))
 })

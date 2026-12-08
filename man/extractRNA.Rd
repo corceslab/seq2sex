@@ -14,7 +14,8 @@ extractRNA(
   min_total_signal = 0,
   min_male_markers_in_dataset = 2,
   min_female_markers_in_dataset = 1,
-  min_markers_in_replicate = 1
+  min_markers_in_replicate = 1,
+  n_cells_per_replicate = NULL
 )
 }
 \arguments{
@@ -48,6 +49,16 @@ just markers) per replicate to trust a score. Default 0 (off).}
 \item{min_markers_in_replicate}{Minimum number of marker genes (male- and
 female-associated combined) with nonzero expression required in a given
 replicate to trust its score. Default 1.}
+
+\item{n_cells_per_replicate}{optional, for an input whose columns are \strong{already
+pseudobulks}: the number of cells behind each column -- a numeric
+vector with one value per column (named by column, or in column order),
+or for \code{Seurat}/\code{SingleCellExperiment} a metadata column name. \code{NA}
+marks a bulk column with no cell count. When given, the \code{min_cells} gate
+uses these counts (summed per replicate if \code{replicate_labels} pools
+columns; a replicate with an \code{NA} column is not gated) instead of
+counting columns, and \code{replicate_labels} defaults to \code{colnames(object)}.
+Default \code{NULL} counts columns as cells, as before.}
 }
 \value{
 a tibble: \code{replicate} (replicate/column name), \code{male_signal},
@@ -69,7 +80,12 @@ cell) to pseudobulk.
 
 \strong{\code{min_cells} and bulk data.} When every replicate has exactly one
 column mapped to it (the bulk case above), \code{n_cells} is 1 everywhere --
-the \code{min_cells} gate is skipped entirely in that case.
+the \code{min_cells} gate is skipped entirely in that case. For a matrix whose
+columns are pseudobulks you built yourself (e.g. streamed from a file too
+large to load), pass \code{n_cells_per_replicate} so the gate still applies; see
+that argument. A pseudobulk may hold only the marker genes plus one
+extra row with the rest of each column's library (e.g. \code{"__other__"}),
+which keeps the CPM exact.
 
 \strong{Single-sex datasets.} If \emph{none} of the markers for one class are
 measured features in \code{object} (e.g. no Y-linked genes in an all-female

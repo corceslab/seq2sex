@@ -9,16 +9,40 @@
 #'   to an indexed BAM/CRAM, or a vector of paths. For `"RNA"`: a single
 #'   Seurat, SingleCellExperiment, or plain matrix object -- RNA doesn't
 #'   support a vector `input`, since one call already handles many
-#'   samples via `replicate_labels`.
+#'   samples via `replicate_labels`. For any modality, `input` can also be
+#'   a **signal table** (see "Signal-table input" below): a data frame
+#'   with columns `replicate`, `male_signal`, `female_signal`, e.g. the
+#'   row-bound output of several `extractATAC()`/`extractRNA()`/
+#'   `extractWGS()` calls, so they are classified and calibrated jointly.
 #' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"`.
-#' @param species one of `"human"`, `"mouse"`, `"chimp"`, `"macaque"`,
-#'   `"marmoset"`, `"mouse_lemur"`, `"pig"`, `"rat"`. Only `"human"`/
-#'   `"mouse"` currently ship markers for every modality (`"RNA"`,
-#'   `"ATAC"`, `"WGS"`) -- the others currently ship `"RNA"` markers only
-#'   (built from the same human/mouse marker genes, not yet independently
-#'   validated against real data from each species); requesting `"ATAC"`/
-#'   `"WGS"` for one of them fails at `getSexMarkers()` with a clear
-#'   message naming the missing file, rather than here.
+#' @param species one of `"human"`, `"mouse"`, `"bonobo"`, `"cattle"`,
+#'   `"chimp"`, `"macaque"` (any *Macaca*: the symbols are shared),
+#'   `"marmoset"`, `"mouse_lemur"`, `"orangutan"`, `"pig"`, `"rat"`. Only
+#'   `"human"`/`"mouse"` ship markers for every modality (`"RNA"`, `"ATAC"`
+#'   -- human hg38, mouse mm10/mm39 -- and `"WGS"`); the others ship `"RNA"`
+#'   markers only (built from the same human/mouse marker genes, not yet
+#'   independently validated against real data from each species);
+#'   requesting `"ATAC"`/`"WGS"` for one of them fails at `getSexMarkers()`
+#'   with a clear message naming the missing file, rather than here. Gene
+#'   symbols are matched exactly (case-sensitive): `"Xist"` (mouse, rat) is
+#'   not `"XIST"`. When a marker is missing but present with different
+#'   case, the error or warning says so, since that usually means the wrong
+#'   species was chosen.
+#' @param counts_type what the values of an RNA `input` (or a signal table)
+#'   are: `"raw"` (default), `"raw_fractional"` (non-integer but count-scale,
+#'   e.g. UMI-corrected or Salmon counts; treated exactly like `"raw"`),
+#'   `"linear_normalized"` (CPM, TPM, size-factor normalized), or
+#'   `"log_normalized"` (log values already transformed back to a linear
+#'   scale, e.g. with `expm1()`; seq2sex does not undo the log itself). The
+#'   CPM ratio is largely scale-free, but the fixed default thresholds were
+#'   set on counts, so for the two normalized types the thresholds must come
+#'   from calibration (reported sex or valley) or be given by hand: when
+#'   automatic calibration falls back to the defaults, the `ratio` is kept
+#'   but `predicted_sex` becomes `"uncalibrated"` (with a warning), and
+#'   `parameters$threshold_method` is `"uncalibrated"`. `min_total_signal`
+#'   is then a sum of normalized values, not a depth, and warns. ATAC/WGS
+#'   files are always counts: anything but `"raw"` warns and is ignored
+#'   there. Recorded in `parameters$counts_type`.
 #' @param genome_build required for `"ATAC"` (e.g. `"hg38"`); not used for
 #'   `"RNA"`/`"WGS"`
 #' @param female_markers,male_markers optional overrides for the shipped
@@ -147,9 +171,17 @@
 #' @param use_layer **`"RNA"` only**, for `Seurat` `input` specifically.
 #'   Which layer (formerly "slot") to pull counts from. Default `NULL`
 #'   uses `"counts"`.
-#' @param min_cells **`"RNA"` only**. Minimum cells per replicate to trust
-#'   a score. Default 10. Automatically not enforced for bulk data (every
-#'   replicate mapped to exactly one column).
+#' @param min_cells Minimum cells per replicate to trust a score. For
+#'   `"RNA"`: default 10, automatically not enforced for bulk data (every
+#'   replicate mapped to exactly one column) unless `n_cells_per_replicate` is given. For
+#'   a signal-table `input` with an `n_cells` column (any modality): applied
+#'   to that column (default 10 for `"RNA"`, off otherwise); `NA` cell counts
+#'   are not gated. Not used for ATAC/WGS files.
+#' @param n_cells_per_replicate **`"RNA"` only**, for an `input` whose columns are already
+#'   pseudobulks: the number of cells behind each column (named by column or
+#'   in column order; for Seurat/SingleCellExperiment also a metadata column
+#'   name; `NA` = bulk, not gated). Keeps the `min_cells` gate working for
+#'   pseudobulks built outside seq2sex; see `extractRNA()`. Default `NULL`.
 #' @param n_cores batch mode only (`"ATAC"`/`"WGS"` with a vector
 #'   `input`): number of cores to parallelize across via
 #'   `pbmcapply::pbmclapply()`. Default `1` (serial).
@@ -157,25 +189,49 @@
 #'   during the execution of this function. Defaults to \code{TRUE}.
 #'   Can be set to \code{FALSE} for a cleaner output.
 #'
+#' @section Signal-table input:
+#' A data frame `input` with columns `replicate`, `male_signal` and
+#' `female_signal` skips extraction and goes straight to classification and
+#' threshold calibration. Use it to classify signal extracted in separate
+#' calls together -- e.g. several pooled ATAC fragment files, each with its
+#' own `cell_metadata`, run through `extractATAC()` one at a time and then
+#' row-bound -- so the thresholds are calibrated jointly. Optional columns:
+#' `evidence_ok` (rows with `FALSE`/`NA` are labeled
+#' `"insufficient_evidence"`; missing = all `TRUE`), `n_cells` (gated by
+#' `min_cells`), `reported_sex` (used when the `reported_sex` argument is
+#' `NULL`; `reported_sex` can also name another column, or be a named vector
+#' matched by `replicate`), `absent_marker_class` and `error` (as written by
+#' the extractors and batch mode). Columns `ratio`/`predicted_sex`/
+#' `sex_mismatch` from an earlier call are replaced. `replicate` values must
+#' be unique. Marker files are not read, so `female_markers`/`male_markers`,
+#' `replicate_labels`, `barcode_labels`, `cell_metadata`, `n_cells_per_replicate` and the
+#' extraction gates (`min_total_signal`, `min_markers_in_replicate`,
+#' `min_*_markers_in_dataset`) are not used: apply those when extracting.
+#'
 #' @return a list:
 #'   \describe{
 #'     \item{results}{a tibble including output columns `ratio`, `predicted_sex`, 
 #'     `reported_sex` (if supplied) and `sex_mismatch`. `sex_mismatch` is
-#'     `TRUE` whenever `predicted_sex` doesn't match `reported_sex`.
+#'     `TRUE` whenever `predicted_sex` (`"M"`, `"F"` or `"ambiguous"`) doesn't
+#'     match `reported_sex`, and `NA` when there is no reported sex or the
+#'     call is `"insufficient_evidence"` or `"uncalibrated"`.
 #'     For `"WGS"`, a sample with zero female-associated (chrX) signal is 
-#'     labeled `"insufficient_evidence"`.}
+#'     labeled `"insufficient_evidence"`. For normalized input whose
+#'     thresholds could not be calibrated (see `counts_type`), calls are
+#'     `"uncalibrated"` and `sex_mismatch` is `NA`.}
 #'     \item{parameters}{a list recording the values used --
 #'     `modality`, `species`, `genome_build`, `male_threshold`,
-#'     `female_threshold`, `pseudocount`, and `threshold_method` (one of
-#'     `"manual"`, `"reported_sex_calibration"`, `"valley"`, `"default"` --
-#'     see `male_threshold`/`female_threshold` above).}
+#'     `female_threshold`, `pseudocount`, `counts_type`, and
+#'     `threshold_method` (one of `"manual"`, `"reported_sex_calibration"`,
+#'     `"valley"`, `"default"`, or `"uncalibrated"` -- see
+#'     `male_threshold`/`female_threshold` and `counts_type` above).}
 #'   }
 #'
 #' @export
 predictSex <- function(input,
                        modality = c("ATAC", "WGS", "RNA"),
-                       species = c("human", "mouse", "chimp", "macaque", "marmoset",
-                                   "mouse_lemur", "pig", "rat"),
+                       species = c("human", "mouse", "bonobo", "cattle", "chimp", "macaque",
+                                   "marmoset", "mouse_lemur", "orangutan", "pig", "rat"),
                        genome_build = NULL,
                        female_markers = NULL,
                        male_markers = NULL,
@@ -193,10 +249,13 @@ predictSex <- function(input,
                        use_assay = NULL,
                        use_layer = NULL,
                        min_cells = NULL,
+                       n_cells_per_replicate = NULL,
+                       counts_type = c("raw", "raw_fractional", "linear_normalized", "log_normalized"),
                        n_cores = 1,
                        verbose = TRUE) {
   modality <- match.arg(modality)
   species <- match.arg(species)
+  counts_type <- match.arg(counts_type)
   
   # Modality-specific default pseudocount (WGS: chrX signal is never
   # legitimately zero, and a zero is flagged as insufficient_evidence instead)
@@ -224,7 +283,31 @@ predictSex <- function(input,
   }
   auto_threshold <- is_auto(male_threshold)
   
-  is_batch <- modality %in% c("ATAC", "WGS") && length(input) > 1
+  is_signal_table <- .isSignalTable(input)
+  is_batch <- !is_signal_table && modality %in% c("ATAC", "WGS") && length(input) > 1
+  
+  if (is_signal_table) {
+    why <- "with a signal-table input (apply it when extracting)"
+    .warnIfUnused(female_markers, "female_markers", why)
+    .warnIfUnused(male_markers, "male_markers", why)
+    .warnIfUnused(replicate_labels, "replicate_labels", why)
+    .warnIfUnused(barcode_labels, "barcode_labels", why)
+    .warnIfUnused(cell_metadata, "cell_metadata", why)
+    .warnIfUnused(n_cells_per_replicate, "n_cells_per_replicate", paste0(why, " -- use an n_cells column"))
+    .warnIfUnused(min_total_signal, "min_total_signal", why)
+    .warnIfUnused(min_markers_in_replicate, "min_markers_in_replicate", why)
+    .warnIfUnused(min_female_markers_in_dataset, "min_female_markers_in_dataset", why)
+    .warnIfUnused(min_male_markers_in_dataset, "min_male_markers_in_dataset", why)
+    .warnIfUnused(use_assay, "use_assay", why)
+    .warnIfUnused(use_layer, "use_layer", why)
+    female_markers <- male_markers <- replicate_labels <- barcode_labels <- cell_metadata <- NULL
+    n_cells_per_replicate <- min_total_signal <- min_markers_in_replicate <- NULL
+    min_female_markers_in_dataset <- min_male_markers_in_dataset <- use_assay <- use_layer <- NULL
+    if (!is.null(min_cells) && !"n_cells" %in% names(input)) {
+      .warnIfUnused(min_cells, "min_cells", "with a signal-table input that has no n_cells column")
+      min_cells <- NULL
+    }
+  }
   
   if (modality %in% c("RNA", "WGS")) {
     .warnIfUnused(genome_build, "genome_build", paste0("for modality = '", modality, "'"))
@@ -244,21 +327,36 @@ predictSex <- function(input,
   if (modality != "RNA") {
     .warnIfUnused(use_assay, "use_assay", "outside modality = 'RNA'")
     .warnIfUnused(use_layer, "use_layer", "outside modality = 'RNA'")
-    .warnIfUnused(min_cells, "min_cells", "outside modality = 'RNA'")
+    .warnIfUnused(n_cells_per_replicate, "n_cells_per_replicate", "outside modality = 'RNA'")
+    if (!is_signal_table) .warnIfUnused(min_cells, "min_cells", "outside modality = 'RNA'")
   }
   if (!is_batch && n_cores > 1) {
     .warnIfUnused(n_cores, "n_cores",
                   "outside ATAC/WGS batch mode (a vector `input`) -- this call runs serially regardless")
   }
   
+  if (modality %in% c("ATAC", "WGS") && !is_signal_table && counts_type != "raw") {
+    warning("counts_type = '", counts_type, "' is not used for ", modality, " files ",
+            "(fragment/read counts are always raw); treated as 'raw'.", call. = FALSE)
+    counts_type <- "raw"
+  }
+  normalized <- counts_type %in% c("linear_normalized", "log_normalized")
+  if (normalized && !is.null(min_total_signal) && min_total_signal > 0) {
+    warning("min_total_signal = ", min_total_signal, " is compared with a sum of ",
+            "normalized values (counts_type = '", counts_type, "'), not a sequencing ",
+            "depth -- check that the cutoff means what you intend.", call. = FALSE)
+  }
+  
   # Modality-specific defaults
-  if (modality %in% c("ATAC", "RNA")) {
+  if (is_signal_table) {
+    if (is.null(min_cells) && modality == "RNA" && "n_cells" %in% names(input)) min_cells <- 10
+  } else if (modality %in% c("ATAC", "RNA")) {
     if (is.null(min_total_signal)) min_total_signal <- 0
   }
-  if (modality == "ATAC") {
+  if (modality == "ATAC" && !is_signal_table) {
     if (is.null(min_markers_in_replicate)) min_markers_in_replicate <- 1
   }
-  if (modality == "RNA") {
+  if (modality == "RNA" && !is_signal_table) {
     if (is.null(min_cells))                       min_cells <- 10
     if (is.null(min_male_markers_in_dataset))     min_male_markers_in_dataset   <- 2
     if (is.null(min_female_markers_in_dataset))   min_female_markers_in_dataset <- 1
@@ -278,13 +376,16 @@ predictSex <- function(input,
   resolved_male_threshold   <- if (auto_threshold) defaults[[modality]]$male   else male_threshold
   resolved_female_threshold <- if (auto_threshold) defaults[[modality]]$female else female_threshold
   
-  markers <- getSexMarkers(species = species, assay = modality, genome_build = genome_build)
-  if (!is.null(female_markers) || !is.null(male_markers)) {
-    markers <- .overrideMarkers(markers, modality, female_markers, male_markers)
+  # A signal table is already extracted: no marker file is read
+  markers <- NULL
+  if (!is_signal_table) {
+    markers <- getSexMarkers(species = species, assay = modality, genome_build = genome_build)
+    if (!is.null(female_markers) || !is.null(male_markers)) {
+      markers <- .overrideMarkers(markers, modality, female_markers, male_markers)
+    }
+    if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Resolved ", species,
+                          " ", modality, " sex markers..")
   }
-  
-  if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Resolved ", species,
-                        " ", modality, " sex markers..")
   
   # Record parameters (male_threshold/female_threshold/threshold_method
   # added after calibration below, once real values exist)
@@ -292,15 +393,29 @@ predictSex <- function(input,
     modality = modality,
     species = species,
     genome_build = genome_build,
-    pseudocount = pseudocount
+    pseudocount = pseudocount,
+    counts_type = counts_type
   )
   
   if (!is_batch) {
-    if (!is.null(replicate_labels) && length(replicate_labels) > 1 && modality != "RNA") {
+    # A pooled ATAC file (cell_metadata or barcode_labels given) takes
+    # replicate_labels as a column name or one value per cell, so the
+    # one-value-per-file rule below only applies to the non-pooled case
+    atac_pooled <- modality == "ATAC" && (!is.null(cell_metadata) || !is.null(barcode_labels))
+    if (!atac_pooled && !is.null(replicate_labels) && length(replicate_labels) > 1 && modality != "RNA") {
       stop("replicate_labels must be a single value for a single input (length ",
            length(replicate_labels), " given) -- did you mean to pass a vector ",
            "of files as input too?", call. = FALSE)
     }
+    if (is_signal_table) {
+      if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Classifying a ", modality,
+                            " signal table of ", nrow(input), " replicate(s)..")
+      results <- .predictSexFromSignal(
+        signal = input, male_threshold = resolved_male_threshold,
+        female_threshold = resolved_female_threshold, pseudocount = pseudocount,
+        reported_sex = reported_sex, min_cells = min_cells
+      )
+    } else {
     if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Predicting sex for a single ",
                           modality, " input..")
     results <- .predictSexOne(
@@ -312,10 +427,13 @@ predictSex <- function(input,
       min_female_markers_in_dataset = min_female_markers_in_dataset,
       min_male_markers_in_dataset = min_male_markers_in_dataset,
       min_markers_in_replicate = min_markers_in_replicate,
-      use_assay = use_assay, use_layer = use_layer, min_cells = min_cells
+      use_assay = use_assay, use_layer = use_layer, min_cells = min_cells,
+      n_cells = n_cells_per_replicate
     )
+    }
     calibration <- .applyAutoThresholds(results, auto_threshold, pseudocount,
                                         defaults[[modality]]$male, defaults[[modality]]$female)
+    if (normalized) calibration <- .refuseDefaultThresholds(calibration, counts_type)
     parameters$male_threshold <- if (auto_threshold) calibration$male_threshold else male_threshold
     parameters$female_threshold <- if (auto_threshold) calibration$female_threshold else female_threshold
     parameters$threshold_method <- calibration$method
@@ -328,20 +446,25 @@ predictSex <- function(input,
   
   # --- Batch mode: modality is "ATAC" or "WGS", input is a vector of files ---
   n <- length(input)
-  
-  if (!is.null(reported_sex) && length(reported_sex) != n) {
+  # Pooled ATAC in batch mode: the same cell_metadata / per-cell vectors
+  # apply to every file, so they are passed whole rather than one per file
+  batch_pooled <- modality == "ATAC" && (!is.null(cell_metadata) || !is.null(barcode_labels))
+
+  if (!batch_pooled && !is.null(reported_sex) && length(reported_sex) != n) {
     stop("reported_sex must be the same length as input (", n, " files), got ",
          length(reported_sex), ". Batch mode matches reported_sex to input ",
          "positionally, not by name.", call. = FALSE)
   }
-  if (!is.null(replicate_labels) && length(replicate_labels) != n) {
+  if (!batch_pooled && !is.null(replicate_labels) && length(replicate_labels) != n) {
     stop("replicate_labels must be the same length as input (", n, " files), got ",
          length(replicate_labels), ".", call. = FALSE)
   }
-  
+
   run_one <- function(i) {
-    this_reported_sex <- if (is.null(reported_sex)) NULL else reported_sex[[i]]
-    this_replicate_label <- if (is.null(replicate_labels)) NULL else replicate_labels[[i]]
+    this_reported_sex <- if (is.null(reported_sex)) NULL
+      else if (batch_pooled) reported_sex else reported_sex[[i]]
+    this_replicate_label <- if (is.null(replicate_labels)) NULL
+      else if (batch_pooled) replicate_labels else replicate_labels[[i]]
     tryCatch(
       .predictSexOne(
         input = input[[i]], modality = modality, markers = markers,
@@ -355,7 +478,7 @@ predictSex <- function(input,
         use_assay = use_assay, use_layer = use_layer, min_cells = min_cells
       ),
       error = function(e) tibble::tibble(
-        replicate = if (!is.null(this_replicate_label)) this_replicate_label
+        replicate = if (!is.null(this_replicate_label) && !batch_pooled) this_replicate_label
         else tools::file_path_sans_ext(basename(input[[i]])),
         male_signal = NA_real_, female_signal = NA_real_,
         ratio = NA_real_, predicted_sex = NA_character_,
@@ -401,7 +524,7 @@ predictSex <- function(input,
                            reported_sex, replicate_labels, barcode_labels,
                            cell_metadata, min_total_signal, min_female_markers_in_dataset,
                            min_male_markers_in_dataset, min_markers_in_replicate,
-                           use_assay, use_layer, min_cells) {
+                           use_assay, use_layer, min_cells, n_cells = NULL) {
   # For ATAC with cell_metadata -- or with barcode_labels supplied
   # directly, which extractATAC() then builds cell_metadata from
   # internally -- replicate_labels/reported_sex switch roles:
@@ -426,7 +549,8 @@ predictSex <- function(input,
                              min_total_signal = min_total_signal,
                              min_male_markers_in_dataset = min_male_markers_in_dataset,
                              min_female_markers_in_dataset = min_female_markers_in_dataset,
-                             min_markers_in_replicate = min_markers_in_replicate)
+                             min_markers_in_replicate = min_markers_in_replicate,
+                             n_cells_per_replicate = n_cells)
     )
   }
   
@@ -461,6 +585,100 @@ predictSex <- function(input,
     output <- .addSexMismatch(output, input, modality, reported_sex, replicate_labels)
   }
   
+  output
+}
+
+# Normalized input: no calls from the count-based default thresholds ---------------------------
+#
+# When automatic calibration fell back to the modality defaults (which were
+# set on counts), M/F/ambiguous calls become "uncalibrated" (the ratio is
+# kept) and sex_mismatch becomes NA. Manual and calibrated thresholds pass
+# through unchanged.
+.refuseDefaultThresholds <- function(calibration, counts_type) {
+  if (!identical(calibration$method, "default")) return(calibration)
+  res <- calibration$results
+  callable <- !is.na(res$predicted_sex) & res$predicted_sex %in% c("M", "F", "ambiguous")
+  res$predicted_sex[callable] <- "uncalibrated"
+  if ("sex_mismatch" %in% names(res)) res$sex_mismatch[callable] <- NA
+  if (any(callable)) {
+    warning("Input is ", counts_type, " (counts_type), and the thresholds could not ",
+            "be calibrated (too few replicates with a reported sex, no valley between ",
+            "two groups, or a single-sex dataset). The default thresholds were set on ",
+            "counts, so ", sum(callable), " replicate(s) are labeled 'uncalibrated' ",
+            "instead of M/F (ratio kept). Give reported_sex for more replicates, or ",
+            "set male_threshold/female_threshold by hand.", call. = FALSE)
+  }
+  calibration$results <- res
+  calibration$male_threshold <- NA_real_
+  calibration$female_threshold <- NA_real_
+  calibration$method <- "uncalibrated"
+  calibration
+}
+
+# Is input a signal table (already-extracted signal, one row per replicate)?
+.isSignalTable <- function(x) {
+  is.data.frame(x) && all(c("replicate", "male_signal", "female_signal") %in% names(x))
+}
+
+# Classifies a signal table (see predictSex()'s "Signal-table input"
+# section): validates it, applies the n_cells/min_cells gate, resolves
+# reported_sex (argument, or column), and classifies with the first-pass
+# thresholds -- calibration happens afterwards in predictSex(), as for any
+# other input.
+.predictSexFromSignal <- function(signal, male_threshold, female_threshold,
+                                  pseudocount, reported_sex, min_cells) {
+  signal <- tibble::as_tibble(signal)
+  if (nrow(signal) == 0) stop("The signal table has no rows.", call. = FALSE)
+  signal$replicate <- as.character(signal$replicate)
+  if (anyNA(signal$replicate) || anyDuplicated(signal$replicate)) {
+    stop("The signal table's replicate values must be unique and not NA (duplicated: ",
+         paste(utils::head(unique(signal$replicate[duplicated(signal$replicate)]), 5),
+               collapse = ", "), ").", call. = FALSE)
+  }
+  for (col in c("male_signal", "female_signal")) {
+    v <- signal[[col]]
+    if (!is.numeric(v) && !all(is.na(v))) stop("The signal table's ", col, " column must be numeric.", call. = FALSE)
+    if (any(v < 0, na.rm = TRUE)) stop("The signal table's ", col, " column has negative values.", call. = FALSE)
+    signal[[col]] <- as.numeric(v)
+  }
+  
+  # reported_sex: a column name, a vector (named by replicate, or one per
+  # row), or a reported_sex column already in the table
+  if (is.character(reported_sex) && length(reported_sex) == 1 && reported_sex %in% names(signal)) {
+    reported_sex <- stats::setNames(as.character(signal[[reported_sex]]), signal$replicate)
+  } else if (is.null(reported_sex) && "reported_sex" %in% names(signal)) {
+    reported_sex <- stats::setNames(as.character(signal$reported_sex), signal$replicate)
+  }
+  
+  evidence_ok <- if ("evidence_ok" %in% names(signal)) {
+    !is.na(signal$evidence_ok) & as.logical(signal$evidence_ok)
+  } else {
+    rep(TRUE, nrow(signal))
+  }
+  if (!is.null(min_cells) && "n_cells" %in% names(signal)) {
+    evidence_ok <- evidence_ok & (is.na(signal$n_cells) | signal$n_cells >= min_cells)
+  }
+  
+  signal <- signal[, setdiff(names(signal), c("ratio", "predicted_sex", "sex_mismatch",
+                                              "reported_sex", "evidence_ok")), drop = FALSE]
+  signal$evidence_ok <- evidence_ok
+  
+  cls <- classifySex(
+    male_signal = signal$male_signal, female_signal = signal$female_signal,
+    pseudocount = pseudocount, male_threshold = male_threshold,
+    female_threshold = female_threshold, evidence_ok = evidence_ok
+  )
+  output <- dplyr::bind_cols(signal, cls[, c("ratio", "predicted_sex")])
+  # Rows that failed extraction (batch mode's error column) keep NA calls
+  if ("error" %in% names(output)) {
+    failed <- !is.na(output$error)
+    output$ratio[failed] <- NA_real_
+    output$predicted_sex[failed] <- NA_character_
+  }
+  
+  if (!is.null(reported_sex)) {
+    output <- .addSexMismatch(output, NULL, "signal_table", reported_sex)
+  }
   output
 }
 
@@ -521,10 +739,7 @@ predictSex <- function(input,
   
   output$reported_sex <- resolved
   reported_std <- .standardizeReportedSex(resolved)
-  output$sex_mismatch <- dplyr::case_when(
-    is.na(reported_std) ~ NA,
-    TRUE ~ output$predicted_sex != reported_std
-  )
+  output$sex_mismatch <- .isSexMismatch(output$predicted_sex, resolved)
   output
 }
 

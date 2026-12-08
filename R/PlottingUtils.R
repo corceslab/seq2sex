@@ -22,6 +22,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
     is.na(reported_std) ~ predicted,
     predicted == "insufficient_evidence" ~ predicted,
     predicted == "ambiguous" ~ predicted,
+    predicted == "uncalibrated" ~ predicted,
     predicted == reported_std ~ predicted,
     TRUE ~ "mismatch"
   )
@@ -29,13 +30,15 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 # Whether predicted_sex disagrees with reported_sex ---------------------------
 #
-# TRUE for any disagreement, including when predicted_sex is
-# "ambiguous"/"insufficient_evidence"
+# TRUE when a call disagrees with the reported sex, including "ambiguous".
+# NA when there is no reported sex or no call to compare: "insufficient_evidence"
+# (too little signal) and "uncalibrated" (no usable thresholds).
 
 .isSexMismatch <- function(predicted, reported) {
   if (is.null(reported)) return(rep(NA, length(predicted)))
   reported_std <- .standardizeReportedSex(reported)
-  ifelse(is.na(reported_std), NA, predicted != reported_std)
+  ifelse(is.na(reported_std) | predicted %in% c("insufficient_evidence", "uncalibrated"), NA,
+         predicted != reported_std)
 }
 
 # Build mismatch subtitle lines ---------------------------
@@ -111,7 +114,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 # insufficient_evidence, ambiguous, mismatch
 
 .orderByCategoryPriority <- function(df, category_col = "plot_category") {
-  priority <- c("F", "M", "insufficient_evidence", "ambiguous", "mismatch")
+  priority <- c("F", "M", "uncalibrated", "insufficient_evidence", "ambiguous", "mismatch")
   df[order(factor(df[[category_col]], levels = priority)), , drop = FALSE]
 }
 
@@ -193,6 +196,7 @@ seq2sexPalette <- function() {
     "F"                     = "#FF4D73",
     "ambiguous"             = "#C9A0DC",
     "insufficient_evidence" = "#BBBBBB",
+    "uncalibrated"          = "#BBBBBB",
     "mismatch"              = "#FFB300"
   )
 }
@@ -324,8 +328,8 @@ plotMarkerGenes <- function(object,
   
   if (is.null(markers)) {
     if (is.null(species)) species <- "human"
-    species <- match.arg(species, choices = c("human", "mouse", "chimp", "macaque", "marmoset",
-                                              "mouse_lemur", "pig", "rat"))
+    species <- match.arg(species, choices = c("human", "mouse", "bonobo", "cattle", "chimp", "macaque",
+                                              "marmoset", "mouse_lemur", "orangutan", "pig", "rat"))
     if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Resolving ", species,
                           " RNA sex markers..")
     markers <- getSexMarkers(species = species, assay = "RNA")

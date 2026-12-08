@@ -138,7 +138,10 @@
                           min_total_signal = 0,
                           min_male_markers_in_dataset = 2, 
                           min_female_markers_in_dataset = 1,
-                          min_markers_in_replicate = 1) {
+                          min_markers_in_replicate = 1,
+                          n_cells_given = FALSE,
+                          case_matches = character(0)) {
+  hint <- .caseHint(case_matches)
   cpm_mat <- sweep(pb_counts, 2, library_size, "/") * 1e6
   
   male_genes <- intersect(markers$gene[markers$class == "male"], rownames(cpm_mat))
@@ -157,7 +160,7 @@
     stop("None of the male- or female-associated marker genes are present as ",
          "measured features in this object -- check that gene symbols/species ",
          "match, and (for Seurat/SCE) that use_assay points at the right assay.",
-         call. = FALSE)
+         hint, call. = FALSE)
   }
   if (male_absent || female_absent) {
     absent_class <- if (male_absent) "male" else "female"
@@ -174,7 +177,7 @@
       "(gene symbol or species mismatch, features removed by filtering, wrong ",
       "assay), predictions will be wrong. Automatic threshold calibration is ",
       "skipped and default thresholds are used. See `absent_marker_class` in ",
-      "the results.",
+      "the results.", hint,
       call. = FALSE
     )
   }
@@ -186,7 +189,7 @@
       "marker gene(s) are present as measured features in this object ",
       "(need at least ", min_male_markers_in_dataset, "). There is no male-associated signal to ",
       "compute without them -- check that gene symbols/species match, and ",
-      "(for Seurat/SCE) that use_assay points at the right assay.",
+      "(for Seurat/SCE) that use_assay points at the right assay.", hint,
       call. = FALSE
     )
   }
@@ -196,7 +199,7 @@
       "marker gene(s) are present as measured features in this object ",
       "(need at least ", min_female_markers_in_dataset, "). There is no female-associated signal to ",
       "compute without them -- check that gene symbols/species match, and ",
-      "(for Seurat/SCE) that use_assay points at the right assay.",
+      "(for Seurat/SCE) that use_assay points at the right assay.", hint,
       call. = FALSE
     )
   }
@@ -214,9 +217,15 @@
   # Per-replicate expression check
   genes_ok <- n_total_present >= min_markers_in_replicate
   
-  # Bulk matrix skips min_cells gate
-  is_bulk_like <- all(n_cells_vec == 1)
-  cells_ok <- if (is_bulk_like) TRUE else (n_cells_vec >= min_cells)
+  # Cell counts supplied with an already-pseudobulked input (n_cells): gate
+  # on them, NA meaning bulk (no cell count, not gated). Otherwise a bulk
+  # matrix (one column per replicate) skips the min_cells gate.
+  if (n_cells_given) {
+    cells_ok <- is.na(n_cells_vec) | n_cells_vec >= min_cells
+  } else {
+    is_bulk_like <- all(n_cells_vec == 1)
+    cells_ok <- if (is_bulk_like) TRUE else (n_cells_vec >= min_cells)
+  }
   
   # Depth-based gate
   depth_ok <- library_size >= min_total_signal
@@ -239,6 +248,32 @@
   )
 }
 
+# Marker symbols present only with different letter case ---------------------------
+#
+# Matching stays exact on purpose (a case-insensitive match could hide a
+# species mix-up, e.g. human markers on a mouse object). These two helpers
+# only explain a missing marker: .caseMatches() returns the features that
+# equal a missing marker apart from case (named by marker), .caseHint()
+# turns them into a sentence for an error or warning ("" when none).
+
+.caseMatches <- function(missing_markers, features) {
+  if (length(missing_markers) == 0 || length(features) == 0) return(character(0))
+  hit <- match(toupper(missing_markers), toupper(features))
+  ok <- !is.na(hit)
+  stats::setNames(features[hit[ok]], missing_markers[ok])
+}
+
+.caseHint <- function(case_matches) {
+  if (length(case_matches) == 0) return("")
+  shown <- utils::head(case_matches, 5)
+  paste0(" Note: ", length(case_matches), " marker(s) are present with different ",
+         "letter case (", paste0(names(shown), " as ", shown, collapse = ", "),
+         if (length(case_matches) > 5) ", ..." else "", "). Symbols are matched ",
+         "exactly on purpose: this usually means the species is wrong (e.g. ",
+         "human markers on mouse data). Check the species, or pass ",
+         "female_markers/male_markers yourself.")
+}
+
 # Generate pseudobulk matrix ---------------------------
 #
 # Aggregate a feature x column matrix (any of base matrix, dgCMatrix, or a
@@ -247,7 +282,8 @@
 
 .pseudobulkMatrix <- function(counts, 
                               replicate_labels, 
-                              marker_genes) {
+                              marker_genes,
+                              n_cells = NULL) {
   if (is.null(replicate_labels)) {
     stop("replicate_labels is required -- a vector of length ncol(object) ",
          "assigning each column to a pseudobulk replicate. For an ",
@@ -271,16 +307,24 @@
   names(library_size) <- rep_levels
   
   present_genes <- intersect(marker_genes, rownames(counts))
+  case_matches <- .caseMatches(setdiff(marker_genes, present_genes), rownames(counts))
   if (length(present_genes) == 0) {
     stop("None of the marker genes were found in object's row names -- ",
          "check that gene symbols match (and, for Seurat/SCE, that ",
-         "use_assay points at the right assay).", call. = FALSE)
+         "use_assay points at the right assay).", .caseHint(case_matches), call. = FALSE)
   }
   
   pb_counts <- as.matrix(counts[present_genes, , drop = FALSE] %*% indicator)
-  n_cells <- as.integer(table(reps)[rep_levels])
+  n_cells_out <- if (is.null(n_cells)) {
+    as.integer(table(reps)[rep_levels])
+  } else {
+    # columns are already pseudobulks: sum their cell counts per replicate
+    # (NA, i.e. a bulk column, makes the replicate NA)
+    as.numeric(tapply(n_cells, reps, function(x) if (anyNA(x)) NA_real_ else sum(x))[rep_levels])
+  }
   
-  list(counts = pb_counts, library_size = library_size, n_cells = n_cells)
+  list(counts = pb_counts, library_size = library_size, n_cells = n_cells_out,
+       case_matches = case_matches)
 }
 
 # Retrieve matrix from object ---------------------------
@@ -296,20 +340,50 @@
                        min_total_signal = 0,
                        min_male_markers_in_dataset = 2, 
                        min_female_markers_in_dataset = 1, 
-                       min_markers_in_replicate = 1) {
+                       min_markers_in_replicate = 1,
+                       n_cells = NULL) {
   if (methods::is(object, "Seurat")) {
     .getMatrix.Seurat(object, markers, replicate_labels, use_assay, use_layer,
                       min_cells, min_total_signal, min_male_markers_in_dataset, min_female_markers_in_dataset,
-                      min_markers_in_replicate)
+                      min_markers_in_replicate, n_cells)
   } else if (methods::is(object, "SingleCellExperiment")) {
     .getMatrix.SingleCellExperiment(object, markers, replicate_labels, use_assay,
                                     min_cells, min_total_signal, min_male_markers_in_dataset, min_female_markers_in_dataset,
-                                    min_markers_in_replicate)
+                                    min_markers_in_replicate, n_cells)
   } else {
     .getMatrix.matrix(object, markers, replicate_labels,
                       min_cells, min_total_signal, min_male_markers_in_dataset, min_female_markers_in_dataset,
-                      min_markers_in_replicate)
+                      min_markers_in_replicate, n_cells)
   }
+}
+
+# Validate n_cells (cells behind each column of an already-pseudobulked
+# input) ---------------------------
+#
+# Returns a numeric vector in column order: a named vector is matched to
+# colnames(counts), an unnamed one is taken in column order. NA = a bulk
+# column with no cell count (never gated by min_cells).
+
+.resolveNCells <- function(n_cells, counts) {
+  if (is.null(n_cells)) return(NULL)
+  if (!is.numeric(n_cells) && !all(is.na(n_cells))) {
+    stop("n_cells_per_replicate must be numeric (cells behind each column of the input; NA for bulk).", call. = FALSE)
+  }
+  if (!is.null(names(n_cells)) && !is.null(colnames(counts))) {
+    missing <- setdiff(colnames(counts), names(n_cells))
+    if (length(missing) > 0) {
+      stop("n_cells_per_replicate is named, but has no value for column(s): ",
+           paste(utils::head(missing, 5), collapse = ", "), call. = FALSE)
+    }
+    n_cells <- n_cells[colnames(counts)]
+  }
+  if (length(n_cells) != ncol(counts)) {
+    stop("n_cells_per_replicate must have one value per column of the input (", ncol(counts),
+         "), got ", length(n_cells), ".", call. = FALSE)
+  }
+  n_cells <- as.numeric(unname(n_cells))
+  if (any(n_cells < 0, na.rm = TRUE)) stop("n_cells_per_replicate must not be negative.", call. = FALSE)
+  n_cells
 }
 
 .getMatrix.matrix <- function(object, 
@@ -319,12 +393,22 @@
                               min_total_signal, 
                               min_male_markers_in_dataset, 
                               min_female_markers_in_dataset,
-                              min_markers_in_replicate) {
-  pb <- .pseudobulkMatrix(object, replicate_labels, markers$gene)
+                              min_markers_in_replicate,
+                              n_cells = NULL) {
+  n_cells <- .resolveNCells(n_cells, object)
+  if (!is.null(n_cells) && is.null(replicate_labels)) {
+    if (is.null(colnames(object))) {
+      stop("n_cells_per_replicate was given for an input without column names -- supply ",
+           "replicate_labels (one per column) as well.", call. = FALSE)
+    }
+    replicate_labels <- colnames(object)
+  }
+  pb <- .pseudobulkMatrix(object, replicate_labels, markers$gene, n_cells = n_cells)
   .summariseRNA(pb$counts, pb$library_size, markers, n_cells_vec = pb$n_cells,
                 min_cells = min_cells, min_total_signal = min_total_signal,
                 min_male_markers_in_dataset = min_male_markers_in_dataset, min_female_markers_in_dataset = min_female_markers_in_dataset,
-                min_markers_in_replicate = min_markers_in_replicate)
+                min_markers_in_replicate = min_markers_in_replicate,
+                n_cells_given = !is.null(n_cells), case_matches = pb$case_matches)
 }
 
 .getMatrix.Seurat <- function(object, 
@@ -336,7 +420,8 @@
                               min_total_signal, 
                               min_male_markers_in_dataset, 
                               min_female_markers_in_dataset,
-                              min_markers_in_replicate) {
+                              min_markers_in_replicate,
+                              n_cells = NULL) {
   if (!requireNamespace("Seurat", quietly = TRUE)) {
     stop("Package 'Seurat' is required to use a Seurat object as input", call. = FALSE)
   }
@@ -352,9 +437,10 @@
   } else {
     replicate_labels
   }
+  n_cells <- .resolveMetadataColumn(object, n_cells)
   counts <- Seurat::GetAssayData(object, assay = use_assay, layer = use_layer)
   .getMatrix.matrix(counts, markers, reps, min_cells, min_total_signal, min_male_markers_in_dataset,
-                    min_female_markers_in_dataset, min_markers_in_replicate)
+                    min_female_markers_in_dataset, min_markers_in_replicate, n_cells)
 }
 
 .getMatrix.SingleCellExperiment <- function(object, 
@@ -365,7 +451,8 @@
                                             min_total_signal, 
                                             min_male_markers_in_dataset, 
                                             min_female_markers_in_dataset,
-                                            min_markers_in_replicate) {
+                                            min_markers_in_replicate,
+                                            n_cells = NULL) {
   if (!requireNamespace("SingleCellExperiment", quietly = TRUE)) {
     stop("Package 'SingleCellExperiment' is required to use an SCE object as input", call. = FALSE)
   }
@@ -376,9 +463,10 @@
   } else {
     replicate_labels
   }
+  n_cells <- .resolveMetadataColumn(object, n_cells)
   counts <- SummarizedExperiment::assay(object, use_assay)
   .getMatrix.matrix(counts, markers, reps, min_cells, min_total_signal, min_male_markers_in_dataset,
-                    min_female_markers_in_dataset, min_markers_in_replicate)
+                    min_female_markers_in_dataset, min_markers_in_replicate, n_cells)
 }
 
 # Startup ---------------------------

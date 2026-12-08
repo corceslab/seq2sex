@@ -11,15 +11,15 @@
 #'   - `WGS`:  `chrom`, `class` (`"female"` or `"male"`)
 #'
 #' @export
-getSexMarkers <- function(species = c("human", "mouse", "chimp", "macaque", "marmoset",
-                                       "mouse_lemur", "pig", "rat"),
+getSexMarkers <- function(species = c("human", "mouse", "bonobo", "cattle", "chimp", "macaque",
+                                       "marmoset", "mouse_lemur", "orangutan", "pig", "rat"),
                              assay = c("RNA", "ATAC", "WGS"),
                              genome_build = NULL) {
   species <- match.arg(species)
   assay <- match.arg(assay)
 
   if (assay == "ATAC" && is.null(genome_build)) {
-    stop("genome_build is required for assay = 'ATAC' (e.g. 'hg38', 'mm10')",
+    stop("genome_build is required for assay = 'ATAC' (e.g. 'hg38', 'mm10', 'mm39')",
          call. = FALSE)
   }
 

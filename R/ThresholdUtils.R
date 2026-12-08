@@ -269,12 +269,8 @@
     results$predicted_sex <- new_predicted
 
     if (!is.null(reported)) {
-      reported_std <- .standardizeReportedSex(reported)
       new_mismatch <- if ("sex_mismatch" %in% names(results)) results$sex_mismatch else rep(NA, nrow(results))
-      new_mismatch[!failed] <- dplyr::case_when(
-        is.na(reported_std[!failed]) ~ NA,
-        TRUE ~ new_predicted[!failed] != reported_std[!failed]
-      )
+      new_mismatch[!failed] <- .isSexMismatch(new_predicted[!failed], reported[!failed])
       results$sex_mismatch <- new_mismatch
     }
   }

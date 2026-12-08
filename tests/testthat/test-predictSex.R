@@ -314,10 +314,9 @@ test_that("predictSex marks sex_mismatch TRUE, not NA, when the call is insuffic
   )$results
 
   expect_equal(results$predicted_sex[results$replicate == "s1"], "insufficient_evidence")
-  # A call that couldn't confidently resolve to M/F is still worth
-  # flagging for review -- it's just as actionable as calling the wrong
-  # sex outright, so this is TRUE, not NA, given a known reported_sex.
-  expect_true(results$sex_mismatch[results$replicate == "s1"])
+  # insufficient_evidence is no call, so there is nothing to compare with
+  # the reported sex: NA, not TRUE (user decision 2026-12-07).
+  expect_true(is.na(results$sex_mismatch[results$replicate == "s1"]))
   expect_false(is.na(results$sex_mismatch[results$replicate == "s2"]))
 })
 
@@ -566,10 +565,9 @@ test_that(".addSexMismatch marks ambiguous/insufficient_evidence calls as mismat
                                      reported_sex = c("M", "F", "M"))
 
   expect_equal(out2$reported_sex, c("M", "F", "M"))
-  # A call that couldn't confidently resolve to M/F is still worth
-  # flagging for review -- only a genuinely unknown reported_sex (NA)
-  # leaves sex_mismatch as NA.
-  expect_equal(out2$sex_mismatch, c(FALSE, TRUE, TRUE))
+  # ambiguous disagrees with the reported sex (TRUE); insufficient_evidence
+  # is no call, so NA (user decision 2026-12-07).
+  expect_equal(out2$sex_mismatch, c(FALSE, TRUE, NA))
 })
 
 # ---------------------------------------------------------------------------

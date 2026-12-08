@@ -26,6 +26,15 @@
 #' @param min_markers_in_replicate Minimum number of marker genes (male- and 
 #' female-associated combined) with nonzero expression required in a given 
 #' replicate to trust its score. Default 1.
+#' @param n_cells_per_replicate optional, for an input whose columns are **already
+#'   pseudobulks**: the number of cells behind each column -- a numeric
+#'   vector with one value per column (named by column, or in column order),
+#'   or for `Seurat`/`SingleCellExperiment` a metadata column name. `NA`
+#'   marks a bulk column with no cell count. When given, the `min_cells` gate
+#'   uses these counts (summed per replicate if `replicate_labels` pools
+#'   columns; a replicate with an `NA` column is not gated) instead of
+#'   counting columns, and `replicate_labels` defaults to `colnames(object)`.
+#'   Default `NULL` counts columns as cells, as before.
 #'
 #' @return a tibble: `replicate` (replicate/column name), `male_signal`,
 #'   `female_signal` (mean CPM across detected marker genes), `n_cells`,
@@ -42,7 +51,12 @@
 #'
 #' **`min_cells` and bulk data.** When every replicate has exactly one
 #' column mapped to it (the bulk case above), `n_cells` is 1 everywhere --
-#' the `min_cells` gate is skipped entirely in that case.
+#' the `min_cells` gate is skipped entirely in that case. For a matrix whose
+#' columns are pseudobulks you built yourself (e.g. streamed from a file too
+#' large to load), pass `n_cells_per_replicate` so the gate still applies; see
+#' that argument. A pseudobulk may hold only the marker genes plus one
+#' extra row with the rest of each column's library (e.g. `"__other__"`),
+#' which keeps the CPM exact.
 #'
 #' **Single-sex datasets.** If *none* of the markers for one class are
 #' measured features in `object` (e.g. no Y-linked genes in an all-female
@@ -63,10 +77,11 @@ extractRNA <- function(object,
                        min_total_signal = 0,
                        min_male_markers_in_dataset = 2,
                        min_female_markers_in_dataset = 1,
-                       min_markers_in_replicate = 1) {
+                       min_markers_in_replicate = 1,
+                       n_cells_per_replicate = NULL) {
   .getMatrix(object, markers = markers, replicate_labels = replicate_labels,
              use_assay = use_assay, use_layer = use_layer, min_cells = min_cells,
              min_total_signal = min_total_signal, min_male_markers_in_dataset = min_male_markers_in_dataset,
              min_female_markers_in_dataset = min_female_markers_in_dataset,
-             min_markers_in_replicate = min_markers_in_replicate)
+             min_markers_in_replicate = min_markers_in_replicate, n_cells = n_cells_per_replicate)
 }

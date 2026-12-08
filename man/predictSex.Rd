@@ -7,8 +7,8 @@
 predictSex(
   input,
   modality = c("ATAC", "WGS", "RNA"),
-  species = c("human", "mouse", "chimp", "macaque", "marmoset", "mouse_lemur", "pig",
-    "rat"),
+  species = c("human", "mouse", "bonobo", "cattle", "chimp", "macaque", "marmoset",
+    "mouse_lemur", "orangutan", "pig", "rat"),
   genome_build = NULL,
   female_markers = NULL,
   male_markers = NULL,
@@ -26,6 +26,8 @@ predictSex(
   use_assay = NULL,
   use_layer = NULL,
   min_cells = NULL,
+  n_cells_per_replicate = NULL,
+  counts_type = c("raw", "raw_fractional", "linear_normalized", "log_normalized"),
   n_cores = 1,
   verbose = TRUE
 )
@@ -36,18 +38,27 @@ character vector of paths to process as a batch. For \code{"WGS"}: path
 to an indexed BAM/CRAM, or a vector of paths. For \code{"RNA"}: a single
 Seurat, SingleCellExperiment, or plain matrix object -- RNA doesn't
 support a vector \code{input}, since one call already handles many
-samples via \code{replicate_labels}.}
+samples via \code{replicate_labels}. For any modality, \code{input} can also be
+a \strong{signal table} (see "Signal-table input" below): a data frame
+with columns \code{replicate}, \code{male_signal}, \code{female_signal}, e.g. the
+row-bound output of several \code{extractATAC()}/\code{extractRNA()}/
+\code{extractWGS()} calls, so they are classified and calibrated jointly.}
 
 \item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 
-\item{species}{one of \code{"human"}, \code{"mouse"}, \code{"chimp"}, \code{"macaque"},
-\code{"marmoset"}, \code{"mouse_lemur"}, \code{"pig"}, \code{"rat"}. Only \code{"human"}/
-\code{"mouse"} currently ship markers for every modality (\code{"RNA"},
-\code{"ATAC"}, \code{"WGS"}) -- the others currently ship \code{"RNA"} markers only
-(built from the same human/mouse marker genes, not yet independently
-validated against real data from each species); requesting \code{"ATAC"}/
-\code{"WGS"} for one of them fails at \code{getSexMarkers()} with a clear
-message naming the missing file, rather than here.}
+\item{species}{one of \code{"human"}, \code{"mouse"}, \code{"bonobo"}, \code{"cattle"},
+\code{"chimp"}, \code{"macaque"} (any \emph{Macaca}: the symbols are shared),
+\code{"marmoset"}, \code{"mouse_lemur"}, \code{"orangutan"}, \code{"pig"}, \code{"rat"}. Only
+\code{"human"}/\code{"mouse"} ship markers for every modality (\code{"RNA"}, \code{"ATAC"}
+-- human hg38, mouse mm10/mm39 -- and \code{"WGS"}); the others ship \code{"RNA"}
+markers only (built from the same human/mouse marker genes, not yet
+independently validated against real data from each species);
+requesting \code{"ATAC"}/\code{"WGS"} for one of them fails at \code{getSexMarkers()}
+with a clear message naming the missing file, rather than here. Gene
+symbols are matched exactly (case-sensitive): \code{"Xist"} (mouse, rat) is
+not \code{"XIST"}. When a marker is missing but present with different
+case, the error or warning says so, since that usually means the wrong
+species was chosen.}
 
 \item{genome_build}{required for \code{"ATAC"} (e.g. \code{"hg38"}); not used for
 \code{"RNA"}/\code{"WGS"}}
@@ -188,9 +199,34 @@ active assay (Seurat) or the \code{"counts"} assay (SingleCellExperiment).}
 Which layer (formerly "slot") to pull counts from. Default \code{NULL}
 uses \code{"counts"}.}
 
-\item{min_cells}{\strong{\code{"RNA"} only}. Minimum cells per replicate to trust
-a score. Default 10. Automatically not enforced for bulk data (every
-replicate mapped to exactly one column).}
+\item{min_cells}{Minimum cells per replicate to trust a score. For
+\code{"RNA"}: default 10, automatically not enforced for bulk data (every
+replicate mapped to exactly one column) unless \code{n_cells_per_replicate} is given. For
+a signal-table \code{input} with an \code{n_cells} column (any modality): applied
+to that column (default 10 for \code{"RNA"}, off otherwise); \code{NA} cell counts
+are not gated. Not used for ATAC/WGS files.}
+
+\item{n_cells_per_replicate}{\strong{\code{"RNA"} only}, for an \code{input} whose columns are already
+pseudobulks: the number of cells behind each column (named by column or
+in column order; for Seurat/SingleCellExperiment also a metadata column
+name; \code{NA} = bulk, not gated). Keeps the \code{min_cells} gate working for
+pseudobulks built outside seq2sex; see \code{extractRNA()}. Default \code{NULL}.}
+
+\item{counts_type}{what the values of an RNA \code{input} (or a signal table)
+are: \code{"raw"} (default), \code{"raw_fractional"} (non-integer but count-scale,
+e.g. UMI-corrected or Salmon counts; treated exactly like \code{"raw"}),
+\code{"linear_normalized"} (CPM, TPM, size-factor normalized), or
+\code{"log_normalized"} (log values already transformed back to a linear
+scale, e.g. with \code{expm1()}; seq2sex does not undo the log itself). The
+CPM ratio is largely scale-free, but the fixed default thresholds were
+set on counts, so for the two normalized types the thresholds must come
+from calibration (reported sex or valley) or be given by hand: when
+automatic calibration falls back to the defaults, the \code{ratio} is kept
+but \code{predicted_sex} becomes \code{"uncalibrated"} (with a warning), and
+\code{parameters$threshold_method} is \code{"uncalibrated"}. \code{min_total_signal}
+is then a sum of normalized values, not a depth, and warns. ATAC/WGS
+files are always counts: anything but \code{"raw"} warns and is ignored
+there. Recorded in \code{parameters$counts_type}.}
 
 \item{n_cores}{batch mode only (\code{"ATAC"}/\code{"WGS"} with a vector
 \code{input}): number of cores to parallelize across via
@@ -205,14 +241,19 @@ a list:
 \describe{
 \item{results}{a tibble including output columns \code{ratio}, \code{predicted_sex},
 \code{reported_sex} (if supplied) and \code{sex_mismatch}. \code{sex_mismatch} is
-\code{TRUE} whenever \code{predicted_sex} doesn't match \code{reported_sex}.
+\code{TRUE} whenever \code{predicted_sex} (\code{"M"}, \code{"F"} or \code{"ambiguous"}) doesn't
+match \code{reported_sex}, and \code{NA} when there is no reported sex or the
+call is \code{"insufficient_evidence"} or \code{"uncalibrated"}.
 For \code{"WGS"}, a sample with zero female-associated (chrX) signal is
-labeled \code{"insufficient_evidence"}.}
+labeled \code{"insufficient_evidence"}. For normalized input whose
+thresholds could not be calibrated (see \code{counts_type}), calls are
+\code{"uncalibrated"} and \code{sex_mismatch} is \code{NA}.}
 \item{parameters}{a list recording the values used --
 \code{modality}, \code{species}, \code{genome_build}, \code{male_threshold},
-\code{female_threshold}, \code{pseudocount}, and \code{threshold_method} (one of
-\code{"manual"}, \code{"reported_sex_calibration"}, \code{"valley"}, \code{"default"} --
-see \code{male_threshold}/\code{female_threshold} above).}
+\code{female_threshold}, \code{pseudocount}, \code{counts_type}, and
+\code{threshold_method} (one of \code{"manual"}, \code{"reported_sex_calibration"},
+\code{"valley"}, \code{"default"}, or \code{"uncalibrated"} -- see
+\code{male_threshold}/\code{female_threshold} and \code{counts_type} above).}
 }
 }
 \description{
@@ -220,3 +261,24 @@ Looks up the right sex-associated marker reference, extracts data, and
 classifies the predicted sex. Accepts either a single input, or -- for
 \code{"ATAC"}/\code{"WGS"} only -- a vector of file paths to process as a batch.
 }
+\section{Signal-table input}{
+
+A data frame \code{input} with columns \code{replicate}, \code{male_signal} and
+\code{female_signal} skips extraction and goes straight to classification and
+threshold calibration. Use it to classify signal extracted in separate
+calls together -- e.g. several pooled ATAC fragment files, each with its
+own \code{cell_metadata}, run through \code{extractATAC()} one at a time and then
+row-bound -- so the thresholds are calibrated jointly. Optional columns:
+\code{evidence_ok} (rows with \code{FALSE}/\code{NA} are labeled
+\code{"insufficient_evidence"}; missing = all \code{TRUE}), \code{n_cells} (gated by
+\code{min_cells}), \code{reported_sex} (used when the \code{reported_sex} argument is
+\code{NULL}; \code{reported_sex} can also name another column, or be a named vector
+matched by \code{replicate}), \code{absent_marker_class} and \code{error} (as written by
+the extractors and batch mode). Columns \code{ratio}/\code{predicted_sex}/
+\code{sex_mismatch} from an earlier call are replaced. \code{replicate} values must
+be unique. Marker files are not read, so \code{female_markers}/\code{male_markers},
+\code{replicate_labels}, \code{barcode_labels}, \code{cell_metadata}, \code{n_cells_per_replicate} and the
+extraction gates (\code{min_total_signal}, \code{min_markers_in_replicate},
+\verb{min_*_markers_in_dataset}) are not used: apply those when extracting.
+}
+
