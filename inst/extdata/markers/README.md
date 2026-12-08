@@ -65,7 +65,9 @@ data.
   `species = "macaque"`.
 
 Species whose common reference assemblies have no Y chromosome (dog CanFam3/4,
-horse EquCab3, rabbit OryCun2, sheep Oar/Rambouillet) are not shipped: data
+horse EquCab3, rabbit OryCun2, sheep Oar/Rambouillet, and since 0.2.1 mouse
+lemur: Mmur_3.0 and M.murinus_Inina_mat1.0/pat1.0, with no XIST gene model
+either) are not shipped: data
 mapped to them has no Y genes, so every call would rest on XIST alone (the
 single-class rule). Marsupials (female marker RSX, not XIST) and Drosophila
 (roX1/roX2 male-only, no gene-level female marker) need a different marker

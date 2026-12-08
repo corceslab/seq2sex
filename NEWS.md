@@ -15,6 +15,9 @@
   - mouse: Zfy1 and Zfy2 dropped (testis-restricted); Gm26992 added as female (Xist locus).
   - macaque: RPS4Y2 and CYorf15A added.
   - marmoset: aliases for XIST (LOC100894676), DDX3Y, UTY and NLGN4Y.
+* Mouse lemur removed (`species = "mouse_lemur"` now stops with the reason): no mouse lemur reference assembly has a Y
+  chromosome (Mmur_3.0, used by Ensembl; M.murinus_Inina_mat1.0/pat1.0 from a female, the NCBI reference) and none
+  has an XIST gene model, so mapped RNA data has no sex marker genes.
 
 # seq2sex 0.2.0
 

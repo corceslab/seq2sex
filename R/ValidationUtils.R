@@ -119,3 +119,16 @@
   }
   invisible(NULL)
 }
+
+# Species seq2sex knowingly does not support, with the reason ---------------------------
+.UNSUPPORTED_SPECIES <- c(
+  mouse_lemur = paste0("Mouse lemur is not supported: no mouse lemur reference assembly has a Y chromosome ",
+                       "(Mmur_3.0, M.murinus_Inina_mat1.0/pat1.0) and none has an XIST gene model, so data ",
+                       "mapped to them has no sex marker genes.")
+)
+.stopUnsupportedSpecies <- function(species) {
+  if (is.character(species) && length(species) == 1 && species %in% names(.UNSUPPORTED_SPECIES)) {
+    stop(.UNSUPPORTED_SPECIES[[species]], call. = FALSE)
+  }
+  invisible(NULL)
+}

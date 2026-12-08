@@ -8,7 +8,7 @@ predictSex(
   input,
   modality = c("ATAC", "WGS", "RNA"),
   species = c("human", "mouse", "bonobo", "cattle", "chimp", "macaque", "marmoset",
-    "mouse_lemur", "orangutan", "pig", "rat"),
+    "orangutan", "pig", "rat"),
   genome_build = NULL,
   female_markers = NULL,
   male_markers = NULL,
@@ -48,7 +48,9 @@ row-bound output of several \code{extractATAC()}/\code{extractRNA()}/
 
 \item{species}{one of \code{"human"}, \code{"mouse"}, \code{"bonobo"}, \code{"cattle"},
 \code{"chimp"}, \code{"macaque"} (any \emph{Macaca}: the symbols are shared),
-\code{"marmoset"}, \code{"mouse_lemur"}, \code{"orangutan"}, \code{"pig"}, \code{"rat"}. Only
+\code{"marmoset"}, \code{"orangutan"}, \code{"pig"}, \code{"rat"}. (Mouse lemur is not
+supported: no mouse lemur reference assembly has a Y chromosome and none
+has an XIST gene model, so RNA data mapped to them has no sex markers.) Only
 \code{"human"}/\code{"mouse"} ship markers for every modality (\code{"RNA"}, \code{"ATAC"}
 -- human hg38, mouse mm10/mm39 -- and \code{"WGS"}); the others ship \code{"RNA"}
 markers only (built from the same human/mouse marker genes, not yet

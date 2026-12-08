@@ -17,7 +17,9 @@
 #' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"`.
 #' @param species one of `"human"`, `"mouse"`, `"bonobo"`, `"cattle"`,
 #'   `"chimp"`, `"macaque"` (any *Macaca*: the symbols are shared),
-#'   `"marmoset"`, `"mouse_lemur"`, `"orangutan"`, `"pig"`, `"rat"`. Only
+#'   `"marmoset"`, `"orangutan"`, `"pig"`, `"rat"`. (Mouse lemur is not
+#'   supported: no mouse lemur reference assembly has a Y chromosome and none
+#'   has an XIST gene model, so RNA data mapped to them has no sex markers.) Only
 #'   `"human"`/`"mouse"` ship markers for every modality (`"RNA"`, `"ATAC"`
 #'   -- human hg38, mouse mm10/mm39 -- and `"WGS"`); the others ship `"RNA"`
 #'   markers only (built from the same human/mouse marker genes, not yet
@@ -245,7 +247,7 @@
 predictSex <- function(input,
                        modality = c("ATAC", "WGS", "RNA"),
                        species = c("human", "mouse", "bonobo", "cattle", "chimp", "macaque",
-                                   "marmoset", "mouse_lemur", "orangutan", "pig", "rat"),
+                                   "marmoset", "orangutan", "pig", "rat"),
                        genome_build = NULL,
                        female_markers = NULL,
                        male_markers = NULL,
@@ -268,6 +270,7 @@ predictSex <- function(input,
                        n_cores = 1,
                        verbose = TRUE) {
   modality <- match.arg(modality)
+  .stopUnsupportedSpecies(species)
   species <- match.arg(species)
   counts_type <- match.arg(counts_type)
   

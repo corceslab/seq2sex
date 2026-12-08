@@ -16,9 +16,10 @@
 #'
 #' @export
 getSexMarkers <- function(species = c("human", "mouse", "bonobo", "cattle", "chimp", "macaque",
-                                       "marmoset", "mouse_lemur", "orangutan", "pig", "rat"),
+                                       "marmoset", "orangutan", "pig", "rat"),
                              assay = c("RNA", "ATAC", "WGS"),
                              genome_build = NULL) {
+  .stopUnsupportedSpecies(species)
   species <- match.arg(species)
   assay <- match.arg(assay)
 

@@ -128,7 +128,7 @@ makeSignalTable <- function() {
 
 test_that("predictSex classifies a signal table without reading markers", {
   out <- predictSex(verbose = FALSE, input = makeSignalTable(), modality = "ATAC",
-                    species = "mouse_lemur", genome_build = "anything")   # no ATAC file needed
+                    species = "pig", genome_build = "anything")   # no ATAC file needed
   expect_equal(out$results$replicate, paste0("r", 1:6))
   expect_equal(out$results$predicted_sex, c("M", "M", "M", "F", "F", "insufficient_evidence"))
   expect_true(all(c("ratio", "n_cells") %in% names(out$results)))

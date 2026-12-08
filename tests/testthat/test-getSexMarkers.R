@@ -8,7 +8,7 @@
 # file is the most likely way for this to break.)
 
 all_species <- c("human", "mouse", "chimp", "macaque", "marmoset",
-                 "mouse_lemur", "pig", "rat")
+                 "pig", "rat")
 
 skip_if_no_marker_files <- function() {
   testthat::skip_if(!nzchar(system.file("extdata", "markers", package = "seq2sex")),
@@ -108,4 +108,10 @@ test_that("getSexMarkers names the missing file when a species/assay/build isn't
 test_that("getSexMarkers rejects an unsupported species or assay", {
   expect_error(getSexMarkers(species = "dog", assay = "RNA"), "should be one of")
   expect_error(getSexMarkers(species = "human", assay = "proteomics"), "should be one of")
+})
+
+test_that("mouse lemur is refused with the reason", {
+  expect_error(getSexMarkers("mouse_lemur", "RNA"), "no mouse lemur reference assembly has a Y chromosome")
+  expect_error(predictSex(matrix(1, 1, 1, dimnames = list("XIST", "a")), "RNA", "mouse_lemur", verbose = FALSE),
+               "Mouse lemur is not supported")
 })
