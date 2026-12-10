@@ -102,3 +102,20 @@ permuteDE). Mouse 3 datasets / 784 donors, macaque 2 / 68, marmoset 2 / 227.
     64-fold over males).
 
   All four are strongly sex-specific in SCP2706 (157 donors).
+
+## RNA marker changes in 0.2.1 (literature check, 2026-12-08)
+
+From a literature review of each non-human list (CS021 `results/reports/Sex marker genes in nonhuman species.md`),
+checked against the DE results above:
+
+- TSIX dropped from `macaque_RNA.tsv`, `marmoset_RNA.tsv`, `chimp_RNA.tsv`, `bonobo_RNA.tsv` and
+  `orangutan_RNA.tsv`: no TSIX gene model in NCBI or Ensembl for any of them and no primate TSIX transcript in the
+  literature; human TSIX is truncated and expressed only in fetal / embryonic stem cells (Migeon et al. 2001, 2002).
+  It never had a row in the macaque or marmoset data, so no call changes. Mouse and rat keep Tsix.
+- `marmoset_RNA.tsv`: USP9Y dropped (frameshifted on the marmoset Y; Yang et al. 2021, doi:10.1038/s41586-021-03535-x).
+  RPS4Y1 gets the alias LOC118150934 (chrY; RPS4Y1 in Ensembl mCalJac1.pat.X; in SCP2706 8.1 CPM in males vs 0.08).
+- `rat_RNA.tsv`: Nlgn4y and Rps4y1 dropped (no such gene in rat in NCBI or Ensembl); Eif2s3y added (on the rat Y;
+  with Xist the only gene sex-specific across 26 rat tissues, Huby et al. 2014, doi:10.1371/journal.pone.0115792).
+  Rat Xist is in NCBI (Gene 100911498) but not Ensembl 116, so Ensembl-based rat data usually rests on the Y genes.
+- Kept despite literature doubts, because the data supports them: macaque RPS4Y2 and CYorf15A (male-only in both
+  macaque datasets); mouse Tsix and Gm26992 (female-up in the mouse datasets).

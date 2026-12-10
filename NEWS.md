@@ -18,6 +18,10 @@
   - mouse: Zfy1 and Zfy2 dropped (testis-restricted); Gm26992 added as female (Xist locus).
   - macaque: RPS4Y2 and CYorf15A added.
   - marmoset: aliases for XIST (LOC100894676), DDX3Y, UTY and NLGN4Y.
+* Marker lists from a literature check (`inst/extdata/markers/README.md`):
+  - TSIX dropped from macaque, marmoset, chimp, bonobo and orangutan (no TSIX gene model or transcript in any of them).
+  - marmoset: USP9Y dropped (frameshifted); RPS4Y1 alias LOC118150934.
+  - rat: Nlgn4y and Rps4y1 dropped (not rat genes); Eif2s3y added.
 * Mouse lemur removed (`species = "mouse_lemur"` now stops with the reason): no mouse lemur reference assembly has a Y
   chromosome (Mmur_3.0, used by Ensembl; M.murinus_Inina_mat1.0/pat1.0 from a female, the NCBI reference) and none
   has an XIST gene model, so mapped RNA data has no sex marker genes.
