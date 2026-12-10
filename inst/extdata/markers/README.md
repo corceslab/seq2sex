@@ -124,3 +124,41 @@ checked against the DE results above:
   alias of macaque EIF1AX).
 - Kept despite literature doubts, because the data supports them: macaque RPS4Y2 and CYorf15A (male-only in both
   macaque datasets); mouse Tsix and Gm26992 (female-up in the mouse datasets).
+
+## RNA marker changes in 0.2.1 (second DE check and rat scan, 2026-12-09)
+
+Source: CS021 marker check on a larger set (human 9 DE datasets / 3,068 donors and samples; mouse 9 DE + 7 marker-look
+datasets; macaque 9 and marmoset 7 dataset slices, including female-only macaque data), plus a scan of all 19 rat
+RNA runs for sex genes under any name or Ensembl ID.
+
+- `macaque_RNA.tsv`: NLGN4Y, USP9Y and UTY dropped. In females they read 1-8 CPM (USP9Y 8.3, UTY 6.0, NLGN4Y 4.3 in
+  3 female-only middle temporal gyrus donors; 0.3-1.5 in the other datasets), probably reads from their X partners
+  (NLGN4X, USP9X, KDM6A), while DDX3Y, KDM5D, RPS4Y2 and CYorf15A stay <= 0.35 CPM in the same females. Macaque data
+  has no XIST, so calls use the single-class rule on the Y genes alone (F if male signal <= 1 CPM). These three genes
+  pushed female donors over that cut: 3/3 female-only donors and 12 brain samples of 3 female animals were
+  "ambiguous" and one was "M". Males keep 20-160 CPM on the remaining genes.
+- `marmoset_RNA.tsv`: NLGN4Y and UTY dropped for the same reason (females 1.0-2.8 CPM; one female ambiguous in
+  e1fa9900). Their aliases go with them. XIST, DDX3Y, KDM5D, RPS4Y1 and ZFY are kept.
+- `rat_RNA.tsv`:
+  - Usp9y and Zfy dropped. Usp9y is 0-6 CPM in males (0 in all 18 SCP2711 males) and Zfy/Zfy1 <= 0.4 CPM. Both are
+    testis-specific in rat (Bellott et al. 2025, doi:10.1101/2025.05.28.656580).
+  - Tsix dropped (no gene model in NCBI or Ensembl; never present in the data).
+  - Uty kept (5-13 CPM in SCP2711 males, 104-203 in two other runs).
+  - New `aliases` column with Ensembl IDs, for data whose features are IDs where a gene has no symbol: Ddx3y
+    ENSRNOG00000057231, Kdm5d ENSRNOG00000060496, Uty ENSRNOG00000060617, Eif2s3y ENSRNOG00000060048 (all on chrY,
+    Ensembl 116). E-MTAB-10030 has only these IDs (Eif2s3y 64-96, Ddx3y 11-20, Kdm5d 7-12, Uty 3-6 CPM). Xist gets
+    the NCBI ID LOC100911498.
+  - Ddx3y caveat: in Ensembl mRatBN7.2 (releases 105-113) the chrY gene ENSRNOG00000057231 is named "Ddx3", and the
+    symbol "Ddx3y" belongs to the chr13 copy ENSRNOG00000002501. In data annotated that way "Ddx3y" is about 0 CPM
+    in males (it only dilutes the male signal) and "Ddx3" carries 60-95 CPM. "Ddx3" is not used as an alias, because
+    in GRCr8 (release 114 on) that name is the chr13 copy.
+  - No rat run has any Xist signal, and no rat female has been confirmed. The one female-labelled run with several
+    donors (E-CURD-101, 21 samples) has no Kdm5d, Eif2s3y or Uty row at all, which fits females whose zero-count
+    genes were dropped but cannot be told apart from an annotation without them; the other female-labelled samples
+    carry Y signal or are single pooled samples. ENSRNOG00000065796, the lncRNA next to Xist in mRatBN7.2, reads 22 CPM in two
+    pooled UCSC samples that also carry male Y signal, so it is not added. Rat female calls rest on the absence of
+    Y signal (single-class rule) and have not been checked on known females.
+- Human: no change. All 10 markers are sex-specific in the 8 human DE datasets that have them (the ninth has no X or
+  Y genes at all), EIF1AY and TSIX included. NLGN4Y, USP9Y and UTY read up to 1.5 CPM in females here too, but human
+  data has XIST, so the ratio is unaffected.
+- Mouse: no change. All 7 markers hold in 9 DE datasets.

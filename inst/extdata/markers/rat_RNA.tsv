@@ -1,9 +1,6 @@
-gene	class
-Xist	female
-Tsix	female
-Ddx3y	male
-Kdm5d	male
-Usp9y	male
-Uty	male
-Zfy	male
-Eif2s3y	male
+gene	class	aliases
+Xist	female	LOC100911498
+Ddx3y	male	ENSRNOG00000057231
+Kdm5d	male	ENSRNOG00000060496
+Uty	male	ENSRNOG00000060617
+Eif2s3y	male	ENSRNOG00000060048

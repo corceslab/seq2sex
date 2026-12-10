@@ -146,7 +146,38 @@
   
   male_genes <- intersect(markers$gene[markers$class == "male"], rownames(cpm_mat))
   female_genes <- intersect(markers$gene[markers$class == "female"], rownames(cpm_mat))
-  
+
+  # Markers present as rows but with zero counts in every replicate. No reads
+  # on any marker at all: nothing to classify on, so stop. A whole class at
+  # zero (two or more replicates): warn but classify as usual -- expected in
+  # a cohort of one sex, but it also happens when the genes were removed from
+  # the data (e.g. a raw matrix with XIST zeroed in every donor), and then the
+  # calls of the other sex can be wrong.
+  present_mk <- c(male_genes, female_genes)
+  if (length(present_mk) > 0) {
+    marker_reads <- rowSums(as.matrix(pb_counts[present_mk, , drop = FALSE]), na.rm = TRUE)
+    if (all(marker_reads == 0)) {
+      stop("All ", length(present_mk), " marker gene(s) present in this object (",
+           paste(present_mk, collapse = ", "), ") have zero counts in every replicate: ",
+           "there is no signal to classify on. Check that the counts are raw and that ",
+           "the marker genes were not filtered out.", call. = FALSE)
+    }
+    if (ncol(pb_counts) >= 2) {
+      for (cl in c("male", "female")) {
+        g <- if (cl == "male") male_genes else female_genes
+        if (length(g) > 0 && all(marker_reads[g] == 0)) {
+          warning(
+            "All ", length(g), " ", cl, "-associated marker gene(s) present (",
+            paste(g, collapse = ", "), ") have zero counts in every replicate. ",
+            "Either the cohort is all ", if (cl == "male") "female" else "male", ", or these genes ",
+            "were removed from the data without notice; in that case ",
+            if (cl == "male") "female" else "male", " calls may be wrong (e.g. females ",
+            "called M when XIST was removed). Check the data source.", call. = FALSE)
+        }
+      }
+    }
+  }
+
   # Single-sex datasets: if EVERY marker of one class is absent from the
   # object (e.g. no Y-linked genes in an all-female dataset, because
   # zero-count features were dropped), that class is treated as zero signal

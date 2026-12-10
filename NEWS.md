@@ -10,6 +10,10 @@
 * With the female markers absent, one present male marker is now enough (with a warning); the RNA check otherwise
   still needs at least 2 male markers. For datasets whose annotation has a single marker gene (marmoset CellxGene data
   with KDM5D only).
+* RNA input whose marker genes have zero counts in every replicate now stops ("no signal to classify on"). When a
+  whole marker class is zero in every replicate (two or more replicates), a warning says so: expected in a cohort of
+  one sex, but it also happens when the genes were removed from the data (a CellxGene skin dataset whose raw counts
+  have XIST, TSIX and RPS4Y1 at 0 in all 51 women had 36 of them called M). The calls are not changed.
 * `extractRNA()` output has `n_male_genes_measured` / `n_female_genes_measured` (marker genes present as features).
 * RNA marker files may have an `aliases` column (other feature names of the same gene, `;`-separated). A marker whose
   name is not a feature is matched through its first alias that is, and reported under the marker name. Used for
@@ -23,6 +27,12 @@
   - TSIX dropped from macaque, marmoset, chimp, bonobo and orangutan (no TSIX gene model or transcript in any of them).
   - marmoset: USP9Y dropped (frameshifted); RPS4Y1 alias LOC118150934.
   - rat: Nlgn4y and Rps4y1 dropped (not rat genes); Eif2s3y added.
+* Marker lists from a second DE check and a scan of all rat runs (`inst/extdata/markers/README.md`):
+  - macaque: NLGN4Y, USP9Y and UTY dropped (1-8 CPM in females, enough to make female donors "ambiguous" under the
+    single-class rule, since macaque data has no XIST).
+  - marmoset: NLGN4Y and UTY dropped (same reason, 1-2.8 CPM in females).
+  - rat: Usp9y, Zfy and Tsix dropped; Ensembl ID aliases for Ddx3y, Kdm5d, Uty and Eif2s3y; Xist alias
+    LOC100911498. No rat female has been confirmed in public data, so rat female calls are unchecked.
 * Mouse lemur removed (`species = "mouse_lemur"` now stops with the reason): no mouse lemur reference assembly has a Y
   chromosome (Mmur_3.0, used by Ensembl; M.murinus_Inina_mat1.0/pat1.0 from a female, the NCBI reference) and none
   has an XIST gene model, so mapped RNA data has no sex marker genes.

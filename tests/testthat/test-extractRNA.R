@@ -85,16 +85,11 @@ test_that("dataset-wide presence check doesn't error when both classes are prese
   )
 })
 
-test_that("single-sex dataset (markers present as rows, just not expressed) proceeds normally", {
-  # All 4 samples here look female-like: female-associated expression is
-  # present, male-associated counts are all zero -- but geneY1/geneY2 are
-  # still PRESENT AS ROWS in this matrix, just with zero values. This
-  # should NOT error (the genes exist as measured features -- the
-  # dataset-wide presence check only cares about that, not expression) and
-  # should NOT penalize any individual sample's evidence_ok either (each
-  # sample still has its own female-marker expression). A real single-sex
-  # dataset is exactly this shape, so the per-sample and dataset-wide
-  # checks need to both pass here.
+test_that("single-sex dataset (markers present as rows, just not expressed) proceeds normally, with a warning", {
+  # All 4 samples look female-like: geneY1/geneY2 are rows, but zero in
+  # every sample. They still count as measured (no single-class rule), and
+  # no sample is penalised on evidence_ok; a warning says the male class is
+  # all zero, in case the genes were filtered out rather than unexpressed.
   counts <- matrix(
     c(
       0,   0,   0,   0,    # geneY1 -- present as a row, always zero
@@ -107,12 +102,59 @@ test_that("single-sex dataset (markers present as rows, just not expressed) proc
   )
   markers <- makeTestMarkers()
 
-  output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts))
+  expect_warning(
+    output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
+    "male-associated marker gene\\(s\\) present \\(geneY1, geneY2\\) have zero counts"
+  )
 
+  expect_true(all(is.na(output$absent_marker_class)))
+  expect_equal(output$n_male_genes_measured, rep(2L, 4))
   expect_equal(output$n_male_genes_present, rep(0L, 4))
   expect_equal(output$n_female_genes_present, rep(1L, 4))
-  expect_equal(output$n_total_genes_present, rep(1L, 4))
   expect_true(all(output$evidence_ok))
+})
+
+test_that("a female class at zero in every replicate (XIST removed from the data) warns but still counts as measured", {
+  counts <- matrix(
+    c(
+      80,  90,  0,   0,    # geneY1
+      40,  50,  0,   1,    # geneY2
+      0,   0,   0,   0,    # geneX1 -- filtered, all zero
+      1e6, 1e6, 1e6, 1e6  # geneOther
+    ),
+    nrow = 4, byrow = TRUE,
+    dimnames = list(c("geneY1", "geneY2", "geneX1", "geneOther"), c("m1", "m2", "f1", "f2"))
+  )
+  expect_warning(
+    output <- extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = colnames(counts)),
+    "were removed from the data"
+  )
+  expect_true(all(is.na(output$absent_marker_class)))
+  expect_equal(output$n_female_genes_measured, rep(1L, 4))
+})
+
+test_that("zero reads on every marker in every replicate is an error", {
+  counts <- matrix(
+    c(0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  900, 880, 910, 890),
+    nrow = 4, byrow = TRUE,
+    dimnames = list(c("geneY1", "geneY2", "geneX1", "geneOther"), paste0("s", 1:4))
+  )
+  expect_error(
+    extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = colnames(counts)),
+    "zero counts in every replicate"
+  )
+})
+
+test_that("an all-zero class in a single replicate does not warn", {
+  counts <- matrix(
+    c(0, 0, 100, 900),
+    nrow = 4, dimnames = list(c("geneY1", "geneY2", "geneX1", "geneOther"), "f1")
+  )
+  expect_no_warning(
+    output <- extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = "f1")
+  )
+  expect_true(is.na(output$absent_marker_class))
+  expect_equal(output$n_male_genes_measured, 2L)
 })
 
 test_that("a male marker class entirely missing as rows is treated as zero signal, with a warning", {
@@ -440,8 +482,15 @@ test_that("a marker's own name wins over its alias", {
 test_that("shipped marmoset markers match NCBI LOC features", {
   m <- getSexMarkers("marmoset", "RNA")
   expect_equal(m$aliases[m$gene == "XIST"], "LOC100894676")
-  rows <- seq2sex:::.resolveMarkerRows(m$gene, m$aliases, c("LOC100894676", "LOC118150929", "KDM5D", "LOC100412584"))
-  expect_setequal(names(rows), c("XIST", "UTY", "KDM5D", "NLGN4Y"))
+  rows <- seq2sex:::.resolveMarkerRows(m$gene, m$aliases, c("LOC100894676", "LOC118150930", "KDM5D", "LOC118150934"))
+  expect_setequal(names(rows), c("XIST", "DDX3Y", "KDM5D", "RPS4Y1"))
+})
+
+test_that("shipped rat markers match Ensembl IDs of unnamed chrY genes", {
+  m <- getSexMarkers("rat", "RNA")
+  ids <- c("ENSRNOG00000057231", "ENSRNOG00000060496", "ENSRNOG00000060617", "ENSRNOG00000060048")
+  rows <- seq2sex:::.resolveMarkerRows(m$gene, m$aliases, ids)
+  expect_setequal(names(rows), c("Ddx3y", "Kdm5d", "Uty", "Eif2s3y"))
 })
 
 test_that("naming a shipped marker in male_markers keeps its alias", {
