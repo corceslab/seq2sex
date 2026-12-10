@@ -117,5 +117,10 @@ checked against the DE results above:
 - `rat_RNA.tsv`: Nlgn4y and Rps4y1 dropped (no such gene in rat in NCBI or Ensembl); Eif2s3y added (on the rat Y;
   with Xist the only gene sex-specific across 26 rat tissues, Huby et al. 2014, doi:10.1371/journal.pone.0115792).
   Rat Xist is in NCBI (Gene 100911498) but not Ensembl 116, so Ensembl-based rat data usually rests on the Y genes.
+- `human_RNA.tsv`: EIF1AY added (DE check 2026-12-09, 3 human datasets / 1,109 donors and samples: heart, lung atlas,
+  SCP3689). Male-up in all 3 (log2 fold change 5.2-8.6; 30-46 CPM in males, 0 in females), with no spill-over from its
+  X partner EIF1AX (40-134 CPM in both sexes). Fixed 2 ambiguous calls, changed no other. TSIX kept: female-up in all 3
+  (4.7-78 CPM in females, < 0.4 in males). Not added for macaque (male-only but 4-11 CPM, and NCBI lists "EIF1AY" as an
+  alias of macaque EIF1AX).
 - Kept despite literature doubts, because the data supports them: macaque RPS4Y2 and CYorf15A (male-only in both
   macaque datasets); mouse Tsix and Gm26992 (female-up in the mouse datasets).

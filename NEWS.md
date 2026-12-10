@@ -18,6 +18,7 @@
   - mouse: Zfy1 and Zfy2 dropped (testis-restricted); Gm26992 added as female (Xist locus).
   - macaque: RPS4Y2 and CYorf15A added.
   - marmoset: aliases for XIST (LOC100894676), DDX3Y, UTY and NLGN4Y.
+  - human: EIF1AY added (male-only in 3 human datasets, 30-46 CPM in males, 0 in females).
 * Marker lists from a literature check (`inst/extdata/markers/README.md`):
   - TSIX dropped from macaque, marmoset, chimp, bonobo and orangutan (no TSIX gene model or transcript in any of them).
   - marmoset: USP9Y dropped (frameshifted); RPS4Y1 alias LOC118150934.
