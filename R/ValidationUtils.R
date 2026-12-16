@@ -128,7 +128,13 @@
   pig    = paste0("Pig is not supported: no public single-cell data with donors of both sexes was found to check ",
                   "sex markers on (seq2sex 0.2.1). Give your own female_markers/male_markers with another species."),
   cattle = paste0("Cattle is not supported: no public single-cell data with donors of both sexes was found to check ",
-                  "sex markers on (seq2sex 0.2.1). Give your own female_markers/male_markers with another species.")
+                  "sex markers on (seq2sex 0.2.1). Give your own female_markers/male_markers with another species."),
+  bonobo = paste0("Bonobo is not supported: no public single-cell data with donors of both sexes was found to check ",
+                  "sex markers on (seq2sex 0.2.2). Give your own female_markers/male_markers with another species, ",
+                  "e.g. species = \"chimp\" (same Pan gene symbols)."),
+  orangutan = paste0("Orangutan is not supported: no public single-cell data with donors of both sexes was found to ",
+                     "check sex markers on (seq2sex 0.2.2). Give your own female_markers/male_markers with another ",
+                     "species.")
 )
 .stopUnsupportedSpecies <- function(species) {
   if (is.character(species) && length(species) == 1 && species %in% names(.UNSUPPORTED_SPECIES)) {

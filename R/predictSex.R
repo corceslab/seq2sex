@@ -15,15 +15,15 @@
 #'   row-bound output of several `extractATAC()`/`extractRNA()`/
 #'   `extractWGS()` calls, so they are classified and calibrated jointly.
 #' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"`.
-#' @param species one of `"human"`, `"mouse"`, `"bonobo"`,
+#' @param species one of `"human"`, `"mouse"`,
 #'   `"chimp"`, `"macaque"` (any *Macaca*: the symbols are shared),
-#'   `"marmoset"`, `"orangutan"`, `"rat"`. (Not supported: mouse lemur -- no
-#'   reference assembly has a Y chromosome or an XIST gene model; pig and
-#'   cattle -- no public data with donors of both sexes to check markers on.) Only
+#'   `"marmoset"`, `"rat"`. (Not supported: mouse lemur -- no
+#'   reference assembly has a Y chromosome or an XIST gene model; pig, cattle,
+#'   bonobo and orangutan -- no public data with donors of both sexes to check markers on.) Only
 #'   `"human"`/`"mouse"` ship markers for every modality (`"RNA"`, `"ATAC"`
 #'   -- human hg38, mouse mm10/mm39 -- and `"WGS"`); the others ship `"RNA"`
-#'   markers only (built from the same human/mouse marker genes, not yet
-#'   independently validated against real data from each species);
+#'   markers only (human/mouse marker genes, checked on public data from each
+#'   species: see `inst/extdata/markers/README.md` for the limits);
 #'   requesting `"ATAC"`/`"WGS"` for one of them fails at `getSexMarkers()`
 #'   with a clear message naming the missing file, rather than here. Gene
 #'   symbols are matched exactly (case-sensitive): `"Xist"` (mouse, rat) is
@@ -248,8 +248,8 @@
 #' @export
 predictSex <- function(input,
                        modality = c("ATAC", "WGS", "RNA"),
-                       species = c("human", "mouse", "bonobo", "chimp", "macaque",
-                                   "marmoset", "orangutan", "rat"),
+                       species = c("human", "mouse", "chimp", "macaque",
+                                   "marmoset", "rat"),
                        genome_build = NULL,
                        female_markers = NULL,
                        male_markers = NULL,

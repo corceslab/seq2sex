@@ -329,8 +329,8 @@ plotMarkerGenes <- function(object,
   if (is.null(markers)) {
     if (is.null(species)) species <- "human"
     .stopUnsupportedSpecies(species)
-    species <- match.arg(species, choices = c("human", "mouse", "bonobo", "chimp", "macaque",
-                                              "marmoset", "orangutan", "rat"))
+    species <- match.arg(species, choices = c("human", "mouse", "chimp", "macaque",
+                                              "marmoset", "rat"))
     if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Resolving ", species,
                           " RNA sex markers..")
     markers <- getSexMarkers(species = species, assay = "RNA")

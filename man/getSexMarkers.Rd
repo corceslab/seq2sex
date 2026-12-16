@@ -5,22 +5,21 @@
 \title{Get reference sex markers for a species/assay/genome build}
 \usage{
 getSexMarkers(
-  species = c("human", "mouse", "bonobo", "chimp", "macaque", "marmoset", "orangutan",
-    "rat"),
+  species = c("human", "mouse", "chimp", "macaque", "marmoset", "rat"),
   assay = c("RNA", "ATAC", "WGS"),
   genome_build = NULL
 )
 }
 \arguments{
-\item{species}{one of \code{"human"}, \code{"mouse"}, \code{"bonobo"},
+\item{species}{one of \code{"human"}, \code{"mouse"},
 \code{"chimp"}, \code{"macaque"} (any \emph{Macaca}: the symbols are shared),
-\code{"marmoset"}, \code{"orangutan"}, \code{"rat"}. (Not supported: mouse lemur -- no
-reference assembly has a Y chromosome or an XIST gene model; pig and
-cattle -- no public data with donors of both sexes to check markers on.) Only
+\code{"marmoset"}, \code{"rat"}. (Not supported: mouse lemur -- no
+reference assembly has a Y chromosome or an XIST gene model; pig, cattle,
+bonobo and orangutan -- no public data with donors of both sexes to check markers on.) Only
 \code{"human"}/\code{"mouse"} ship markers for every modality (\code{"RNA"}, \code{"ATAC"}
 -- human hg38, mouse mm10/mm39 -- and \code{"WGS"}); the others ship \code{"RNA"}
-markers only (built from the same human/mouse marker genes, not yet
-independently validated against real data from each species);
+markers only (human/mouse marker genes, checked on public data from each
+species: see \code{inst/extdata/markers/README.md} for the limits);
 requesting \code{"ATAC"}/\code{"WGS"} for one of them fails at \code{getSexMarkers()}
 with a clear message naming the missing file, rather than here. Gene
 symbols are matched exactly (case-sensitive): \code{"Xist"} (mouse, rat) is
@@ -36,11 +35,12 @@ species was chosen.}
 \value{
 a tibble of reference markers. Column layout depends on assay:
 \itemize{
-\item \code{RNA}:  \code{gene}, \code{class} (\code{"female"} or \code{"male"}), and for some species
-\code{aliases}: other feature names of the same gene, \code{";"}-separated (e.g.
-NCBI \code{LOC} IDs in marmoset gene models that have no symbol). A marker
-whose own name is not a feature in the data is matched through its
-first alias that is, and reported under the marker name.
+\item \code{RNA}:  \code{gene}, \code{class} (\code{"female"} or \code{"male"}), and \code{aliases}:
+other feature names of the same gene, \code{";"}-separated (the gene's
+Ensembl gene IDs, and NCBI \code{LOC} IDs where a gene model has no symbol).
+A marker whose own name is not a feature in the data is matched through
+its first alias that is (an Ensembl ID also matches a versioned feature,
+e.g. \code{ENSG00000229807.13}), and reported under the marker name.
 \item \code{ATAC}: \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"})
 \item \code{WGS}:  \code{chrom}, \code{class} (\code{"female"} or \code{"male"})
 }

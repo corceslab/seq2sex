@@ -7,8 +7,7 @@
 predictSex(
   input,
   modality = c("ATAC", "WGS", "RNA"),
-  species = c("human", "mouse", "bonobo", "chimp", "macaque", "marmoset", "orangutan",
-    "rat"),
+  species = c("human", "mouse", "chimp", "macaque", "marmoset", "rat"),
   genome_build = NULL,
   female_markers = NULL,
   male_markers = NULL,
@@ -46,15 +45,15 @@ row-bound output of several \code{extractATAC()}/\code{extractRNA()}/
 
 \item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 
-\item{species}{one of \code{"human"}, \code{"mouse"}, \code{"bonobo"},
+\item{species}{one of \code{"human"}, \code{"mouse"},
 \code{"chimp"}, \code{"macaque"} (any \emph{Macaca}: the symbols are shared),
-\code{"marmoset"}, \code{"orangutan"}, \code{"rat"}. (Not supported: mouse lemur -- no
-reference assembly has a Y chromosome or an XIST gene model; pig and
-cattle -- no public data with donors of both sexes to check markers on.) Only
+\code{"marmoset"}, \code{"rat"}. (Not supported: mouse lemur -- no
+reference assembly has a Y chromosome or an XIST gene model; pig, cattle,
+bonobo and orangutan -- no public data with donors of both sexes to check markers on.) Only
 \code{"human"}/\code{"mouse"} ship markers for every modality (\code{"RNA"}, \code{"ATAC"}
 -- human hg38, mouse mm10/mm39 -- and \code{"WGS"}); the others ship \code{"RNA"}
-markers only (built from the same human/mouse marker genes, not yet
-independently validated against real data from each species);
+markers only (human/mouse marker genes, checked on public data from each
+species: see \code{inst/extdata/markers/README.md} for the limits);
 requesting \code{"ATAC"}/\code{"WGS"} for one of them fails at \code{getSexMarkers()}
 with a clear message naming the missing file, rather than here. Gene
 symbols are matched exactly (case-sensitive): \code{"Xist"} (mouse, rat) is

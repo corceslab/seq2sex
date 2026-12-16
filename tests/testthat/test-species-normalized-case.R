@@ -2,14 +2,15 @@
 # seq2sex 0.2.0: new species, mouse ATAC markers, counts_type, case hints
 # ---------------------------------------------------------------------------
 
-test_that("bonobo and orangutan ship RNA markers with human-style symbols", {
-  for (sp in c("bonobo", "orangutan")) {
-    m <- getSexMarkers(species = sp, assay = "RNA")
-    expect_true("XIST" %in% m$gene[m$class == "female"], info = sp)
-    expect_gte(sum(m$class == "male"), 2)
-    expect_true(all(m$gene == toupper(m$gene)), info = sp)
-  }
-  expect_equal(getSexMarkers("bonobo", "RNA"), getSexMarkers("chimp", "RNA"))
+test_that("bonobo and orangutan are refused with the reason (0.2.2)", {
+  expect_error(getSexMarkers("bonobo", "RNA"), "Bonobo is not supported")
+  expect_error(getSexMarkers("orangutan", "RNA"), "Orangutan is not supported")
+  expect_false(any(c("bonobo_RNA.tsv", "orangutan_RNA.tsv") %in%
+                   list.files(system.file("extdata", "markers", package = "seq2sex"))))
+})
+
+test_that("macaque markers have no ZFY (0.2.2)", {
+  expect_false("ZFY" %in% getSexMarkers("macaque", "RNA")$gene)
 })
 
 test_that("mouse ATAC markers ship for mm39 and mm10, with the same regions apart from the Xist shift", {

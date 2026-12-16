@@ -6,17 +6,18 @@
 #' @inheritParams predictSex
 #'
 #' @return a tibble of reference markers. Column layout depends on assay:
-#'   - `RNA`:  `gene`, `class` (`"female"` or `"male"`), and for some species
-#'     `aliases`: other feature names of the same gene, `";"`-separated (e.g.
-#'     NCBI `LOC` IDs in marmoset gene models that have no symbol). A marker
-#'     whose own name is not a feature in the data is matched through its
-#'     first alias that is, and reported under the marker name.
+#'   - `RNA`:  `gene`, `class` (`"female"` or `"male"`), and `aliases`:
+#'     other feature names of the same gene, `";"`-separated (the gene's
+#'     Ensembl gene IDs, and NCBI `LOC` IDs where a gene model has no symbol).
+#'     A marker whose own name is not a feature in the data is matched through
+#'     its first alias that is (an Ensembl ID also matches a versioned feature,
+#'     e.g. `ENSG00000229807.13`), and reported under the marker name.
 #'   - `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`)
 #'   - `WGS`:  `chrom`, `class` (`"female"` or `"male"`)
 #'
 #' @export
-getSexMarkers <- function(species = c("human", "mouse", "bonobo", "chimp", "macaque",
-                                       "marmoset", "orangutan", "rat"),
+getSexMarkers <- function(species = c("human", "mouse", "chimp", "macaque",
+                                       "marmoset", "rat"),
                              assay = c("RNA", "ATAC", "WGS"),
                              genome_build = NULL) {
   .stopUnsupportedSpecies(species)

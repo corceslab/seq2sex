@@ -1,8 +1,8 @@
-gene	class
-Xist	female
-Tsix	female
-Gm26992	female
-Ddx3y	male
-Kdm5d	male
-Uty	male
-Eif2s3y	male
+gene	class	aliases
+Xist	female	ENSMUSG00000086503
+Tsix	female	ENSMUSG00000085715
+Gm26992	female	ENSMUSG00000098078
+Ddx3y	male	ENSMUSG00000069045
+Kdm5d	male	ENSMUSG00000056673
+Uty	male	ENSMUSG00000068457
+Eif2s3y	male	ENSMUSG00000069049

@@ -56,7 +56,8 @@ data.
 
 ## RNA markers added in 0.2.0
 
-- `bonobo_RNA.tsv`: a copy of `chimp_RNA.tsv` (same *Pan* symbols).
+- `bonobo_RNA.tsv` (removed in 0.2.2 with `orangutan_RNA.tsv`: no public data with donors of both sexes): a copy of
+  `chimp_RNA.tsv` (same *Pan* symbols).
 - `orangutan_RNA.tsv`: the 0.2.0 macaque gene set (XIST, TSIX and seven Y genes,
   human symbols).
 - `cattle_RNA.tsv` (removed in 0.2.1 with `pig_RNA.tsv`: no public data with donors of both sexes to check
@@ -162,3 +163,48 @@ RNA runs for sex genes under any name or Ensembl ID.
   Y genes at all), EIF1AY and TSIX included. NLGN4Y, USP9Y and UTY read up to 1.5 CPM in females here too, but human
   data has XIST, so the ratio is unaffected.
 - Mouse: no change. All 7 markers hold in 9 DE datasets.
+
+## RNA marker changes in 0.2.2 (female-leak check of the lists without XIST in the data, 2026-12-15)
+
+- `rat_RNA.tsv`: Ddx3y and Uty dropped; the list is now Xist (female) and Kdm5d, Eif2s3y (male). Rat data has no Xist
+  row (Ensembl has no rat Xist), so rat calls use the single-class rule on the Y genes alone (F if the mean CPM of the
+  detected male markers is <= 1), and one gene that reads a few CPM in females can turn a female ambiguous or M. In
+  mouse, where Xist protects the ratio, Ddx3y and Uty are the Y genes that read in females while Kdm5d and Eif2s3y do
+  not (female means: e3aa612b Ddx3y 26 with Kdm5d 0.07 and Eif2s3y 0.007; SCP2971 Ddx3y 4.3 / Uty 3.5; SCP2595
+  Ddx3y 5.1 / Uty 1.7, with Eif2s3y <= 0.17): reads from their X partners Ddx3x and Kdm6a, the same leak that led to
+  dropping NLGN4Y, USP9Y and UTY from macaque. No rat female has been confirmed in public data, so this cannot be
+  checked in rat itself. Ddx3y also has an annotation trap in rat: in Ensembl mRatBN7.2 (releases 105-113) the symbol
+  "Ddx3y" is the chr13 copy, about 0 CPM in males. Kdm5d (20-83 CPM) and Eif2s3y (15-135 CPM) are in every rat male
+  seen (CS021 rat scan, 19 runs). A rat dataset whose only marker row was Ddx3y (E-CURD-101) can no longer be scored.
+- `macaque_RNA.tsv`: ZFY dropped (same leak). In the 3 female-only donors of CellxGene 4dca242c it reads 1.78 CPM
+  (mean), while DDX3Y, KDM5D, RPS4Y1, RPS4Y2 and CYorf15A stay <= 0.83 there (a mislabelled male would raise all of
+  them): reads from ZFX, in the 1-8 CPM range that got NLGN4Y, USP9Y and UTY dropped in 0.2.1. Males keep DDX3Y,
+  KDM5D, RPS4Y1, RPS4Y2 and CYorf15A (16-1,400 CPM). Macaque RPS4Y1 (0.52-0.83 CPM in females) is kept and watched.
+- `bonobo_RNA.tsv` and `orangutan_RNA.tsv` removed (`species = "bonobo"` / `"orangutan"` stop with the reason), as
+  pig and cattle in 0.2.1: no public data with donors of both sexes to check them on. The only data found are UCSC
+  mixed-species datasets: bonobo cells in primate-brain-regions (no donor or sex column) and one orangutan stem-cell
+  line of unknown sex in xsp-dopa-organoids. The orangutan list was also the 0.2.0 macaque list, with the NLGN4Y,
+  USP9Y and UTY that leak in macaque females. Bonobo data can be run with `species = "chimp"` (same *Pan* symbols).
+- Checked and kept: marmoset KDM5D (1.4 CPM in the 2 e1fa9900 females; the only male gene in CellxGene 0fd39ad7;
+  marmoset blood chimerism is a possible source) and chimp NLGN4Y / UTY (<= 0.46 CPM in females; human <= 0.87).
+
+## Aliases for every RNA marker (0.2.2, 2026-12-15)
+
+Every `<species>_RNA.tsv` now has an `aliases` column with the marker's Ensembl gene ID (Ensembl release 116,
+`lookup/symbol`; each checked to be on chrY for male markers and chrX for female ones), so data whose features are
+Ensembl IDs, or that names an unnamed gene by its ID (CellxGene `feature_name`), still finds the marker. Macaque
+markers carry both the *M. mulatta* (Mmul_10, ENSMMUG) and the *M. fascicularis* (Macaca_fascicularis_6.0, ENSMFAG;
+chrY scaffold MU018701.1) IDs. Existing NCBI `LOC` aliases (marmoset, rat) are kept first. An Ensembl alias also
+matches a versioned feature name (`ENSG00000229807.13`).
+
+Macaque XIST = **ENSMMUG00000049951** (unnamed lncRNA, X:70,956,731-70,968,017, minus strand, Mmul_10). It lies inside
+NCBI XIST (Gene 106995245; Mmul_10 NC_041774.1:70,937,330-70,969,776, minus strand, 13 exons) and 31% of its 25-mers
+are shared with human XIST (ENSG00000229807), against about 1% for the other lncRNAs near CHIC1. The Ensembl model
+covers the 5' third of XIST only (11.3 of 32.4 kb), so 3'-biased data may give it fewer reads than XIST really has;
+not yet checked on macaque data.
+
+No Ensembl alias exists for: XIST in rat (GRCr8 has only ENSRNOG00000037911, a protein-coding model on the opposite
+strand), marmoset (the Ensembl CHIC1 model, ENSCJAG00000016436, runs across the XIST locus) and chimp (no model
+found; CHIC1 sits at the end of scaffold KV421433.1); XIST in *M. fascicularis* (no lncRNA near CHIC1 shares more than
+1% of its 25-mers with human XIST); CYorf15A in *M. fascicularis* (no gene of that name). These keep their NCBI
+alias, or none.

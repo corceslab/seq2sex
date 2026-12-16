@@ -490,7 +490,9 @@ test_that("shipped rat markers match Ensembl IDs of unnamed chrY genes", {
   m <- getSexMarkers("rat", "RNA")
   ids <- c("ENSRNOG00000057231", "ENSRNOG00000060496", "ENSRNOG00000060617", "ENSRNOG00000060048")
   rows <- seq2sex:::.resolveMarkerRows(m$gene, m$aliases, ids)
-  expect_setequal(names(rows), c("Ddx3y", "Kdm5d", "Uty", "Eif2s3y"))
+  # Ddx3y (57231) and Uty (60617) were dropped in 0.2.2: their IDs no longer match a marker
+  expect_setequal(names(rows), c("Kdm5d", "Eif2s3y"))
+  expect_false(any(c("Ddx3y", "Uty") %in% m$gene))
 })
 
 test_that("naming a shipped marker in male_markers keeps its alias", {
@@ -498,4 +500,26 @@ test_that("naming a shipped marker in male_markers keeps its alias", {
   o <- seq2sex:::.overrideMarkers(m, "RNA", female_markers = "XIST", male_markers = c("UTY", "KDM5D", "geneNew"))
   expect_equal(o$aliases[o$gene == "XIST"], "LOC100894676")
   expect_true(is.na(o$aliases[o$gene == "geneNew"]))
+})
+
+test_that("every shipped RNA marker file has an aliases column with Ensembl IDs (0.2.2)", {
+  for (sp in c("human", "mouse", "rat", "chimp", "macaque", "marmoset")) {
+    m <- getSexMarkers(sp, "RNA")
+    expect_true("aliases" %in% names(m), info = sp)
+    expect_true(any(grepl("^ENS", m$aliases)), info = sp)
+  }
+  m <- getSexMarkers("macaque", "RNA")
+  expect_equal(m$aliases[m$gene == "XIST"], "ENSMMUG00000049951")
+})
+
+test_that("an Ensembl alias matches a versioned feature, and an exact name still wins", {
+  m <- getSexMarkers("macaque", "RNA")
+  rows <- seq2sex:::.resolveMarkerRows(m$gene, m$aliases, c("ENSMMUG00000049951.2", "DDX3Y", "ENSMFAG00000063076"))
+  expect_equal(rows[["XIST"]], "ENSMMUG00000049951.2")
+  expect_equal(rows[["DDX3Y"]], "DDX3Y")
+  expect_equal(rows[["KDM5D"]], "ENSMFAG00000063076")
+  expect_false("RPS4Y1" %in% names(rows))
+  # a versioned ID that is not an alias does not match
+  rows <- seq2sex:::.resolveMarkerRows("XIST", "ENSMMUG00000049951", "ENSMMUG000000499512.1")
+  expect_length(rows, 0)
 })

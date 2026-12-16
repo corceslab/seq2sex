@@ -330,16 +330,22 @@
 #
 # For each marker, the feature row to use: the marker's own name if it is a
 # feature, else the first of its aliases (";"-separated, from the marker
-# file's optional `aliases` column) that is. Returns a character vector of
-# row names, named by marker gene, for the markers found.
+# file's optional `aliases` column) that is. An Ensembl gene ID alias also
+# matches a versioned feature (ENSG00000229807 matches ENSG00000229807.13).
+# Returns a character vector of row names, named by marker gene, for the
+# markers found.
 .resolveMarkerRows <- function(marker_genes, aliases, features) {
   if (is.null(aliases)) aliases <- rep(NA_character_, length(marker_genes))
+  unversioned <- sub("^(ENS[A-Z]*G[0-9]+)\\.[0-9]+$", "\\1", features)
   rows <- vapply(seq_along(marker_genes), function(i) {
     if (marker_genes[i] %in% features) return(marker_genes[i])
     a <- aliases[i]
     if (is.na(a) || !nzchar(a)) return(NA_character_)
-    hit <- intersect(trimws(strsplit(a, ";", fixed = TRUE)[[1]]), features)
-    if (length(hit)) hit[1] else NA_character_
+    a <- trimws(strsplit(a, ";", fixed = TRUE)[[1]])
+    hit <- intersect(a, features)
+    if (length(hit)) return(hit[1])
+    j <- match(a, unversioned); j <- j[!is.na(j)]
+    if (length(j)) features[j[1]] else NA_character_
   }, character(1))
   names(rows) <- marker_genes
   rows <- rows[!is.na(rows)]

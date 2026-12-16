@@ -1,3 +1,16 @@
+# seq2sex 0.2.2
+
+* rat: Ddx3y and Uty dropped from `rat_RNA.tsv` (male markers now Kdm5d and Eif2s3y). Rat data has no Xist, so calls
+  rest on the Y genes alone, and in mouse data Ddx3y and Uty are the Y genes that read a few CPM in females (from
+  their X partners). Details in `inst/extdata/markers/README.md`.
+* macaque: ZFY dropped from `macaque_RNA.tsv` (1.78 CPM in female-only donors, from ZFX; macaque data has no XIST).
+* Bonobo and orangutan removed (`species = "bonobo"` / `"orangutan"` stop with the reason), as pig and cattle in
+  0.2.1: no public data with donors of both sexes to check their markers on. Bonobo data can use `species = "chimp"`.
+* Every RNA marker file has an `aliases` column with the markers' Ensembl gene IDs (macaque: both *M. mulatta* and
+  *M. fascicularis*). Macaque XIST is matched as ENSMMUG00000049951 (the unnamed Ensembl lncRNA inside NCBI's XIST
+  locus), so macaque data annotated with Ensembl IDs can have a female marker.
+* An Ensembl ID alias also matches a versioned feature name (`ENSG00000229807` matches `ENSG00000229807.13`).
+
 # seq2sex 0.2.1
 
 * One marker class absent from an RNA input (e.g. no XIST in macaque or chimp gene models, or a dataset without its
