@@ -96,9 +96,12 @@ extractATAC <- function(frag_file,
       shQuote(frag_file), shQuote(bed_file), shQuote(bed_file), shQuote(counts_file)
     )
   } else {
+    # no index: stream the file and keep only fragments that touch a marker region before counting. bedtools
+    # coverage holds -b in memory, so piping a whole multi-GB fragment file into it ran out of memory (HuBMAP,
+    # files > ~1 GB at 32 GB RAM); intersect -u streams -a and holds only the small marker BED
     cmd <- sprintf(
-      "cat %s | bedtools coverage -counts -a %s -b - > %s",
-      shQuote(frag_file), shQuote(bed_file), shQuote(counts_file)
+      "gzip -cdf %s | bedtools intersect -u -a stdin -b %s | bedtools coverage -counts -a %s -b - > %s",
+      shQuote(frag_file), shQuote(bed_file), shQuote(bed_file), shQuote(counts_file)
     )
   }
   
@@ -155,11 +158,13 @@ extractATAC <- function(frag_file,
   has_index <- file.exists(paste0(frag_file, ".tbi"))
   frags_file <- tempfile(fileext = ".frags.bed")
   on.exit(unlink(frags_file), add = TRUE)
-  fetch_tool <- if (has_index) "tabix" else "cat"
+  fetch_tool <- if (has_index) "tabix" else "gzip/bedtools intersect"
   fetch_cmd <- if (has_index) {
     sprintf("tabix %s -R %s > %s", shQuote(frag_file), shQuote(bed_file), shQuote(frags_file))
   } else {
-    sprintf("cat %s > %s", shQuote(frag_file), shQuote(frags_file))
+    # no index: keep only fragments touching a marker region (streamed), rather than copying the whole file to tmp
+    sprintf("gzip -cdf %s | bedtools intersect -u -a stdin -b %s > %s",
+            shQuote(frag_file), shQuote(bed_file), shQuote(frags_file))
   }
   if (system(fetch_cmd) != 0) {
     stop(fetch_tool, " command failed for ", frag_file, call. = FALSE)

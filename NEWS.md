@@ -1,3 +1,10 @@
+# seq2sex 0.2.4
+
+* `extractATAC()` on a fragment file without a tabix index: the file is now streamed through `bedtools intersect -u`
+  (only fragments touching a marker region are kept) before counting. Before, the whole file went into
+  `bedtools coverage`, which holds it in memory: HuBMAP fragment files over ~1 GB failed at 32 GB RAM. The pooled
+  (per-barcode) path no longer copies the whole file to a temporary file either. Plain-text and gzip files both work.
+
 # seq2sex 0.2.3
 
 * ATAC markers checked on 17 public CellxGene ATAC runs (14 human, 3 mouse; CS021 ATAC marker check). Details in
