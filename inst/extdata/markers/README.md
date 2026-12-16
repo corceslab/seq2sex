@@ -22,6 +22,35 @@ class) with the regions you want to use for that build: no code changes
 required. A new species also needs its name added to the `species` choices of
 `getSexMarkers()`, `predictSex()` and `plotMarkerGenes()`.
 
+## ATAC marker check and changes (0.2.3)
+
+Checked on 17 public CellxGene ATAC runs (CS021 `results/atac_marker_check/`): per donor, fragments in each region
+and in 1 kb chrX/chrY tiles, scaled to fragments per million fragments on a small autosome (chr21 / chr19).
+
+Human (`human_ATAC_hg38.bed`; 14 runs, 10 with donors of both sexes):
+- The shipped file (before 0.2.3) had the XIST promoter, 14 regions inside the FIRRE lncRNA and six chrY regions. Its
+  source was not recorded. Of the chrY regions only one sat at a promoter (DDX3Y, ~1,010 fragments per million in
+  males); the other five gave 0-19 per million in males (chrY:21,728,796 none at all). Calls were right, but the
+  lowest male ratio was 0.93 and the median 3.4.
+- The promoters (canonical TSS +/- 1 kb, Ensembl 116) of all 8 human RNA Y markers are open in males only (median per
+  million in males: ZFY 1150, DDX3Y 1010, EIF1AY 777, UTY 728, NLGN4Y 433, KDM5D 357, RPS4Y1 176, USP9Y 34; females
+  <= 0.4). No other chrY 1 kb tile came close (best 2-8 per million). These 8 now make the male side (the DDX3Y window
+  is the shipped one).
+- Female side: the XIST promoter and FIRRE regions are open on the inactive X (females 20-50x males), but males carry
+  3-30 per million per region. FIRRE is needed: with the XIST promoter alone some females were ambiguous. FIRRE_12
+  (chrX:131,802,821) and FIRRE_13 (chrX:131,816,843) were the weakest (female/male down to ~1.75) and were dropped.
+  DXZ4 (chrX:~115.89 Mb) and an intergenic tile at chrX:56.77 Mb are also inactive-X-specific but did not improve
+  the calls, so they are not shipped.
+- Result on the check data: lowest male ratio 4.1 (median 19), highest female ratio 0.017; 0 wrong, 0 ambiguous
+  (2 female-labelled heart donors that read male with every region set left out as likely mislabels; 6
+  unknown-sex donors that were ambiguous are now called).
+
+Mouse (3 runs, one with donors of both sexes, 16 M / 16 F kidney):
+- All 71 donors called right. Zfy1 and Zfy2 promoters gave 0.4 and 3.4 per million in males (testis-specific genes)
+  and were dropped; Eif2s3y 201, Uty 167, Ddx3y 149, Kdm5d 55, ~0 in females.
+- The Xist promoter alone separates the sexes (female 138 vs male 22 per million; highest female ratio 0.008). The
+  tile scan finds the mouse Firre and Dxz4 inactive-X elements too; not added (one study only).
+
 ## Mouse ATAC markers (`mouse_ATAC_mm39.bed`, `mouse_ATAC_mm10.bed`), added in 0.2.0
 
 Derived from the mouse RNA markers (`mouse_RNA.tsv`): one 2,001 bp window,
@@ -51,8 +80,8 @@ about 9 Xist-promoter fragments for ratio <= 0.1 with pseudocount 1). Zfy1/Zfy2
 are mostly testis-expressed, but any fragment in a unique chrY window still
 comes from a male cell. Coordinates checked 2026-12-07: the mm10 windows all
 contain the gene's TSS in an independent GRCm38 annotation (Ensembl 80
-BioMart; 3 identical, 4 within 4-37 bp). Not yet validated on real mouse ATAC
-data.
+BioMart; 3 identical, 4 within 4-37 bp). Checked on real mouse ATAC data in
+0.2.3 (below): Zfy1 and Zfy2 were then dropped.
 
 ## RNA markers added in 0.2.0
 

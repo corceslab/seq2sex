@@ -16,9 +16,10 @@ test_that("macaque markers have no ZFY (0.2.2)", {
 test_that("mouse ATAC markers ship for mm39 and mm10, with the same regions apart from the Xist shift", {
   mm39 <- getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm39")
   mm10 <- getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm10")
-  expect_equal(nrow(mm39), 7)
-  expect_equal(mm39$class, c("female", rep("male", 6)))
-  expect_equal(mm39$chrom, c("chrX", rep("chrY", 6)))
+  expect_equal(nrow(mm39), 5)  # Zfy1 / Zfy2 dropped in 0.2.3
+  expect_equal(mm39$class, c("female", rep("male", 4)))
+  expect_equal(mm39$chrom, c("chrX", rep("chrY", 4)))
+  expect_false(any(mm39$start %in% c(796408, 2169408)))
   expect_true(all(mm39$end - mm39$start == 2001))
   expect_equal(mm10[mm10$chrom == "chrY", ], mm39[mm39$chrom == "chrY", ])  # chrY unchanged GRCm38 -> GRCm39
   expect_equal(mm10$start[1] - mm39$start[1], 956394)

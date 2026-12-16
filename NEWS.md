@@ -1,3 +1,15 @@
+# seq2sex 0.2.3
+
+* ATAC markers checked on 17 public CellxGene ATAC runs (14 human, 3 mouse; CS021 ATAC marker check). Details in
+  `inst/extdata/markers/README.md`.
+* human (`human_ATAC_hg38.bed`): the male side is now the promoters (TSS +/- 1 kb) of the 8 human RNA Y markers (ZFY,
+  RPS4Y1, USP9Y, DDX3Y, UTY, NLGN4Y, KDM5D, EIF1AY). Five chrY regions away from any promoter were dropped (0-19
+  fragments per million reference fragments in males; one had no fragments at all); DDX3Y was already in. Two weak
+  FIRRE regions (FIRRE_12, FIRRE_13) were dropped; the XIST promoter and 12 FIRRE regions stay. Lowest male ratio on
+  the check data 0.93 -> 4.1 (median 3.4 -> 19), highest female ratio 0.017; no wrong or ambiguous calls.
+* mouse (`mouse_ATAC_mm39.bed`, `mouse_ATAC_mm10.bed`): Zfy1 and Zfy2 promoters dropped (0.4 and 3.4 fragments per
+  million in males; testis-specific genes). Male side: Kdm5d, Eif2s3y, Uty, Ddx3y promoters.
+
 # seq2sex 0.2.2
 
 * rat: Ddx3y and Uty dropped from `rat_RNA.tsv` (male markers now Kdm5d and Eif2s3y). Rat data has no Xist, so calls
