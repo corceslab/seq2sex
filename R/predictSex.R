@@ -166,8 +166,8 @@
 #' @param min_total_signal **`"ATAC"`/`"RNA"` only**. Minimum total signal
 #'   to trust a score -- for `"ATAC"`, total fragments across
 #'   all female+male regions combined; for `"RNA"`, total counts across
-#'   every gene. Default 0 (off) -- the right value depends on your typical 
-#'   per-replicate depth (and, for ATAC, region sizes).
+#'   every gene. Defaults: ATAC 50 (fewer fragments are reported as
+#'   insufficient evidence rather than called); RNA 0 (off).
 #' @param min_female_markers_in_dataset,min_male_markers_in_dataset
 #'   **`"RNA"` only**. Minimum number of marker genes that must be 
 #'   *present as measured features* in `input` at all, regardless of expression 
@@ -370,7 +370,10 @@ predictSex <- function(input,
   if (is_signal_table) {
     if (is.null(min_cells) && modality == "RNA" && "n_cells" %in% names(input)) min_cells <- 10
   } else if (modality %in% c("ATAC", "RNA")) {
-    if (is.null(min_total_signal)) min_total_signal <- 0
+    # ATAC: 50 marker fragments (0.2.5, user's choice). With pseudocount 1 one male fragment and no female ones is
+    # ratio 2 ("M"), while an "F" needs >= 9 female fragments; low counts leave calls ambiguous by sampling alone, so
+    # such replicates are insufficient_evidence and "ambiguous" means conflicting signal at adequate depth
+    if (is.null(min_total_signal)) min_total_signal <- if (modality == "ATAC") 50 else 0
   }
   if (modality == "ATAC" && !is_signal_table) {
     if (is.null(min_markers_in_replicate)) min_markers_in_replicate <- 1

@@ -25,8 +25,10 @@
 #'   column. Left `NULL`, falls back to a column named `"reported_sex"` in
 #'   `cell_metadata` if one exists.
 #' @param min_total_signal minimum total fragments across all female+male
-#'   regions combined to trust a score. Default 0 (off) -- the right value 
-#'   depends on your typical per-replicate depth and region sizes.
+#'   regions combined to trust a score. Default 50: fewer fragments are
+#'   reported as insufficient evidence rather than called (with pseudocount 1
+#'   one male fragment would be "M", and low counts leave calls ambiguous by
+#'   sampling alone).
 #' @param min_markers_in_replicate minimum number of regions (male- and
 #'   female-associated combined, not split by class) detected in a given
 #'   replicate to trust its score. Default 1.
@@ -44,7 +46,7 @@ extractATAC <- function(frag_file,
                         barcode_labels = NULL,
                         replicate_labels = NULL,
                         reported_sex = NULL,
-                        min_total_signal = 0,
+                        min_total_signal = 50,
                         min_markers_in_replicate = 1) {
   # Organize cell metadata
   if (is.null(cell_metadata) && (!is.null(barcode_labels) || !is.null(replicate_labels))) {

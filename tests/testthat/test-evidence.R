@@ -80,3 +80,18 @@ test_that("ATAC evidence gating: min_markers_in_replicate fails when combined re
   expect_false(out$evidence_ok)
   expect_equal(out$n_total_regions_detected, 1)
 })
+
+test_that("ATAC depth gate defaults to 50 fragments (0.2.5): one male fragment is not a call", {
+  expect_equal(formals(extractATAC)$min_total_signal, 50)
+  counts <- data.frame(chrom = c("chrX", "chrY"), start = c(1L, 1L), end = c(100L, 100L),
+                       class = c("female", "male"), n_frags = c(0L, 1L))
+  out <- seq2sex:::.summariseATAC(counts, "s1", min_total_signal = formals(extractATAC)$min_total_signal,
+                                  min_markers_in_replicate = 1)
+  expect_false(out$evidence_ok)
+  counts$n_frags <- c(49L, 0L)
+  out <- seq2sex:::.summariseATAC(counts, "s2", min_total_signal = 50, min_markers_in_replicate = 1)
+  expect_false(out$evidence_ok)
+  counts$n_frags <- c(50L, 0L)
+  out <- seq2sex:::.summariseATAC(counts, "s3", min_total_signal = 50, min_markers_in_replicate = 1)
+  expect_true(out$evidence_ok)
+})

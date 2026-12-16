@@ -1,3 +1,14 @@
+# seq2sex 0.2.5
+
+* ATAC: `min_total_signal` now defaults to 50 marker fragments (`extractATAC()`, `predictSex()`; was 0, off).
+  Replicates under 50 fragments are `insufficient_evidence`, so "ambiguous" now means conflicting signal at adequate
+  depth rather than too few fragments. With pseudocount 1, one male fragment and no female ones gave ratio 2 and was
+  called "M" (a CellxGene tumour donor with 231 cells and 1 fragment), while an "F" needs at least 9 female
+  fragments. Using the male-region share of 358 labelled donors in 94 public ATAC runs, sampling alone leaves ~1.3%
+  of females ambiguous at 10 fragments, 0.2% at 20 and 0.1% at 50; at 50 the gate turns 4 correct calls
+  (15-47 fragments, 33-184 cells) into `insufficient_evidence`. RNA is
+  unchanged (0).
+
 # seq2sex 0.2.4
 
 * `extractATAC()` on a fragment file without a tabix index: the file is now streamed through `bedtools intersect -u`

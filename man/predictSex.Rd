@@ -189,8 +189,8 @@ instead. Default = \code{NULL}.}
 \item{min_total_signal}{\strong{\code{"ATAC"}/\code{"RNA"} only}. Minimum total signal
 to trust a score -- for \code{"ATAC"}, total fragments across
 all female+male regions combined; for \code{"RNA"}, total counts across
-every gene. Default 0 (off) -- the right value depends on your typical
-per-replicate depth (and, for ATAC, region sizes).}
+every gene. Defaults: ATAC 50 (fewer fragments are reported as
+insufficient evidence rather than called); RNA 0 (off).}
 
 \item{min_female_markers_in_dataset, min_male_markers_in_dataset}{\strong{\code{"RNA"} only}. Minimum number of marker genes that must be
 \emph{present as measured features} in \code{input} at all, regardless of expression
