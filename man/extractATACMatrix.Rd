@@ -95,18 +95,19 @@ calls still separate the sexes, mainly on the male signal. If the
 the tiles holding the female regions are missing from the matrix.
 
 \strong{Matrices without chrY.} Some pipelines remove chrY, so the male signal
-cannot be measured. For human data with the markers from
+cannot be measured. For human and mouse data with the markers from
 \code{getSexMarkers()}, a peak matrix without chrY features is then called from
-the female regions alone (the XIST promoter and FIRRE). Their counts depend
-on depth, so they are scaled to the counts on the whole of chr21:
-\code{female_signal} is the female-region count per million chr21 counts, and
-\code{male_signal} is 0. Two columns are added: \code{female_counts} (the raw count)
-and \code{reference_counts} (the chr21 count), and \code{absent_marker_class} is
-\code{"male"}. A replicate with fewer than 50,000 chr21 counts is
-\code{"insufficient_evidence"}. \code{predictSex()} then uses its own cutoffs (see
-\code{male_threshold} there). This is not done for tile matrices, where the
-female regions do not separate the sexes well, for other species, or with
-your own markers.
+the female regions alone (the XIST/Xist promoter and FIRRE/Firre). Their
+counts depend on depth, so they are scaled to the counts on a whole
+reference chromosome (human chr21, mouse chr19): \code{female_signal} is the
+female-region count per million reference counts, and \code{male_signal} is 0.
+Two columns are added: \code{female_counts} (the raw count) and
+\code{reference_counts} (the reference chromosome count), and
+\code{absent_marker_class} is \code{"male"}. A replicate with fewer than 50,000
+reference counts is \code{"insufficient_evidence"}. \code{predictSex()} then uses its
+own cutoffs (see \code{male_threshold} there). This is not done for tile
+matrices, where the female regions do not separate the sexes well, for
+other species, or with your own markers.
 
 \strong{Checks.} It stops when the features are not genomic regions (e.g. a
 gene activity matrix), when the matrix has no features on the chromosome

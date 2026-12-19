@@ -146,15 +146,18 @@ measured marker genes must expect at least 10 reads, otherwise the
 replicate is \code{"insufficient_evidence"}. This depth check replaces
 \code{min_markers_in_replicate}, which a replicate of the absent sex cannot
 pass.
-\item \strong{ATAC peak matrix without chrY} (human; see
+\item \strong{ATAC peak matrix without chrY} (human and mouse; see
 \code{extractATACMatrix()}): sex is called from \code{female_signal}, the
-female-region count per million chr21 counts. Females score about 20x
-higher than males. With 6 or more replicates that form a clear male and
-a clear female group, the cutoffs are set at each group's inner edge
-(\code{"chrX_only_two_groups"}); otherwise \code{"M"} below 1,500 and \code{"F"} from
-5,500 (\code{"chrX_only_default"}), with the replicates between them
-\code{"ambiguous"}. Cutoffs set from the data never call \code{"F"} below 1,500 or
-\code{"M"} from 5,500. The cutoffs are written as ratio thresholds, so
+female-region count per million counts on the reference chromosome
+(human chr21, mouse chr19). Females score about 20x higher than males.
+With 6 or more replicates that form a clear male and a clear female
+group, the cutoffs are set at each group's inner edge
+(\code{"chrX_only_two_groups"}); otherwise fixed cutoffs are used
+(\code{"chrX_only_default"}): human \code{"M"} below 1,500 and \code{"F"} from 5,500,
+mouse \code{"M"} below 200 and \code{"F"} from 1,000, with the replicates between
+them \code{"ambiguous"}. Cutoffs set from the data never fall outside the
+fixed ones (human: no \code{"F"} below 1,500 or \code{"M"} from 5,500). The
+mouse cutoffs rest on less data than the human ones. The cutoffs are written as ratio thresholds, so
 \code{ratio} and the plots stay consistent, and are given in
 \code{parameters$threshold_note}. Thresholds cannot be set by hand here, and
 matrices with and without chrY cannot be run in one batch. Calls from

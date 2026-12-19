@@ -105,3 +105,29 @@ test_that("a dense table without chrY gives the same chrX-only signal", {
   expect_equal(a$reference_counts, b$reference_counts)
   expect_equal(a$female_signal, b$female_signal)
 })
+
+test_that("a mouse peak matrix without chrY is called from chrX alone, against chr19", {
+  mm <- getSexMarkers("mouse", "ATAC", genome_build = "mm10")
+  expect_equal(sum(mm$class == "female"), 3)
+  fem <- mm[mm$class == "female", ]
+  set.seed(2)
+  st <- sort(sample(5e6:6e7, 300))
+  feats <- c(sprintf("chrX-%d-%d", fem$start + 10, fem$start + 400), sprintf("chr19-%d-%d", st, st + 500))
+  sex <- rep(c("F", "M"), each = 4)
+  donor <- rep(paste0("d", 1:8), each = 40)
+  m <- matrix(0, length(feats), length(donor), dimnames = list(feats, paste0("c", seq_along(donor))))
+  for (j in seq_along(donor)) {
+    m[3 + 1:300, j] <- stats::rpois(300, 15)
+    m[1:3, j] <- stats::rpois(3, if (sex[(j - 1) %/% 40 + 1] == "F") 3 else 0.1)
+  }
+  x <- Matrix::Matrix(m, sparse = TRUE)
+  r <- predictSex(x, modality = "ATAC", species = "mouse", genome_build = "mm10", replicate_labels = donor,
+                  verbose = FALSE)
+  expect_equal(r$results$predicted_sex, sex)
+  expect_equal(r$parameters$threshold_method, "chrX_only_two_groups")
+  # two replicates only: default mouse cutoffs (M below 200, F from 1,000)
+  r2 <- predictSex(x[, 1:80], modality = "ATAC", species = "mouse", genome_build = "mm10",
+                   replicate_labels = donor[1:80], verbose = FALSE)
+  s <- r2$results$female_signal
+  expect_equal(r2$results$predicted_sex, ifelse(s >= 1000, "F", ifelse(s < 200, "M", "ambiguous")))
+})

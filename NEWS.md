@@ -1,3 +1,14 @@
+# seq2sex 0.3.2
+
+* Mouse ATAC markers: two regions of the Firre lncRNA locus (open on the inactive X, like human FIRRE) join the Xist
+  promoter on the female side (`mouse_ATAC_mm39.bed`, `mouse_ATAC_mm10.bed`). The female signal is about 15x
+  stronger, so female calls are further from the thresholds and fewer low-depth females are `insufficient_evidence`.
+  Checked on mouse kidney ATAC (fragment files, 71 donors; a peak matrix, 5 samples): all calls unchanged and right.
+  Samples that mix cells of both sexes now lean female about as much as in human (a sample is called `"F"` with up
+  to about 13% male cells, `"M"` from about 43%); with Xist alone almost any male cells made a sample `"M"`.
+* Mouse ATAC peak matrices without chrY features are now also called from chrX alone, against chr19 (see
+  `extractATACMatrix()`), with wider default cutoffs than for human because there is less mouse data to set them on.
+
 # seq2sex 0.3.1
 
 * Human ATAC peak matrices without chrY features (removed by some pipelines) are now called from chrX alone instead

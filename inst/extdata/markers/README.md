@@ -62,7 +62,22 @@ Mouse (3 runs, one with donors of both sexes, 16 M / 16 F kidney):
 - All 71 donors called right. Zfy1 and Zfy2 promoters gave 0.4 and 3.4 per million in males (testis-specific genes)
   and were dropped; Eif2s3y 201, Uty 167, Ddx3y 149, Kdm5d 55, ~0 in females.
 - The Xist promoter alone separates the sexes (female 138 vs male 22 per million; highest female ratio 0.008). The
-  tile scan finds the mouse Firre and Dxz4 inactive-X elements too; not added (one study only).
+  tile scan finds the mouse Firre and Dxz4 inactive-X elements too; Firre was added in 0.3.2 (below).
+
+## Mouse Firre regions, added in 0.3.2
+
+Two 2 kb windows in the Firre lncRNA locus, open on the inactive X (the mouse counterpart of the human FIRRE
+regions): mm39 chrX:49,688,000-49,690,000 and chrX:49,700,000-49,702,000; mm10 the same windows mapped with the
+Ensembl GRCm39 -> GRCm38 assembly mapping (one block each, +911,123 bp).
+- Chosen from 1 kb tiles in the 0.2.3 tile scan (one study with both sexes, 16 F / 16 M kidney donors): female/male
+  16-20x in every donor. Checked on a second mouse kidney study (mm10 peak matrix, 2 F / 3 M samples, not used to
+  choose them): 24-39x female/male per region.
+- Two windows rather than all 14 strong Firre tiles: with all 14 the female signal outweighs the male signal so
+  much that a sample with a third of its cells male is still called female. With two, the balance is close to the
+  human set (a sample is called female with up to about 13% male cells, male from about 43%; human about 10% and
+  36%).
+- Calls in the 0.2.3 check runs (71 donors) are unchanged: highest female ratio 0.0017 (was 0.0082), lowest male
+  ratio 7.9 (was 8.8).
 
 ## Mouse ATAC markers (`mouse_ATAC_mm39.bed`, `mouse_ATAC_mm10.bed`), added in 0.2.0
 
@@ -89,9 +104,8 @@ Windows as added in 0.2.0 (Zfy1 and Zfy2 were dropped in 0.2.3):
 
 `Tsix` (female in `mouse_RNA.tsv`) is left out: its promoter is silent in
 somatic cells, and a female ATAC region should be open on the inactive X only
-(as the Xist promoter is). The human file also uses FIRRE regions; no mouse
-equivalent is shipped, so the female side rests on one region (a female needs
-about 9 Xist-promoter fragments for ratio <= 0.1 with pseudocount 1). Zfy1/Zfy2
+(as the Xist promoter is). Until 0.3.2 the female side rested on the Xist
+promoter alone; two Firre regions were then added (see below). Zfy1/Zfy2
 are mostly testis-expressed, but any fragment in a unique chrY window still
 comes from a male cell. Coordinates checked 2026-12-07: the mm10 windows all
 contain the gene's TSS in an independent GRCm38 annotation (Ensembl 80

@@ -130,15 +130,18 @@
 #'     replicate is `"insufficient_evidence"`. This depth check replaces
 #'     `min_markers_in_replicate`, which a replicate of the absent sex cannot
 #'     pass.
-#'     \item **ATAC peak matrix without chrY** (human; see
+#'     \item **ATAC peak matrix without chrY** (human and mouse; see
 #'     `extractATACMatrix()`): sex is called from `female_signal`, the
-#'     female-region count per million chr21 counts. Females score about 20x
-#'     higher than males. With 6 or more replicates that form a clear male and
-#'     a clear female group, the cutoffs are set at each group's inner edge
-#'     (`"chrX_only_two_groups"`); otherwise `"M"` below 1,500 and `"F"` from
-#'     5,500 (`"chrX_only_default"`), with the replicates between them
-#'     `"ambiguous"`. Cutoffs set from the data never call `"F"` below 1,500 or
-#'     `"M"` from 5,500. The cutoffs are written as ratio thresholds, so
+#'     female-region count per million counts on the reference chromosome
+#'     (human chr21, mouse chr19). Females score about 20x higher than males.
+#'     With 6 or more replicates that form a clear male and a clear female
+#'     group, the cutoffs are set at each group's inner edge
+#'     (`"chrX_only_two_groups"`); otherwise fixed cutoffs are used
+#'     (`"chrX_only_default"`): human `"M"` below 1,500 and `"F"` from 5,500,
+#'     mouse `"M"` below 200 and `"F"` from 1,000, with the replicates between
+#'     them `"ambiguous"`. Cutoffs set from the data never fall outside the
+#'     fixed ones (human: no `"F"` below 1,500 or `"M"` from 5,500). The
+#'     mouse cutoffs rest on less data than the human ones. The cutoffs are written as ratio thresholds, so
 #'     `ratio` and the plots stay consistent, and are given in
 #'     `parameters$threshold_note`. Thresholds cannot be set by hand here, and
 #'     matrices with and without chrY cannot be run in one batch. Calls from
@@ -582,7 +585,7 @@ predictSex <- function(input,
     calibration <- .applyAutoThresholds(results, auto_threshold, pseudocount,
                                         defaults[[modality]]$male, defaults[[modality]]$female,
                                         check_thresholds = !normalized,
-                                        check_direction = modality == "RNA")
+                                        check_direction = modality == "RNA", species = species)
     .warnDefaultsWithOwnMarkers(calibration, female_markers, male_markers)
     if (atac_matrix) .warnDefaultsWithMatrix(calibration)
     if (normalized) calibration <- .refuseDefaultThresholds(calibration, counts_type)
@@ -661,7 +664,7 @@ predictSex <- function(input,
   calibration <- .applyAutoThresholds(combined, auto_threshold, pseudocount,
                                       defaults[[modality]]$male, defaults[[modality]]$female,
                                       check_thresholds = !normalized,
-                                      check_direction = modality == "RNA")
+                                      check_direction = modality == "RNA", species = species)
   .warnDefaultsWithOwnMarkers(calibration, female_markers, male_markers)
   if (atac_matrix) .warnDefaultsWithMatrix(calibration)
   .reportThresholds(calibration, verbose)
@@ -1016,7 +1019,9 @@ predictSex <- function(input,
   if (startsWith(calibration$method, "chrX_only")) {
     # Ratio thresholds written back as cutoffs on female_signal (pseudocount 1)
     message(format(Sys.time(), "%Y-%m-%d %X"), " : The matrix has no chrY features, so sex is called from the ",
-            "female regions alone: female_signal is their count per million counts on chr21. Thresholds: ",
+            "female regions alone: female_signal is their count per million counts on ",
+            .CHRX_ONLY[[if (!is.null(calibration$species) && calibration$species %in% names(.CHRX_ONLY))
+              calibration$species else "human"]]$reference, ". Thresholds: ",
             if (calibration$method == "chrX_only_two_groups") "set from the male and female groups in the data"
             else "default cutoffs",
             " (male below ", signif(calibration$cutoffs[["male_below"]], 3),

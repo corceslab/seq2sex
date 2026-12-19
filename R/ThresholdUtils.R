@@ -326,7 +326,7 @@
 # chooses the thresholds, reclassifies with classifySex() (no re-extraction)
 # and recomputes sex_mismatch. Manual thresholds pass through unchanged.
 .applyAutoThresholds <- function(results, auto_threshold, pseudocount, default_male, default_female,
-                                 check_thresholds = TRUE, check_direction = FALSE) {
+                                 check_thresholds = TRUE, check_direction = FALSE, species = NULL) {
   chrX_only <- .isChrXOnly(results)
   if (!auto_threshold) {
     if (any(chrX_only)) {
@@ -366,7 +366,7 @@
     pseudocount <- 1
   }
   calibrated <- if (all(chrX_only) && length(chrX_only)) {
-    .chrXOnlyThresholds(results$female_signal[!calibration_exclude], pseudocount)
+    .chrXOnlyThresholds(results$female_signal[!calibration_exclude], pseudocount, species)
   } else if (class_absent && length(absent) == 1) {
     .singleClassThresholds(absent, pseudocount)
   } else if (class_absent) {
@@ -414,7 +414,7 @@
 
   list(results = results, male_threshold = calibrated$male_threshold,
        female_threshold = calibrated$female_threshold, method = calibrated$method,
-       note = calibrated$note, cutoffs = calibrated$cutoffs)
+       note = calibrated$note, cutoffs = calibrated$cutoffs, species = species)
 }
 
 # Single-class rule (one marker class absent from the data) ---------------------------
@@ -472,23 +472,28 @@
 # Call from chrX alone (ATAC matrix without chrY; see extractATACMatrix()) ---------------------------
 #
 # female_signal is the female-region count per million counts on the
-# reference chromosome. Defaults: "M" below 1,500, "F" from 5,500 (no wrong
-# calls in 499 validation donors; placenta males, which hold maternal cells,
-# reach 5,000). With 6+ replicates that form two clearly separate groups
-# (centres >= 2.5x apart and the distance >= 2x the summed spreads, the low
-# group centred below 1,500 and the high group above 3,000), the cutoffs are
-# set at each group's inner edge, as for the ratio, but never outside the
-# default ambiguous zone (no "F" below 1,500, no "M" from 5,500). Written as ratio thresholds, ratio = pc / (female_signal + pc), so
-# the ratio column and the plots stay consistent.
+# reference chromosome. Cutoffs per species are in .CHRX_ONLY
+# (extractATACMatrix.R). Human defaults: "M" below 1,500, "F" from 5,500 (no
+# wrong calls in 499 validation donors; placenta males, which hold maternal
+# cells, reach 5,000). Mouse: "M" below 200, "F" from 1,000 (peak matrix:
+# females ~2,000, males ~70, likely mixed samples 450-820). With 6+ replicates
+# that form two clearly separate groups (centres >= 2.5x apart and the
+# distance >= 2x the summed spreads, the low group centred below the male
+# cutoff and the high group above min_female_centre), the cutoffs are set at
+# each group's inner edge, as for the ratio, but never outside the default
+# ambiguous zone. Written as ratio thresholds, ratio = pc / (female_signal +
+# pc), so the ratio column and the plots stay consistent.
 .CHRX_GROUPS <- list(min_distance = 0.4, min_spread_ratio = 2, tol_min = 0.15, tol_spreads = 3,
-                     min_replicates = 6, offset = 100, min_female_centre = 3000)
+                     min_replicates = 6)
 
 .isChrXOnly <- function(results) {
   if (!all(c("reference_counts", "absent_marker_class") %in% names(results))) return(rep(FALSE, nrow(results)))
   !is.na(results$reference_counts) & results$absent_marker_class %in% "male"
 }
 
-.chrXOnlyThresholds <- function(score, pseudocount) {
+.chrXOnlyThresholds <- function(score, pseudocount, species = "human") {
+  if (is.null(species) || !species %in% names(.CHRX_ONLY)) species <- "human"
+  P <- .CHRX_ONLY[[species]]
   pc <- if (pseudocount > 0) pseudocount else 1
   as_ratio <- function(male_below, female_from, method, note) {
     list(male_threshold = pc / (male_below + pc), female_threshold = pc / (female_from + pc),
@@ -498,11 +503,11 @@
   }
   default_note <- "no chrY features; called from chrX alone with the default cutoffs"
   defaults <- function(why) {
-    as_ratio(.CHRX_ONLY$male_below, .CHRX_ONLY$female_from, "chrX_only_default", paste0(default_note, why))
+    as_ratio(P$male_below, P$female_from, "chrX_only_default", paste0(default_note, why))
   }
   score <- score[is.finite(score)]
   if (length(score) < .CHRX_GROUPS$min_replicates) return(defaults(""))
-  x <- log10(score + .CHRX_GROUPS$offset)
+  x <- log10(score + P$offset)
   xs <- sort(x)
   n <- length(xs)
   i <- seq_len(n - 1)
@@ -513,9 +518,9 @@
   cl <- stats::median(low); ch <- stats::median(high)
   sl <- .groupSpread(low); sh <- .groupSpread(high)
   dist <- ch - cl
-  back <- function(v) 10^v - .CHRX_GROUPS$offset
+  back <- function(v) 10^v - P$offset
   separate <- dist >= .CHRX_GROUPS$min_distance && dist >= .CHRX_GROUPS$min_spread_ratio * (sl + sh)
-  named <- back(cl) < .CHRX_ONLY$male_below && back(ch) > .CHRX_GROUPS$min_female_centre
+  named <- back(cl) < P$male_below && back(ch) > P$min_female_centre
   if (!separate || !named) return(defaults(" (the replicates do not form a clear male and a clear female group)"))
   tol <- function(sp) max(.CHRX_GROUPS$tol_min, .CHRX_GROUPS$tol_spreads * sp)
   m <- cl + tol(sl); f <- ch - tol(sh)
@@ -525,6 +530,6 @@
   }
   # Never more permissive than the default ambiguous zone allows: no "F"
   # below the default male cutoff, no "M" above the default female cutoff
-  as_ratio(min(back(m), .CHRX_ONLY$female_from), max(back(f), .CHRX_ONLY$male_below), "chrX_only_two_groups",
+  as_ratio(min(back(m), P$female_from), max(back(f), P$male_below), "chrX_only_two_groups",
            "no chrY features; called from chrX alone, with cutoffs set from the male and female groups in the data")
 }

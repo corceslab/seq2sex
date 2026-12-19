@@ -69,18 +69,19 @@
 #' the tiles holding the female regions are missing from the matrix.
 #'
 #' **Matrices without chrY.** Some pipelines remove chrY, so the male signal
-#' cannot be measured. For human data with the markers from
+#' cannot be measured. For human and mouse data with the markers from
 #' `getSexMarkers()`, a peak matrix without chrY features is then called from
-#' the female regions alone (the XIST promoter and FIRRE). Their counts depend
-#' on depth, so they are scaled to the counts on the whole of chr21:
-#' `female_signal` is the female-region count per million chr21 counts, and
-#' `male_signal` is 0. Two columns are added: `female_counts` (the raw count)
-#' and `reference_counts` (the chr21 count), and `absent_marker_class` is
-#' `"male"`. A replicate with fewer than 50,000 chr21 counts is
-#' `"insufficient_evidence"`. `predictSex()` then uses its own cutoffs (see
-#' `male_threshold` there). This is not done for tile matrices, where the
-#' female regions do not separate the sexes well, for other species, or with
-#' your own markers.
+#' the female regions alone (the XIST/Xist promoter and FIRRE/Firre). Their
+#' counts depend on depth, so they are scaled to the counts on a whole
+#' reference chromosome (human chr21, mouse chr19): `female_signal` is the
+#' female-region count per million reference counts, and `male_signal` is 0.
+#' Two columns are added: `female_counts` (the raw count) and
+#' `reference_counts` (the reference chromosome count), and
+#' `absent_marker_class` is `"male"`. A replicate with fewer than 50,000
+#' reference counts is `"insufficient_evidence"`. `predictSex()` then uses its
+#' own cutoffs (see `male_threshold` there). This is not done for tile
+#' matrices, where the female regions do not separate the sexes well, for
+#' other species, or with your own markers.
 #'
 #' **Checks.** It stops when the features are not genomic regions (e.g. a
 #' gene activity matrix), when the matrix has no features on the chromosome
@@ -244,7 +245,7 @@ extractATACMatrix <- function(object,
         " (chrY is often removed during processing)"
       } else {
         paste0(" (chrY is often removed during processing). A call from chrX alone is only possible for ",
-               "human data with the shipped markers")
+               "human or mouse data with the shipped markers")
       }
       stop("The matrix has no features on chr", paste(chr, collapse = "/chr"), ", so the ", cl,
            " marker signal cannot be measured", why, ". Sex cannot be called from this matrix.", call. = FALSE)
@@ -261,24 +262,36 @@ extractATACMatrix <- function(object,
 
 # Call from chrX alone ---------------------------
 #
-# A matrix without chrY features cannot give a male signal. For human data
-# with the shipped markers, sex is then called from the female regions alone
-# (XIST promoter, FIRRE), scaled to the counts on the whole of chr21:
-# female_signal = female-region counts per million chr21 counts. Females
-# score about 20x higher than males in peak matrices (validated on 524
-# donors). Tile matrices do not separate this way and are refused.
+# A matrix without chrY features cannot give a male signal. For human and
+# mouse data with the shipped markers, sex is then called from the female
+# regions alone (XIST/Xist promoter, FIRRE/Firre), scaled to the counts on a
+# whole small autosome (human chr21, mouse chr19): female_signal =
+# female-region counts per million reference counts. Peak matrices: human
+# females about 20x males (524 donors with reported sex); mouse 2,000 vs 70
+# (one kidney dataset, 2 F / 3 M samples), so the mouse cutoffs are set wide.
+# Tile matrices do not separate this way and are refused.
+#   min_reference_counts: fewer reference counts -> insufficient_evidence
+#   male_below / female_from: default cutoffs on female_signal
+#   min_female_centre, offset: two-group calibration (ThresholdUtils.R)
 .CHRX_ONLY <- list(
-  reference = list(human = "chr21"),
-  min_reference_counts = 50000, # fewer chr21 counts: insufficient_evidence
-  male_below = 1500,            # default cutoffs on female_signal
-  female_from = 5500
+  human = list(reference = "chr21", min_reference_counts = 50000, male_below = 1500, female_from = 5500,
+               min_female_centre = 3000, offset = 100),
+  mouse = list(reference = "chr19", min_reference_counts = 50000, male_below = 200, female_from = 1000,
+               min_female_centre = 500, offset = 10)
 )
+
+# Species whose reference chromosome is in the markers (from getSexMarkers())
+.chrXOnlySpecies <- function(markers) {
+  ref <- .plainChrom(markers$chrom[markers$class == "reference"][1])
+  hit <- names(.CHRX_ONLY)[vapply(.CHRX_ONLY, function(p) .plainChrom(p$reference) == ref, logical(1))]
+  if (!is.null(attr(markers, "species")) && attr(markers, "species") %in% hit) attr(markers, "species") else hit[1]
+}
 
 # Adds a "reference" row (the whole reference chromosome) to the shipped
 # markers of a supported species; other markers are returned unchanged
 .withChrXOnlyReference <- function(markers) {
   species <- attr(markers, "species")
-  chrom <- if (!is.null(species)) .CHRX_ONLY$reference[[species]] else NULL
+  chrom <- if (!is.null(species) && species %in% names(.CHRX_ONLY)) .CHRX_ONLY[[species]]$reference else NULL
   if (is.null(chrom) || "reference" %in% markers$class) return(markers)
   ref <- markers[1, , drop = FALSE]
   ref[1, ] <- NA
@@ -309,7 +322,7 @@ extractATACMatrix <- function(object,
     n_total_regions_detected = as.integer(n_female),
     female_counts = female_counts,
     reference_counts = reference_counts,
-    evidence_ok = reference_counts >= .CHRX_ONLY$min_reference_counts,
+    evidence_ok = reference_counts >= .CHRX_ONLY[[.chrXOnlySpecies(markers)]]$min_reference_counts,
     absent_marker_class = "male"
   )
 }
