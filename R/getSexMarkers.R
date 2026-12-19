@@ -70,7 +70,10 @@ getSexMarkers <- function(species = c("human", "mouse", "chimp", "macaque",
     bed <- utils::read.delim(path, header = FALSE,
                               col.names = c("chrom", "start", "end", "class"),
                               colClasses = c("character", "integer", "integer", "character"))
-    tibble::as_tibble(bed)
+    out <- tibble::as_tibble(bed)
+    # Read by extractATACMatrix() for a call from chrX alone (matrices without chrY)
+    attr(out, "species") <- species
+    out
   } else {
     m <- tibble::as_tibble(utils::read.delim(path, colClasses = "character", na.strings = ""))
     if ("aliases" %in% names(m)) m$aliases[is.na(m$aliases)] <- NA_character_

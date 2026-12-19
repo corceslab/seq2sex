@@ -146,6 +146,21 @@ measured marker genes must expect at least 10 reads, otherwise the
 replicate is \code{"insufficient_evidence"}. This depth check replaces
 \code{min_markers_in_replicate}, which a replicate of the absent sex cannot
 pass.
+\item \strong{ATAC peak matrix without chrY} (human; see
+\code{extractATACMatrix()}): sex is called from \code{female_signal}, the
+female-region count per million chr21 counts. Females score about 20x
+higher than males. With 6 or more replicates that form a clear male and
+a clear female group, the cutoffs are set at each group's inner edge
+(\code{"chrX_only_two_groups"}); otherwise \code{"M"} below 1,500 and \code{"F"} from
+5,500 (\code{"chrX_only_default"}), with the replicates between them
+\code{"ambiguous"}. Cutoffs set from the data never call \code{"F"} below 1,500 or
+\code{"M"} from 5,500. The cutoffs are written as ratio thresholds, so
+\code{ratio} and the plots stay consistent, and are given in
+\code{parameters$threshold_note}. Thresholds cannot be set by hand here, and
+matrices with and without chrY cannot be run in one batch. Calls from
+chrX alone are less certain than calls with chrY: tissues that hold
+cells of both sexes (e.g. placenta, which holds maternal cells) can make
+a male look female.
 }
 Thresholds set from the data or the reported sex (not checked for
 normalized input) give a warning if either is more than 10x from its
@@ -154,7 +169,8 @@ zone (male / female threshold) is wider than 100x. An invalid pair (male <= fema
 positive) is replaced by the defaults, with a warning. The method used is
 recorded in \code{parameters$threshold_method} (\code{"manual"},
 \code{"two_groups"}, \code{"reported_sex_calibration"}, \code{"one_group_reported"},
-\code{"default"}, \code{"single_class_default"} or \code{"uncalibrated"}), the values in
+\code{"default"}, \code{"single_class_default"}, \code{"chrX_only_two_groups"},
+\code{"chrX_only_default"} or \code{"uncalibrated"}), the values in
 \code{parameters$male_threshold} and \code{parameters$female_threshold}, and the
 reason for the choice, or a warning about unusual thresholds, in
 \code{parameters$threshold_note} (\code{NA} when nothing needs saying).}

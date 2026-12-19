@@ -130,6 +130,21 @@
 #'     replicate is `"insufficient_evidence"`. This depth check replaces
 #'     `min_markers_in_replicate`, which a replicate of the absent sex cannot
 #'     pass.
+#'     \item **ATAC peak matrix without chrY** (human; see
+#'     `extractATACMatrix()`): sex is called from `female_signal`, the
+#'     female-region count per million chr21 counts. Females score about 20x
+#'     higher than males. With 6 or more replicates that form a clear male and
+#'     a clear female group, the cutoffs are set at each group's inner edge
+#'     (`"chrX_only_two_groups"`); otherwise `"M"` below 1,500 and `"F"` from
+#'     5,500 (`"chrX_only_default"`), with the replicates between them
+#'     `"ambiguous"`. Cutoffs set from the data never call `"F"` below 1,500 or
+#'     `"M"` from 5,500. The cutoffs are written as ratio thresholds, so
+#'     `ratio` and the plots stay consistent, and are given in
+#'     `parameters$threshold_note`. Thresholds cannot be set by hand here, and
+#'     matrices with and without chrY cannot be run in one batch. Calls from
+#'     chrX alone are less certain than calls with chrY: tissues that hold
+#'     cells of both sexes (e.g. placenta, which holds maternal cells) can make
+#'     a male look female.
 #'   }
 #'   Thresholds set from the data or the reported sex (not checked for
 #'   normalized input) give a warning if either is more than 10x from its
@@ -138,7 +153,8 @@
 #'   positive) is replaced by the defaults, with a warning. The method used is
 #'   recorded in `parameters$threshold_method` (`"manual"`,
 #'   `"two_groups"`, `"reported_sex_calibration"`, `"one_group_reported"`,
-#'   `"default"`, `"single_class_default"` or `"uncalibrated"`), the values in
+#'   `"default"`, `"single_class_default"`, `"chrX_only_two_groups"`,
+#'   `"chrX_only_default"` or `"uncalibrated"`), the values in
 #'   `parameters$male_threshold` and `parameters$female_threshold`, and the
 #'   reason for the choice, or a warning about unusual thresholds, in
 #'   `parameters$threshold_note` (`NA` when nothing needs saying).
@@ -997,6 +1013,16 @@ predictSex <- function(input,
 # without thresholds, which already has its own warning.
 .reportThresholds <- function(calibration, verbose) {
   if (!verbose || calibration$method %in% c("manual", "uncalibrated")) return(invisible(NULL))
+  if (startsWith(calibration$method, "chrX_only")) {
+    # Ratio thresholds written back as cutoffs on female_signal (pseudocount 1)
+    message(format(Sys.time(), "%Y-%m-%d %X"), " : The matrix has no chrY features, so sex is called from the ",
+            "female regions alone: female_signal is their count per million counts on chr21. Thresholds: ",
+            if (calibration$method == "chrX_only_two_groups") "set from the male and female groups in the data"
+            else "default cutoffs",
+            " (male below ", signif(calibration$cutoffs[["male_below"]], 3),
+            ", female from ", signif(calibration$cutoffs[["female_from"]], 3), ").")
+    return(invisible(NULL))
+  }
   how <- if (!is.na(calibration$note)) {
     calibration$note
   } else {

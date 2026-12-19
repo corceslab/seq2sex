@@ -1,3 +1,12 @@
+# seq2sex 0.3.1
+
+* Human ATAC peak matrices without chrY features (removed by some pipelines) are now called from chrX alone instead
+  of being refused: the counts in the XIST promoter and FIRRE regions, per million counts on chr21. Thresholds are set
+  from the data when the replicates form a clear male and a clear female group, and otherwise use fixed cutoffs with
+  a wide ambiguous zone; replicates with fewer than 50,000 chr21 counts are `insufficient_evidence`. Checked against
+  reported sex for 524 donors from peak matrices (hg38 and hg19): no wrong calls, 6 ambiguous. Tile matrices without
+  chrY are still refused. See `extractATACMatrix()` and `male_threshold` in `predictSex()`.
+
 # seq2sex 0.3.0
 
 * More input types, so sex can be checked at more stages of an analysis:

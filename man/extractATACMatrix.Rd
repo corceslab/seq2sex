@@ -85,11 +85,25 @@ binary (a cell has signal in a tile or not), so their signal is the number
 of cells. \code{predictSex()} therefore sets the thresholds from the data where
 it can, and warns when it has to use the default thresholds.
 
+\strong{Matrices without chrY.} Some pipelines remove chrY, so the male signal
+cannot be measured. For human data with the markers from
+\code{getSexMarkers()}, a peak matrix without chrY features is then called from
+the female regions alone (the XIST promoter and FIRRE). Their counts depend
+on depth, so they are scaled to the counts on the whole of chr21:
+\code{female_signal} is the female-region count per million chr21 counts, and
+\code{male_signal} is 0. Two columns are added: \code{female_counts} (the raw count)
+and \code{reference_counts} (the chr21 count), and \code{absent_marker_class} is
+\code{"male"}. A replicate with fewer than 50,000 chr21 counts is
+\code{"insufficient_evidence"}. \code{predictSex()} then uses its own cutoffs (see
+\code{male_threshold} there). This is not done for tile matrices, where the
+female regions do not separate the sexes well, for other species, or with
+your own markers.
+
 \strong{Checks.} It stops when the features are not genomic regions (e.g. a
 gene activity matrix), when the matrix has no features on the chromosome
-of one marker class (male signal cannot be measured without chrY
-features, which some pipelines remove), and when the values are not whole
-numbers (normalized data; give the raw counts).
+of one marker class and no call from chrX alone is possible (see above),
+and when the values are not whole numbers (normalized data; give the raw
+counts).
 
 Only the rows that overlap a marker region are read into memory, so large
 files are read in one pass without loading the whole matrix.

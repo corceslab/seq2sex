@@ -59,11 +59,25 @@
 #' of cells. `predictSex()` therefore sets the thresholds from the data where
 #' it can, and warns when it has to use the default thresholds.
 #'
+#' **Matrices without chrY.** Some pipelines remove chrY, so the male signal
+#' cannot be measured. For human data with the markers from
+#' `getSexMarkers()`, a peak matrix without chrY features is then called from
+#' the female regions alone (the XIST promoter and FIRRE). Their counts depend
+#' on depth, so they are scaled to the counts on the whole of chr21:
+#' `female_signal` is the female-region count per million chr21 counts, and
+#' `male_signal` is 0. Two columns are added: `female_counts` (the raw count)
+#' and `reference_counts` (the chr21 count), and `absent_marker_class` is
+#' `"male"`. A replicate with fewer than 50,000 chr21 counts is
+#' `"insufficient_evidence"`. `predictSex()` then uses its own cutoffs (see
+#' `male_threshold` there). This is not done for tile matrices, where the
+#' female regions do not separate the sexes well, for other species, or with
+#' your own markers.
+#'
 #' **Checks.** It stops when the features are not genomic regions (e.g. a
 #' gene activity matrix), when the matrix has no features on the chromosome
-#' of one marker class (male signal cannot be measured without chrY
-#' features, which some pipelines remove), and when the values are not whole
-#' numbers (normalized data; give the raw counts).
+#' of one marker class and no call from chrX alone is possible (see above),
+#' and when the values are not whole numbers (normalized data; give the raw
+#' counts).
 #'
 #' Only the rows that overlap a marker region are read into memory, so large
 #' files are read in one pass without loading the whole matrix.
@@ -85,9 +99,12 @@ extractATACMatrix <- function(object,
                               use_assay = NULL,
                               min_total_signal = 50,
                               min_markers_in_replicate = 1) {
+  # The reference chromosome is read too, for a call from chrX alone when the
+  # matrix has no chrY features
+  read_markers <- .withChrXOnlyReference(markers)
   if (is.character(object)) {
     if (length(object) != 1) stop("Give one matrix file or folder at a time.", call. = FALSE)
-    rd <- .readATACMatrixFile(object, markers, use_assay)
+    rd <- .readATACMatrixFile(object, read_markers, use_assay)
     name <- .sampleNameFromPath(object)
     meta <- .matrixCellMetadata(rd$cells, cell_metadata, barcode_labels)
     if (is.null(cell_metadata)) {
@@ -100,7 +117,7 @@ extractATACMatrix <- function(object,
     }
     default <- rep(name, length(rd$cells))
   } else {
-    rd <- .readATACMatrixObject(object, markers, use_assay)
+    rd <- .readATACMatrixObject(object, read_markers, use_assay)
     meta <- rd$meta
     default <- if (methods::is(object, "Seurat") || methods::is(object, "SingleCellExperiment")) {
       rep("all_cells", length(rd$cells))
@@ -108,12 +125,17 @@ extractATACMatrix <- function(object,
       rd$cells
     }
   }
-  .checkMatrixFeatures(rd, markers)
+  chrX_only <- .checkMatrixFeatures(rd, read_markers)
   cells <- .cellTable(rd$cells, meta, replicate_labels, reported_sex, default)
   keep <- match(cells$cell, rd$cells)
   region_counts <- rd$A %*% rd$counts[, keep, drop = FALSE]
-  result <- .summariseRegionCounts(region_counts, markers, cells$replicate, min_total_signal,
-                                   min_markers_in_replicate)
+  is_ref <- read_markers$class == "reference"
+  result <- if (chrX_only) {
+    .summariseChrXOnly(region_counts, read_markers, cells$replicate)
+  } else {
+    .summariseRegionCounts(region_counts[!is_ref, , drop = FALSE], read_markers[!is_ref, , drop = FALSE],
+                           cells$replicate, min_total_signal, min_markers_in_replicate)
+  }
   if ("reported_sex" %in% names(cells)) {
     result$reported_sex <- .collapsePerCellToReplicate(cells$reported_sex, cells$replicate, result$replicate)
   }
@@ -181,7 +203,9 @@ extractATACMatrix <- function(object,
 # cells, sparse), the cell names, and facts about all features for the checks
 .matrixResult <- function(coords_all, keep, counts, cells, markers, meta = NULL) {
   coords <- coords_all[keep, , drop = FALSE]
-  list(coords = coords, counts = counts, cells = cells, meta = meta,
+  ref <- markers[markers$class == "reference", , drop = FALSE]
+  tiles <- if (nrow(ref)) .looksLikeTiles(coords[.overlapsMarkers(coords, ref), , drop = FALSE]) else NA
+  list(coords = coords, counts = counts, cells = cells, meta = meta, tiles = tiles,
        A = .markerFeatureMatrix(coords, markers),
        n_features = nrow(coords_all), n_parsed = sum(!is.na(coords_all$chrom)),
        chroms = unique(stats::na.omit(coords_all$chrom)),
@@ -195,12 +219,26 @@ extractATACMatrix <- function(object,
          " parse as chrom-start-end", if (nzchar(rd$example)) paste0("; e.g. '", rd$example, "'"),
          "). A peak or tile matrix is needed; a gene activity matrix cannot be used here.", call. = FALSE)
   }
+  chrX_only <- FALSE
   for (cl in c("female", "male")) {
     chr <- unique(.plainChrom(markers$chrom[markers$class == cl]))
     if (length(chr) && !any(chr %in% rd$chroms)) {
+      ref <- markers[markers$class == "reference", , drop = FALSE]
+      if (cl == "male" && nrow(ref) && .plainChrom(ref$chrom[1]) %in% rd$chroms && !isTRUE(rd$tiles)) {
+        chrX_only <- TRUE
+        next
+      }
+      why <- if (cl != "male") "" else if (isTRUE(rd$tiles)) {
+        paste0(" (chrY is often removed during processing). A call from chrX alone is only possible from a ",
+               "peak matrix, not a tile matrix")
+      } else if (nrow(ref)) {
+        " (chrY is often removed during processing)"
+      } else {
+        paste0(" (chrY is often removed during processing). A call from chrX alone is only possible for ",
+               "human data with the shipped markers")
+      }
       stop("The matrix has no features on chr", paste(chr, collapse = "/chr"), ", so the ", cl,
-           " marker signal cannot be measured", if (cl == "male") " (chrY is often removed during processing)",
-           ". Sex cannot be called from this matrix.", call. = FALSE)
+           " marker signal cannot be measured", why, ". Sex cannot be called from this matrix.", call. = FALSE)
     }
   }
   v <- if (methods::is(rd$counts, "sparseMatrix")) rd$counts@x else as.numeric(rd$counts)
@@ -209,7 +247,74 @@ extractATACMatrix <- function(object,
     stop("The matrix values are not whole numbers, so they look normalized. Give the raw counts.",
          call. = FALSE)
   }
-  invisible(NULL)
+  chrX_only
+}
+
+# Call from chrX alone ---------------------------
+#
+# A matrix without chrY features cannot give a male signal. For human data
+# with the shipped markers, sex is then called from the female regions alone
+# (XIST promoter, FIRRE), scaled to the counts on the whole of chr21:
+# female_signal = female-region counts per million chr21 counts. Females
+# score about 20x higher than males in peak matrices (validated on 524
+# donors). Tile matrices do not separate this way and are refused.
+.CHRX_ONLY <- list(
+  reference = list(human = "chr21"),
+  min_reference_counts = 50000, # fewer chr21 counts: insufficient_evidence
+  male_below = 1500,            # default cutoffs on female_signal
+  female_from = 5500
+)
+
+# Adds a "reference" row (the whole reference chromosome) to the shipped
+# markers of a supported species; other markers are returned unchanged
+.withChrXOnlyReference <- function(markers) {
+  species <- attr(markers, "species")
+  chrom <- if (!is.null(species)) .CHRX_ONLY$reference[[species]] else NULL
+  if (is.null(chrom) || "reference" %in% markers$class) return(markers)
+  ref <- markers[1, , drop = FALSE]
+  ref[1, ] <- NA
+  ref$chrom <- chrom; ref$start <- 0; ref$end <- 1e10; ref$class <- "reference"
+  out <- rbind(markers, ref)
+  attr(out, "species") <- species
+  out
+}
+
+# One row per replicate, in the form of .summariseATAC(), with the male
+# class marked absent and female_signal scaled to the reference chromosome
+.summariseChrXOnly <- function(mat, markers, reps) {
+  levels <- unique(reps)
+  ind <- Matrix::sparseMatrix(i = seq_along(reps), j = match(reps, levels), x = 1,
+                              dims = c(length(reps), length(levels)))
+  pb <- as.matrix(mat %*% ind)
+  fem <- markers$class == "female"
+  female_counts <- colSums(pb[fem, , drop = FALSE])
+  reference_counts <- pb[markers$class == "reference", ]
+  n_female <- colSums(pb[fem, , drop = FALSE] > 0)
+  tibble::tibble(
+    replicate = levels,
+    male_signal = 0,
+    female_signal = ifelse(reference_counts > 0, 1e6 * female_counts / reference_counts, NA_real_),
+    total_signal = female_counts,
+    n_female_regions_detected = as.integer(n_female),
+    n_male_regions_detected = 0L,
+    n_total_regions_detected = as.integer(n_female),
+    female_counts = female_counts,
+    reference_counts = reference_counts,
+    evidence_ok = reference_counts >= .CHRX_ONLY$min_reference_counts,
+    absent_marker_class = "male"
+  )
+}
+
+# Genome tiles: features laid on a grid, so the gaps between consecutive
+# starts are whole multiples of one step. Peaks, even fixed-width ones, are not.
+.looksLikeTiles <- function(coords) {
+  if (is.null(coords) || nrow(coords) < 20) return(FALSE)
+  st <- sort(unique(coords$start))
+  gaps <- diff(st)
+  if (length(gaps) < 10) return(FALSE)
+  tab <- table(gaps)
+  step <- as.numeric(names(tab)[which.max(tab)])
+  step > 0 && mean(gaps %% step == 0) > 0.9
 }
 
 # In-memory objects ---------------------------
@@ -419,6 +524,15 @@ extractATACMatrix <- function(object,
   header <- gsub('"', "", strsplit(readLines(con, n = 1), sep, fixed = TRUE)[[1]])
   n_total <- 0; n_parsed <- 0; chroms <- character(0); example <- ""
   kept_coords <- list(); kept_rows <- list()
+  n_cells <- length(header) - 1
+  # Reference-chromosome rows (call from chrX alone) are summed as they are
+  # read, so they are not all held in memory
+  ref <- markers[markers$class == "reference", , drop = FALSE]
+  regions <- markers[markers$class != "reference", , drop = FALSE]
+  ref_sum <- numeric(n_cells); ref_coords <- list()
+  parse_rows <- function(rows) {
+    t(vapply(strsplit(rows, sep, fixed = TRUE), function(v) suppressWarnings(as.numeric(v[-1])), numeric(n_cells)))
+  }
   repeat {
     lines <- readLines(con, n = 20000)
     if (length(lines) == 0) break
@@ -428,24 +542,46 @@ extractATACMatrix <- function(object,
     n_total <- n_total + length(lines)
     n_parsed <- n_parsed + sum(!is.na(co$chrom))
     chroms <- union(chroms, unique(stats::na.omit(co$chrom)))
-    k <- .overlapsMarkers(co, markers)
+    k <- .overlapsMarkers(co, regions)
     if (any(k)) {
       kept_coords[[length(kept_coords) + 1]] <- co[k, , drop = FALSE]
       kept_rows[[length(kept_rows) + 1]] <- lines[k]
+    }
+    if (nrow(ref)) {
+      kr <- .overlapsMarkers(co, ref) & !k
+      if (any(kr)) {
+        v <- parse_rows(lines[kr])
+        if (n_cells == 1) v <- matrix(v, ncol = 1)
+        ref_sum <- ref_sum + colSums(v, na.rm = TRUE)
+        ref_coords[[length(ref_coords) + 1]] <- co[kr, , drop = FALSE]
+      }
     }
   }
   coords <- do.call(rbind, kept_coords)
   if (is.null(coords)) coords <- data.frame(chrom = character(0), start = numeric(0), end = numeric(0))
   rows <- unlist(kept_rows)
-  n_cells <- length(header) - 1
-  vals <- if (length(rows)) {
-    t(vapply(strsplit(rows, sep, fixed = TRUE), function(v) suppressWarnings(as.numeric(v[-1])), numeric(n_cells)))
-  } else matrix(numeric(0), 0, n_cells)
+  vals <- if (length(rows)) parse_rows(rows) else matrix(numeric(0), 0, n_cells)
   if (n_cells == 1) vals <- matrix(vals, ncol = 1)
+  ref_coords <- do.call(rbind, ref_coords)
+  tiles <- if (nrow(ref)) .looksLikeTiles(ref_coords) else NA
+  if (!is.null(ref_coords)) {
+    # One row holding the reference-chromosome sum
+    coords <- rbind(coords, data.frame(chrom = ref_coords$chrom[1], start = min(ref_coords$start),
+                                       end = max(ref_coords$end), stringsAsFactors = FALSE))
+    vals <- rbind(vals, ref_sum)
+  }
   counts <- Matrix::Matrix(vals, sparse = TRUE)
-  rd <- list(coords = coords, counts = counts, cells = header[-1], meta = NULL,
-             A = .markerFeatureMatrix(coords, markers), n_features = n_total, n_parsed = n_parsed,
-             chroms = chroms, example = example)
+  # Each row counts once: marker rows for the marker regions, the summed row
+  # for the reference
+  A <- .markerFeatureMatrix(coords, markers)
+  if (!is.null(ref_coords) && nrow(ref)) {
+    n <- nrow(coords)
+    A[markers$class == "reference", ] <- 0
+    A[markers$class != "reference", n] <- 0
+    A[which(markers$class == "reference"), n] <- 1
+  }
+  rd <- list(coords = coords, counts = counts, cells = header[-1], meta = NULL, A = A,
+             n_features = n_total, n_parsed = n_parsed, chroms = chroms, example = example, tiles = tiles)
   rd
 }
 
