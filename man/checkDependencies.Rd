@@ -2,17 +2,17 @@
 % Please edit documentation in R/checkDependencies.R
 \name{checkDependencies}
 \alias{checkDependencies}
-\title{Check that required external command-line tools are on PATH}
+\title{Check that the external command-line tools are on PATH}
 \usage{
-checkDependencies(modality = c("ATAC", "WGS"))
+checkDependencies(modality = c("ATAC", "WGS", "RNA"))
 }
 \arguments{
-\item{modality}{one of \code{"ATAC"}, \code{"WGS"}.}
+\item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"} (BAM input).}
 }
 \value{
 invisibly \code{TRUE} if all required tools are found; errors otherwise.
 }
 \description{
-ATAC and WGS extraction shell out to bedtools/tabix/samtools. This gives an
-error when a tool is missing.
+ATAC extraction calls \code{bedtools} and \code{tabix}; WGS extraction and RNA
+extraction from BAM files call \code{samtools}. Stops with install hints if a tool is missing.
 }

@@ -2,95 +2,265 @@
 # Automatic threshold calibration for predictSex()
 # ---------------------------------------------------------------------------
 #
-# Tried in order, each falling through to the next if it doesn't have
-# enough real evidence to calibrate from:
-#   1. Reported-sex calibration: if there's a real mix of known-M and
-#      known-F replicates, grid-search thresholds that minimize
-#      disagreement with them.
-#   2. If reported_sex is usable and every known replicate is the SAME
-#      sex, that's trusted directly -- falls straight to the modality
-#      default rather than letting the next tier search the signal
-#      distribution's shape for a second mode that ground truth already
-#      rules out.
-#   3. Valley-finding: if reported_sex isn't usable at all (absent, or
-#      not covered by tiers 1-2), look for genuine bimodality in
-#      log10(ratio) and set thresholds around the valley between the
-#      two modes.
-#   4. Modality default: if nothing above finds enough real signal to
-#      calibrate from (too few replicates, or a unimodal distribution),
-#      fall back to the same fixed default predictSex() has always used.
+# Works on log10(ratio), where males and females usually sit about 1,000x
+# apart. Tried in order:
+#   1. Two groups (6+ replicates). Split all replicates (labelled or not; "mixed" left out)
+#      into a low and a high group (the split with the smallest within-group
+#      spread). They count as two groups when their centres are >= 10x apart
+#      and the distance is >= 2x the summed spreads. The high group is male
+#      (the ratio is male / female), once a naming check passes: for RNA, the
+#      low group must have >= 10x the female signal and the high group >= 10x
+#      the male signal (scale-free); otherwise the group centres must lie
+#      within 10x of the default thresholds. Reported sex can stand in for a
+#      failed check (more than half agreeing, with at least one reported M in
+#      the high group and one reported F in the low); it never vetoes the groups:
+#      disagreeing replicates are mismatches, with a warning when over 25%. Thresholds sit at each group's
+#      inner edge, so replicates between the groups are ambiguous.
+#   2. Fit to reported sex: with no two groups (or under 6 replicates) but at least 2 replicates
+#      reported M and 2 reported F, grid-search the thresholds that best
+#      agree with them.
+#   3. One group (6+ replicates). Named by the default thresholds when its centre is clearly
+#      on one side of them; by the reported sex when the centre is between
+#      them, or when at least 2 replicates, all of one sex, say otherwise
+#      (with a warning). Otherwise the defaults are used, with a warning.
+#
+# Each result has a `note` (NA when nothing needs saying), recorded as
+# parameters$threshold_note. .checkCalibratedThresholds() then replaces an
+# invalid pair by the defaults and warns about an unusual one.
+
+.GROUPS <- list(min_distance = 1,     # log10: group centres >= 10x apart
+                min_spread_ratio = 2, # distance >= 2 x (spread low + spread high)
+                tol_min = 1,          # log10: a group's edge is >= 10x from its centre ...
+                tol_spreads = 3,      # ... or 3 spreads, whichever is larger
+                check_fold = 1,       # log10: naming check margin (10x)
+                min_replicates = 6)   # below this, only the fit to reported sex or the defaults
 
 .autoThresholds <- function(male_signal, female_signal, reported_sex, pseudocount,
-                            default_male, default_female,
-                            min_known_per_class = 2,
-                            min_replicates_for_valley = 6) {
-  reported_std <- if (!is.null(reported_sex)) {
-    .standardizeReportedSex(reported_sex)
-  } else {
-    NULL
+                            default_male, default_female, check_direction = FALSE,
+                            min_known_per_class = 2) {
+  n <- length(male_signal)
+  reported_std <- if (!is.null(reported_sex)) .standardizeReportedSex(reported_sex) else rep(NA_character_, n)
+  defaults <- function(note) {
+    list(male_threshold = default_male, female_threshold = default_female, method = "default", note = note)
   }
+  ratio <- (male_signal + pseudocount) / (female_signal + pseudocount)
+  use <- is.finite(ratio) & ratio > 0 & (is.na(reported_std) | reported_std != "mixed")
+  x <- log10(ratio[use])
+  lab <- reported_std[use]
+  n_m <- sum(lab %in% "M")
+  n_f <- sum(lab %in% "F")
 
-  known_sexes <- if (!is.null(reported_std)) {
-    unique(reported_std[!is.na(reported_std) & reported_std %in% c("M", "F")])
-  } else {
-    character(0)
-  }
+  enough <- length(x) >= .GROUPS$min_replicates
 
-  if (!is.null(reported_std)) {
-    known <- !is.na(reported_std) & reported_std %in% c("M", "F")
-    n_known_m <- sum(reported_std[known] == "M")
-    n_known_f <- sum(reported_std[known] == "F")
-    if (n_known_m >= min_known_per_class && n_known_f >= min_known_per_class) {
-      calibrated <- .calibrateFromReportedSex(male_signal, female_signal, reported_std,
-                                              pseudocount, default_male, default_female)
-      if (!is.null(calibrated)) return(calibrated)
+  # 1. Two groups
+  g <- if (enough) .findTwoGroups(x) else NULL
+  if (!is.null(g)) {
+    high <- x > g$cut
+    check_ok <- if (check_direction) {
+      fm <- female_signal[use] + pseudocount
+      mm <- male_signal[use] + pseudocount
+      log10(stats::median(fm[!high]) / stats::median(fm[high])) >= .GROUPS$check_fold &&
+        log10(stats::median(mm[high]) / stats::median(mm[!high])) >= .GROUPS$check_fold
+    } else {
+      g$centre_low <= log10(default_female) + .GROUPS$check_fold &&
+        g$centre_high >= log10(default_male) - .GROUPS$check_fold
+    }
+    n_lab <- n_m + n_f
+    agree <- sum(lab[high] %in% "M") + sum(lab[!high] %in% "F")
+    # Reported sex can stand in for a failed check only if it names both groups
+    labels_agree <- n_lab > 0 && agree > n_lab / 2 &&
+      any(lab[high] %in% "M") && any(lab[!high] %in% "F")
+    labels_disagree <- n_lab > 0 && agree < 0.75 * n_lab # worth a warning
+    if (check_ok || labels_agree) {
+      th <- .groupThresholds(g)
+      note <- NA_character_
+      if (!check_ok) {
+        note <- paste0("two groups found; their naming was confirmed by the reported sex (",
+                       agree, " of ", n_lab, " agree), not by the signal levels")
+      } else if (labels_disagree) {
+        note <- paste0("two groups found, but only ", agree, " of ", n_lab,
+                       " replicates with a reported sex fall in the matching group")
+        warning("The replicates split into a male and a female group, but only ", agree, " of ", n_lab,
+                " replicates with a reported sex fall in the matching group. The calls follow the data; ",
+                "check the reported sex (see sex_mismatch).", call. = FALSE)
+      }
+      return(list(male_threshold = th[["male"]], female_threshold = th[["female"]],
+                  method = "two_groups", note = note))
     }
   }
 
-  # If every known replicate is the SAME reported sex, trust that
-  # directly rather than letting valley-finding search the signal
-  # distribution's shape for a second mode -- ground truth already says
-  # there shouldn't be one, so any "valley" found here would be a false
-  # positive (density noise, not a genuine M/F split), regardless of how
-  # the distribution happens to look.
-  if (length(known_sexes) == 1) {
-    return(list(male_threshold = default_male, female_threshold = default_female, method = "default"))
+  # 2. Fit to reported sex
+  if (n_m >= min_known_per_class && n_f >= min_known_per_class) {
+    calibrated <- .calibrateFromReportedSex(male_signal[use], female_signal[use], lab,
+                                            pseudocount, default_male, default_female)
+    if (!is.null(calibrated)) {
+      return(c(calibrated, note = "no clear male and female groups; thresholds fitted to the reported sex"))
+    }
   }
 
-  if (length(male_signal) >= min_replicates_for_valley) {
-    calibrated <- .calibrateFromValley(male_signal, female_signal, pseudocount)
-    if (!is.null(calibrated)) return(calibrated)
+  # 3. One group
+  if (!enough) {
+    return(defaults(sprintf(paste0("%d replicate(s) are too few (need %d) to set thresholds from the data, ",
+                                   "and fewer than %d replicates of each sex are reported; default thresholds used"),
+                            length(x), .GROUPS$min_replicates, min_known_per_class)))
   }
-
-  list(male_threshold = default_male, female_threshold = default_female, method = "default")
+  .oneGroupThresholds(x, lab, default_male, default_female, defaults)
 }
 
-# Tier 1: grid-search thresholds against known reported sex ---------------------------
-#
-# Minimizes a weighted penalty against replicates with a known M/F
-# reported sex: a confident wrong call (predicted M when reported F, or
-# vice versa) costs a full point, while an ambiguous call on the same
-# sample costs much less (ambiguous_penalty) -- so the search prefers
-# widening the ambiguous zone around a genuinely hard-to-call point over
-# confidently guessing wrong, rather than treating both outcomes as
-# equally bad. Ties are broken toward whichever candidate is closest to
-# the modality default, giving a starting point for the anchoring step
-# below. Returns NULL (falls through to the next tier) if there isn't
-# enough known-sex data to calibrate against at all -- this function
-# doesn't repeat the n_known_m/n_known_f gate its caller already applied,
-# but does still guard against an unusably small absolute sample size.
-#
-# The grid search alone only ever looks at known-labeled replicates, so
-# it has no sense of where the real (possibly unlabeled) data actually
-# sits -- it can leave a threshold sitting right on top of a hard case
-# instead of out at the edge of where a real cluster begins, or drift
-# outward past a labeled point's own cluster for no real benefit. The
-# anchoring step below corrects both: it uses the known labels only to
-# decide which side of the boundary is which, then re-places the exact
-# boundary value using the FULL ratio distribution (labeled and
-# unlabeled together), at the midpoint of whichever real gap in the data
-# is nearest to the grid-search's answer.
+# Splits sorted log10 ratios at the point with the smallest within-group sum
+# of squares; returns NULL unless the two sides form separate groups.
+.findTwoGroups <- function(x) {
+  xs <- sort(x)
+  n <- length(xs)
+  if (n < 2) return(NULL)
+  i <- seq_len(n - 1)
+  cs <- cumsum(xs)
+  cs2 <- cumsum(xs^2)
+  ss_low <- cs2[i] - cs[i]^2 / i
+  ss_high <- (cs2[n] - cs2[i]) - (cs[n] - cs[i])^2 / (n - i)
+  k <- which.min(ss_low + ss_high)
+  low <- xs[1:k]
+  high <- xs[(k + 1):n]
+  g <- list(cut = xs[k], centre_low = stats::median(low), centre_high = stats::median(high),
+            spread_low = .groupSpread(low), spread_high = .groupSpread(high))
+  distance <- g$centre_high - g$centre_low
+  if (distance < .GROUPS$min_distance ||
+      distance < .GROUPS$min_spread_ratio * (g$spread_low + g$spread_high)) {
+    return(NULL)
+  }
+  g
+}
 
+# Robust spread (MAD, log10 units), at least 0.1; 0.15 for groups under 3
+.groupSpread <- function(v) {
+  if (length(v) < 3) return(0.15)
+  max(stats::mad(v), 0.1)
+}
+
+# Thresholds at each group's inner edge: M above (high centre - tolerance),
+# F at or below (low centre + tolerance). If the edges cross, the middle half
+# of the gap between the centres is ambiguous instead.
+.groupThresholds <- function(g) {
+  tol <- function(s) max(.GROUPS$tol_min, .GROUPS$tol_spreads * s)
+  male <- g$centre_high - tol(g$spread_high)
+  female <- g$centre_low + tol(g$spread_low)
+  if (female >= male) {
+    mid <- (g$centre_low + g$centre_high) / 2
+    quarter <- (g$centre_high - g$centre_low) / 4
+    male <- mid + quarter
+    female <- mid - quarter
+  }
+  c(male = 10^male, female = 10^female)
+}
+
+.oneGroupThresholds <- function(x, lab, default_male, default_female, defaults) {
+  centre <- stats::median(x)
+  tol <- max(.GROUPS$tol_min, .GROUPS$tol_spreads * .groupSpread(x))
+  by_default <- if (centre > log10(default_male)) "M" else if (centre <= log10(default_female)) "F" else NA
+  known <- lab[lab %in% c("M", "F")]
+  by_label <- if (length(known) > 0 && length(unique(known)) == 1) known[1] else NA
+  sex_word <- c(M = "male", F = "female")
+  from_label <- function(note) {
+    th <- if (by_label == "M") {
+      m <- 10^(centre - tol); c(male = m, female = m / 10)
+    } else {
+      f <- 10^(centre + tol); c(male = f * 10, female = f)
+    }
+    list(male_threshold = th[["male"]], female_threshold = th[["female"]],
+         method = "one_group_reported", note = note)
+  }
+  if (!is.na(by_default)) {
+    if (!is.na(by_label) && by_label != by_default && length(known) >= 2) {
+      note <- paste0("one group; the default thresholds call it ", sex_word[[by_default]],
+                     ", but all ", length(known), " replicates with a reported sex are ",
+                     sex_word[[by_label]], "; named by the reported sex")
+      warning("The replicates form one group. ", toupper(substr(note, 1, 1)), substring(note, 2),
+              ". Check the reported sex and the markers.", call. = FALSE)
+      return(from_label(note))
+    }
+    return(defaults(paste0("one group of replicates (no male/female split), called ",
+                           sex_word[[by_default]], " by the default thresholds")))
+  }
+  if (!is.na(by_label)) {
+    return(from_label(paste0("one group of replicates, between the default thresholds; named ",
+                             sex_word[[by_label]], " by the reported sex")))
+  }
+  note <- paste0("one group of replicates that sits between the default thresholds, so most ",
+                 "calls are ambiguous; default thresholds used")
+  warning("The replicates form one group that sits between the default thresholds, so most calls ",
+          "will be ambiguous. Give the reported sex for some replicates, or set ",
+          "male_threshold/female_threshold by hand.", call. = FALSE)
+  defaults(note)
+}
+
+# Sanity check on calibrated thresholds -------------------------------------------------
+#
+# For thresholds set from the data or the reported sex. A pair that
+# cannot classify (non-finite, non-positive, or male <= female) is replaced
+# by the defaults with a warning. A valid pair is kept, with a warning when:
+#   male threshold   is more than max_fold x from its default (either way;
+#                    max_fold^2 for two groups, which follow the data's scale)
+#   female threshold is more than max_fold x from its default (same)
+#   ambiguous zone   (male / female) is wider than max_zone_fold (not for two
+#                    groups, where the gap between them is ambiguous)
+# (defaults RNA 1 / 0.1, ATAC 0.5 / 0.1, WGS 0.5 / 0.2; zone 2.5-10x). Not
+# applied to normalized input, whose ratio scale differs from the defaults'.
+.checkCalibratedThresholds <- function(calibrated, default_male, default_female,
+                                       max_fold = 10, max_zone_fold = 100) {
+  if (!calibrated$method %in% c("reported_sex_calibration", "two_groups", "one_group_reported")) return(calibrated)
+  if (is.null(calibrated$note)) calibrated$note <- NA_character_
+  mt <- calibrated$male_threshold
+  ft <- calibrated$female_threshold
+  source <- switch(calibrated$method,
+    two_groups = "thresholds set from the male and female groups in the data",
+    one_group_reported = "thresholds set from the reported sex of a single group",
+    "thresholds fitted to the reported sex")
+  ok <- length(mt) == 1 && length(ft) == 1 && is.finite(mt) && is.finite(ft) &&
+    mt > 0 && ft > 0 && mt > ft
+  if (!ok) {
+    note <- sprintf("the %s were invalid (male %s, female %s); default thresholds used",
+                    source, format(mt), format(ft))
+    warning("Threshold calibration: ", note, ".", call. = FALSE)
+    return(list(male_threshold = default_male, female_threshold = default_female,
+                method = "default", note = note))
+  }
+  # Two groups follow the data's own scale, so only a much larger shift is flagged
+  if (calibrated$method == "two_groups") max_fold <- max_fold^2
+  problems <- character(0)
+  if (mt > default_male * max_fold || mt < default_male / max_fold) {
+    problems <- c(problems, sprintf("male threshold %.3g is more than %gx from the default %g",
+                                    mt, max_fold, default_male))
+  }
+  if (ft > default_female * max_fold || ft < default_female / max_fold) {
+    problems <- c(problems, sprintf("female threshold %.3g is more than %gx from the default %g",
+                                    ft, max_fold, default_female))
+  }
+  # Between two groups a wide ambiguous zone is expected
+  if (calibrated$method != "two_groups" && mt / ft > max_zone_fold) {
+    problems <- c(problems, sprintf("the male threshold is %.0fx the female threshold, so many replicates may be called ambiguous (limit %gx)",
+                                    mt / ft, max_zone_fold))
+  }
+  if (length(problems) > 0) {
+    note <- paste0("the ", source, " are unusual: ", paste(problems, collapse = "; "))
+    warning("Threshold calibration: ", note, ". This is expected with your own markers or ",
+            "normalized data; otherwise check the calls.", call. = FALSE)
+    calibrated$note <- if (is.na(calibrated$note)) note else paste0(calibrated$note, "; ", note)
+  }
+  calibrated
+}
+
+# Step 2: grid search against known reported sex ---------------------------
+#
+# Over replicates reported M or F, a wrong call (M for a reported F, or the
+# reverse) costs 1 and an ambiguous call costs ambiguous_penalty, so the
+# search prefers widening the ambiguous zone to calling a hard case wrong.
+# Ties go to the pair closest to the modality defaults. Returns NULL with
+# fewer than 4 known replicates.
+#
+# The grid search sees only labelled replicates, so it can leave a
+# threshold on top of a hard case. Each threshold is then moved to the
+# middle of the nearest gap in the full ratio distribution (labelled and
+# unlabelled; see .anchorToGap()).
 .calibrateFromReportedSex <- function(male_signal, female_signal, reported_std, pseudocount,
                                       default_male, default_female,
                                       ambiguous_penalty = 0.25) {
@@ -109,12 +279,7 @@
     for (ft in female_candidates) {
       if (ft >= mt) next
       called <- ifelse(ratio[known] > mt, "M", ifelse(ratio[known] <= ft, "F", "ambiguous"))
-      # A confident wrong call (predicted M when reported F, or vice
-      # versa) is a much worse outcome than an ambiguous call on the
-      # same sample -- scored accordingly, rather than counting both as
-      # one equally-bad "mismatch". Without this distinction, the
-      # optimizer has no incentive to widen the ambiguous zone around a
-      # genuinely hard-to-call point instead of just guessing.
+      # A wrong call costs more than an ambiguous one
       wrong <- (called == "M" & reported_std[known] == "F") |
         (called == "F" & reported_std[known] == "M")
       ambiguous <- called == "ambiguous"
@@ -133,9 +298,7 @@
   anchored_male <- .anchorToGap(ratio, grid_male)
   anchored_female <- .anchorToGap(ratio, grid_female)
 
-  # Guard against the anchoring step pushing the two thresholds past
-  # each other -- falls back to the grid-search values in that (very
-  # unlikely) case rather than returning an invalid (female >= male) pair.
+  # If anchoring crossed the thresholds, keep the grid-search values
   if (anchored_female < anchored_male) {
     male_threshold <- anchored_male
     female_threshold <- anchored_female
@@ -148,12 +311,9 @@
        method = "reported_sex_calibration")
 }
 
-# Re-places a grid-chosen threshold at the midpoint (in log10 space) of
-# the real gap in `ratio` nearest to it: the nearest value strictly
-# above `threshold`, and the nearest value at or below it. Falls back to
-# `threshold` unchanged if either side has no real data to anchor to
-# (e.g. nothing in the dataset actually falls above/below it).
-
+# Moves a threshold to the log10 midpoint between the nearest ratio above
+# it and the nearest ratio at or below it. Returns it unchanged if either
+# side has no data.
 .anchorToGap <- function(ratio, threshold) {
   ratio <- ratio[is.finite(ratio) & ratio > 0]
   above <- suppressWarnings(min(ratio[ratio > threshold]))
@@ -162,84 +322,32 @@
   10^((log10(above) + log10(at_or_below)) / 2)
 }
 
-# Tier 3: find the valley between two modes in log10(ratio) ---------------------------
-#
-# Requires the smaller of the two tallest peaks to be a real peak (not
-# density noise relative to the taller one) and the two peaks to be
-# genuinely separated in log-ratio space -- otherwise this is very likely
-# a single-sex dataset with no real second mode, not a true bimodal M/F
-# split, and returns NULL (falls through to the modality default).
-
-.calibrateFromValley <- function(male_signal, female_signal, pseudocount,
-                                 min_peak_ratio = 0.15, min_peak_separation = 0.5) {
-  ratio <- (male_signal + pseudocount) / (female_signal + pseudocount)
-  log_ratio <- log10(ratio[is.finite(ratio) & ratio > 0])
-  if (length(log_ratio) < 4 || stats::sd(log_ratio) == 0) return(NULL)
-
-  d <- stats::density(log_ratio)
-  is_peak <- c(FALSE, diff(sign(diff(d$y))) == -2, FALSE)
-  peak_idx <- which(is_peak)
-  if (length(peak_idx) < 2) return(NULL)
-
-  top2 <- sort(peak_idx[order(d$y[peak_idx], decreasing = TRUE)[1:2]])
-
-  if (d$y[top2[2]] < min_peak_ratio * d$y[top2[1]] ||
-      d$x[top2[2]] - d$x[top2[1]] < min_peak_separation) {
-    return(NULL)
-  }
-
-  valley_idx <- which.min(d$y[top2[1]:top2[2]]) + top2[1] - 1
-  valley <- d$x[valley_idx]
-  half_width <- (d$x[top2[2]] - d$x[top2[1]]) / 4
-
-  list(
-    male_threshold = 10^(valley + half_width),
-    female_threshold = 10^(valley - half_width),
-    method = "valley"
-  )
-}
-
-# Applied once, after either the single-input or batch-mode result table
-# is fully built (both go through predictSex()'s existing extraction +
-# placeholder-threshold classification unchanged) -- recalibrates
-# thresholds automatically if requested, then re-runs just classifySex()
-# (cheap -- no re-extraction) with the resolved thresholds, and re-derives
-# sex_mismatch, since predicted_sex just changed. Manual mode is a no-op
-# here; the results/parameters it was given are already final.
-
-.applyAutoThresholds <- function(results, auto_threshold, pseudocount, default_male, default_female) {
+# Runs once on the full result table (single input or batch). In auto mode,
+# chooses the thresholds, reclassifies with classifySex() (no re-extraction)
+# and recomputes sex_mismatch. Manual thresholds pass through unchanged.
+.applyAutoThresholds <- function(results, auto_threshold, pseudocount, default_male, default_female,
+                                 check_thresholds = TRUE, check_direction = FALSE) {
   if (!auto_threshold) {
-    return(list(results = results, male_threshold = NULL, female_threshold = NULL, method = "manual"))
+    return(list(results = results, male_threshold = NULL, female_threshold = NULL, method = "manual",
+                note = NA_character_))
   }
 
-  # Rows that failed extraction entirely (batch mode's error column) never
-  # had real signal to calibrate from or reclassify -- excluded from
-  # calibration, and left with their existing NA ratio/predicted_sex
-  # untouched below, rather than having classifySex() relabel them as
-  # "insufficient_evidence" (a real classification, not the same thing as
-  # "extraction failed and there's nothing to classify at all").
+  # Rows that failed extraction (batch mode's error column) are left out of
+  # calibration and keep their NA ratio and call
   failed <- if ("error" %in% names(results)) !is.na(results$error) else rep(FALSE, nrow(results))
   evidence_ok_all <- if ("evidence_ok" %in% names(results)) results$evidence_ok else rep(TRUE, nrow(results))
 
-  # Rows already known to have insufficient_evidence (too little signal
-  # to trust ANY call) are excluded from calibration specifically -- their
-  # ratio is too noisy to help decide WHERE the thresholds should go, even
-  # though the extraction itself didn't fail outright. They're still
-  # re-classified below like everything else, and will still correctly
-  # come out as insufficient_evidence regardless of the calibrated
-  # threshold, since that classifySex() rule fires before the threshold
-  # comparison is even reached.
+  # Rows without enough evidence are left out of calibration (their ratio is
+  # too noisy) but reclassified; they stay insufficient_evidence
   calibration_exclude <- failed | !evidence_ok_all
 
   reported <- if ("reported_sex" %in% names(results)) results$reported_sex else NULL
 
-  # If a whole marker class was absent from the dataset (a single-sex RNA
-  # dataset whose zero-count genes were dropped, or a species whose gene
-  # models lack e.g. XIST), one signal is identically zero, so calibration
-  # has nothing real to learn from -- and calibrating against reported_sex
-  # would actively move the thresholds to "explain away" a swapped sample.
-  # The usual defaults cannot call the absent sex at all either, so the
-  # single-class thresholds are used (see .singleClassThresholds()).
+  # A whole marker class absent (single-sex RNA dataset with zero-count genes
+  # dropped, or gene models without e.g. XIST): one signal is zero, so there
+  # is nothing to calibrate on, and calibrating to reported_sex would move
+  # the thresholds to hide a swapped sample. The usual defaults cannot call
+  # the absent sex either, so the single-class thresholds are used.
   absent <- if ("absent_marker_class" %in% names(results)) unique(stats::na.omit(results$absent_marker_class)) else character(0)
   class_absent <- length(absent) > 0
   if (class_absent && length(absent) == 1 && pseudocount <= 0) {
@@ -251,16 +359,22 @@
   calibrated <- if (class_absent && length(absent) == 1) {
     .singleClassThresholds(absent, pseudocount)
   } else if (class_absent) {
-    list(male_threshold = default_male, female_threshold = default_female, method = "default")
+    list(male_threshold = default_male, female_threshold = default_female, method = "default",
+         note = "no male or female marker genes found; default thresholds used")
   } else {
     .autoThresholds(
       male_signal = results$male_signal[!calibration_exclude],
       female_signal = results$female_signal[!calibration_exclude],
       reported_sex = if (!is.null(reported)) reported[!calibration_exclude] else NULL,
       pseudocount = pseudocount,
-      default_male = default_male, default_female = default_female
+      default_male = default_male, default_female = default_female,
+      check_direction = check_direction
     )
   }
+  if (check_thresholds) {
+    calibrated <- .checkCalibratedThresholds(calibrated, default_male, default_female)
+  }
+  if (is.null(calibrated$note)) calibrated$note <- NA_character_
 
   if (any(!failed)) {
     cls <- classifySex(
@@ -269,9 +383,7 @@
       female_threshold = calibrated$female_threshold, evidence_ok = evidence_ok_all[!failed]
     )
 
-    # Built as full-length vectors, falling back to whatever was already
-    # there (NA for failed rows) -- avoids any ambiguity about whether a
-    # column like sex_mismatch already exists to index into.
+    # Full-length vectors; failed rows keep their existing (NA) values
     new_ratio <- results$ratio
     new_predicted <- results$predicted_sex
     new_ratio[!failed] <- cls$ratio
@@ -290,18 +402,19 @@
   }
 
   list(results = results, male_threshold = calibrated$male_threshold,
-       female_threshold = calibrated$female_threshold, method = calibrated$method)
+       female_threshold = calibrated$female_threshold, method = calibrated$method,
+       note = calibrated$note)
 }
 
 # Single-class rule (one marker class absent from the data) ---------------------------
 #
 # With one class absent its signal is zero, so the ratio only tracks the
 # present class: female absent, ratio = (male + pc) / pc; male absent,
-# ratio = pc / (female + pc). The usual defaults (M > 1, F <= 0.1) then
-# cannot call the absent sex at all -- a female in a dataset whose XIST is
-# missing from the gene models is always "M". Instead the thresholds are
-# set on the present class's signal (mean CPM of its markers), written as
-# ratios so the ratio column and the plots stay consistent:
+# ratio = pc / (female + pc). The usual defaults (M > 1, F <= 0.1) cannot
+# call the absent sex: a female in a dataset without XIST in the gene models
+# is always "M". The thresholds are set on the present class's signal (mean
+# CPM of its markers) instead, written as ratios so the ratio column and the
+# plots stay consistent:
 #   female absent: M if male_signal > 5,     F if male_signal <= 1
 #   male absent:   F if female_signal >= 20, M if female_signal < 2
 # (Observed, 3' scRNA pseudobulks: Y markers 45-280 CPM in males, < 1 in
@@ -324,13 +437,13 @@
   }
 }
 
-# A call that rests on the ABSENCE of the present class's signal (F when
-# the female markers are absent, M when the male markers are) is only
-# informative if the replicate is deep enough that the present class would
-# have shown up: at the calling level (5 CPM male, 20 CPM female per gene),
-# the measured marker genes together must expect >= 10 reads. Shallower
-# replicates become insufficient_evidence. Skipped when library_size or the
-# measured-gene count is unknown (e.g. a signal table without them).
+# A call that rests on the absence of the present class's signal (F when
+# the female markers are absent, M when the male markers are) needs enough
+# depth for that signal to have shown: at the calling level (5 CPM male,
+# 20 CPM female per gene), the measured marker genes together must expect
+# >= 10 reads. Shallower replicates become insufficient_evidence. Skipped
+# when library_size or the measured-gene count is missing (e.g. a signal
+# table without them).
 .SINGLE_CLASS_MIN_EXPECTED_READS <- 10
 
 .singleClassDepthGate <- function(results, predicted, absent) {

@@ -2,7 +2,7 @@
 % Please edit documentation in R/extractWGS.R
 \name{extractWGS}
 \alias{extractWGS}
-\title{Extract male-associated/female-associated signal from a WGS BAM/CRAM}
+\title{Extract WGS signal}
 \usage{
 extractWGS(bam_file, markers)
 }
@@ -10,20 +10,19 @@ extractWGS(bam_file, markers)
 \item{bam_file}{path to an indexed BAM or CRAM file.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "WGS", ...)},
-with columns \code{chrom}, \code{class} (\code{"female"}, \code{"male"}).}
+with columns \code{chrom} and \code{class} (\code{"female"} or \code{"male"}).}
 }
 \value{
-a one-row tibble: \code{replicate} (\code{bam_file}'s basename), \code{male_signal},
-\code{female_signal} -- each the mean of (mapped reads / contig length) across
-that class's contigs, so chromosome-length differences don't bias the
-ratio the way raw read counts would -- and \code{evidence_ok}. Female-associated
-(chrX) signal should essentially never be zero in real WGS data, so
-\code{evidence_ok} is \code{FALSE} whenever \code{female_signal} is 0 (which
-\code{predictSex()} then labels \code{"insufficient_evidence"}).
+a one-row tibble: \code{replicate} (the file name without its
+extension), \code{male_signal} and \code{female_signal} (mapped reads per base,
+averaged over the chromosomes of that class, so chromosome length does
+not bias the ratio), and \code{evidence_ok}. chrX signal should never be zero
+in real WGS data, so \code{evidence_ok} is \code{FALSE} when \code{female_signal} is 0,
+and \code{predictSex()} labels the sample \code{"insufficient_evidence"}.
 }
 \description{
-Uses \verb{samtools idxstats}, which reads only the BAM/CRAM index (fast, no
-need to scan reads) to get mapped-read counts per contig. Requires the
-file to already be indexed (\code{.bai}/\code{.crai}) and \code{samtools} on PATH --
-see \code{checkDependencies()}.
+Gets mapped-read counts per chromosome from a BAM/CRAM index with
+\verb{samtools idxstats}, so no reads are scanned. The file must be indexed
+(\code{.bai}/\code{.crai}) and \code{samtools} must be on \code{PATH} (see
+\code{checkDependencies()}).
 }

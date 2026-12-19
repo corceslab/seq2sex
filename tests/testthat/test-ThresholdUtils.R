@@ -75,11 +75,9 @@ test_that(".anchorToGap falls back to the input threshold when nothing exists on
 # ---------------------------------------------------------------------------
 
 test_that(".calibrateFromReportedSex anchors the threshold to the real cluster edge, not just past the outlier", {
-  # Same shape as the outlier test further down, but with the male cluster much
-  # further away (ratio ~500) -- a threshold that just barely clears the
-  # outlier (ratio ~2.67) would sit nowhere near where real male signal
-  # actually begins. This confirms it lands out near the real cluster
-  # instead of hugging the one hard case.
+  # Like the outlier test below, but with the male cluster far away (ratio
+  # ~500): the threshold should land near that cluster, not just above the
+  # outlier (ratio ~2.67).
   male_signal   <- c(rep(5, 10), rep(50000, 10), 15)
   female_signal <- c(rep(500, 10), rep(5, 10), 5)
   reported_std  <- c(rep("F", 10), rep("M", 10), "F")
@@ -101,111 +99,88 @@ test_that(".calibrateFromReportedSex anchors the threshold to the real cluster e
   expect_true(result$male_threshold < m_cluster_ratio / 2)
 })
 
-test_that(".calibrateFromValley finds a threshold pair separating a genuinely bimodal distribution", {
+test_that(".findTwoGroups finds two groups in clearly bimodal data", {
   set.seed(1)
-  male_signal   <- c(rnorm(10, 500, 20), rnorm(10, 5, 1))
-  female_signal <- c(rnorm(10, 5, 1), rnorm(10, 500, 20))
-  male_signal   <- pmax(male_signal, 0.01)
-  female_signal <- pmax(female_signal, 0.01)
-
-  result <- seq2sex:::.calibrateFromValley(male_signal, female_signal, pseudocount = 1)
-
-  expect_equal(result$method, "valley")
-  expect_true(result$female_threshold < result$male_threshold)
-  # The valley should sit somewhere between the two true clusters, not
-  # off in one corner
-  expect_true(result$female_threshold > 0.1 && result$female_threshold < 10)
-  expect_true(result$male_threshold > 1 && result$male_threshold < 100)
+  x <- c(rnorm(10, 2, 0.2), rnorm(10, -2, 0.2))
+  g <- seq2sex:::.findTwoGroups(x)
+  expect_false(is.null(g))
+  expect_true(g$centre_high > 1.5 && g$centre_low < -1.5)
 })
 
-test_that(".calibrateFromValley returns NULL for a single-sex (unimodal) distribution", {
+test_that(".findTwoGroups finds no groups in one group with noise", {
   set.seed(2)
-  # All replicates look female-like -- one mode only, no real second peak
-  male_signal   <- pmax(rnorm(15, 5, 1), 0.01)
-  female_signal <- pmax(rnorm(15, 500, 20), 0.01)
-
-  result <- seq2sex:::.calibrateFromValley(male_signal, female_signal, pseudocount = 1)
-
-  expect_null(result)
+  expect_null(seq2sex:::.findTwoGroups(rnorm(30, -2, 0.3)))
 })
 
-test_that(".calibrateFromValley returns NULL with too few replicates", {
-  result <- seq2sex:::.calibrateFromValley(c(500, 5, 500), c(5, 500, 5), pseudocount = 1)
-  expect_null(result)
+test_that(".findTwoGroups splits off a single far replicate", {
+  set.seed(3)
+  g <- seq2sex:::.findTwoGroups(c(rnorm(20, -2, 0.2), 2))
+  expect_false(is.null(g))
+  expect_equal(g$centre_high, 2)
+})
+
+test_that(".groupThresholds sits at each group's inner edge, and never crosses", {
+  th <- seq2sex:::.groupThresholds(list(centre_low = -2, centre_high = 2, spread_low = 0.1, spread_high = 0.1))
+  expect_equal(unname(log10(th)), c(1, -1))
+  th <- seq2sex:::.groupThresholds(list(centre_low = -0.8, centre_high = 0.8, spread_low = 0.1, spread_high = 0.1))
+  expect_true(th[["female"]] < th[["male"]])
 })
 
 # ---------------------------------------------------------------------------
-# .autoThresholds -- tier fall-through
+# .autoThresholds -- order of methods
 # ---------------------------------------------------------------------------
 
-test_that(".autoThresholds prefers reported-sex calibration when enough known sex is available", {
-  male_signal   <- c(500, 480, 520, 510, 5, 4, 6, 5)
-  female_signal <- c(5, 4, 6, 5, 500, 480, 520, 510)
+bimodal_signal <- function(n = 10, seed = 3) {
+  set.seed(seed)
+  list(male = pmax(c(rnorm(n, 500, 20), rnorm(n, 5, 1)), 0.01),
+       female = pmax(c(rnorm(n, 5, 1), rnorm(n, 500, 20)), 0.01))
+}
+
+test_that(".autoThresholds uses two groups when the data split, with or without reported sex", {
+  s <- bimodal_signal()
+  r0 <- seq2sex:::.autoThresholds(s$male, s$female, reported_sex = NULL, pseudocount = 1,
+                                  default_male = 1, default_female = 0.1)
+  r1 <- seq2sex:::.autoThresholds(s$male, s$female, reported_sex = rep(c("M", "F"), each = 10), pseudocount = 1,
+                                  default_male = 1, default_female = 0.1)
+  expect_equal(r0$method, "two_groups")
+  expect_equal(r1$method, "two_groups")
+  expect_true(is.na(r1$note))
+})
+
+test_that(".autoThresholds two groups follow the data's scale", {
+  s <- bimodal_signal()
+  r1 <- seq2sex:::.autoThresholds(s$male, s$female, NULL, 1, 1, 0.1)
+  r30 <- seq2sex:::.autoThresholds(s$male * 30, s$female, NULL, 1, 1, 0.1)
+  expect_equal(r30$method, "two_groups")
+  expect_gt(r30$male_threshold, r1$male_threshold * 5)
+})
+
+test_that(".autoThresholds fits to reported sex when there are no clear groups", {
+  # Overlapping signal: no two groups, but 4 M and 4 F reported
+  male_signal   <- c(30, 20, 12, 8, 6, 4, 3, 2)
+  female_signal <- c(2, 3, 4, 6, 8, 12, 20, 30)
   reported_sex  <- c("M", "M", "M", "M", "F", "F", "F", "F")
-
   result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex, pseudocount = 1,
                                       default_male = 1, default_female = 0.1)
-
   expect_equal(result$method, "reported_sex_calibration")
 })
 
-test_that(".autoThresholds falls through to valley-finding without enough known reported sex", {
-  set.seed(3)
-  male_signal   <- c(rnorm(10, 500, 20), rnorm(10, 5, 1))
-  female_signal <- c(rnorm(10, 5, 1), rnorm(10, 500, 20))
-  male_signal   <- pmax(male_signal, 0.01)
-  female_signal <- pmax(female_signal, 0.01)
-
-  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex = NULL, pseudocount = 1,
-                                      default_male = 1, default_female = 0.1)
-
-  expect_equal(result$method, "valley")
-})
-
-test_that(".autoThresholds falls through to the modality default for a single-sex dataset with no reported sex", {
+test_that(".autoThresholds calls a single-sex dataset by the defaults when they are clear", {
   set.seed(4)
   male_signal   <- pmax(rnorm(15, 5, 1), 0.01)
   female_signal <- pmax(rnorm(15, 500, 20), 0.01)
-
   result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex = NULL, pseudocount = 1,
                                       default_male = 1, default_female = 0.1)
-
-  expect_equal(result, list(male_threshold = 1, female_threshold = 0.1, method = "default"))
+  expect_equal(result[c("male_threshold", "female_threshold", "method")],
+               list(male_threshold = 1, female_threshold = 0.1, method = "default"))
+  expect_match(result$note, "one group .* called female")
 })
 
-test_that(".autoThresholds falls through to the modality default for a single-sex dataset with all-one reported sex", {
-  set.seed(5)
-  male_signal   <- pmax(rnorm(15, 5, 1), 0.01)
-  female_signal <- pmax(rnorm(15, 500, 20), 0.01)
-  reported_sex  <- rep("F", 15)
-
-  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex, pseudocount = 1,
-                                      default_male = 1, default_female = 0.1)
-
+test_that(".autoThresholds uses the defaults with too few replicates and too few labels", {
+  result <- seq2sex:::.autoThresholds(c(500, 5, 50), c(5, 500, 50), reported_sex = c("M", "F", "unknown"),
+                                      pseudocount = 1, default_male = 1, default_female = 0.1)
   expect_equal(result$method, "default")
-})
-
-test_that(".autoThresholds falls through to the modality default with too few replicates for anything", {
-  result <- seq2sex:::.autoThresholds(c(500, 5), c(5, 500), reported_sex = c("M", "F"), pseudocount = 1,
-                                      default_male = 1, default_female = 0.1)
-  expect_equal(result$method, "default")
-})
-
-test_that(".autoThresholds does not count an unrecognized reported_sex label toward the known-sex minimum", {
-  # Only 1 real M and 1 real F -- below min_known_per_class (2) -- plus
-  # one "unknown"-labeled replicate that must NOT be miscounted as a
-  # second known label of either class (which would wrongly let
-  # calibration proceed with too little real ground truth). Kept under
-  # min_replicates_for_valley (6) too, so valley-finding (tier 3) can't
-  # confound this specific check.
-  male_signal   <- c(500, 5, 50)
-  female_signal <- c(5, 500, 50)
-  reported_sex  <- c("M", "F", "unknown")
-
-  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex, pseudocount = 1,
-                                      default_male = 1, default_female = 0.1)
-
-  expect_equal(result$method, "default")
+  expect_match(result$note, "too few")
 })
 
 # ---------------------------------------------------------------------------
@@ -228,7 +203,7 @@ test_that("predictSex errors when one threshold is auto and the other is manual"
     predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
               replicate_labels = colnames(counts), male_threshold = "auto", female_threshold = 0.1,
               male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")),
-    "mixing one automatic and one manual"
+    "Setting only one of them is not supported"
   )
 })
 
@@ -268,9 +243,8 @@ test_that("predictSex's explicit 'auto' string behaves the same as leaving thres
 })
 
 test_that("predictSex's auto-calibration recalibrates from real reported_sex-labeled RNA signal", {
-  # 8 replicates with clearly bimodal signal and a full reported_sex mix
-  # -- enough for the reported-sex calibration tier to actually kick in,
-  # via a real (mocked) predictSex() call end to end
+  # 8 replicates, bimodal signal, reported M and F: enough for reported-sex
+  # calibration, through predictSex() with extractRNA() mocked
   testthat::local_mocked_bindings(
     extractRNA = function(...) {
       tibble::tibble(
@@ -289,14 +263,13 @@ test_that("predictSex's auto-calibration recalibrates from real reported_sex-lab
                        modality = "RNA", species = "human",
                        replicate_labels = paste0("s", 1:8), reported_sex = reported)
 
-  expect_equal(output$parameters$threshold_method, "reported_sex_calibration")
+  expect_equal(output$parameters$threshold_method, "two_groups")
   expect_true(all(!output$results$sex_mismatch))
 })
 
 # ---------------------------------------------------------------------------
-# .applyAutoThresholds -- rows that failed extraction entirely (batch
-# mode's error column) must keep their existing NA ratio/predicted_sex,
-# not get relabeled "insufficient_evidence" by the recalibration step
+# .applyAutoThresholds: rows that failed extraction (batch mode's error
+# column) keep their NA ratio and call, not "insufficient_evidence"
 # ---------------------------------------------------------------------------
 
 test_that(".applyAutoThresholds leaves failed rows' NA predicted_sex/ratio untouched", {
@@ -344,12 +317,8 @@ test_that(".applyAutoThresholds re-derives sex_mismatch as NA for an unrecognize
   out <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 1,
                                         default_male = 1, default_female = 0.1)
 
-  # "b" is masked as unrecognized here to isolate the specific claim: an
-  # unrecognized label -> NA, not a mismatch, regardless of what the
-  # underlying signal would have called. "d" is a genuine mismatch
-  # (signal looks female, but reported male) kept alongside it to
-  # confirm real mismatches still get flagged correctly -- this isn't
-  # just suppressing sex_mismatch across the board.
+  # "b" has an unrecognized label, so sex_mismatch is NA. "d" is a real
+  # mismatch (female-like signal, reported male) and must stay TRUE.
   expect_true(is.na(out$results$sex_mismatch[out$results$replicate == "b"]))
   expect_false(out$results$sex_mismatch[out$results$replicate == "a"])
   expect_false(out$results$sex_mismatch[out$results$replicate == "c"])
@@ -357,19 +326,14 @@ test_that(".applyAutoThresholds re-derives sex_mismatch as NA for an unrecognize
 })
 
 # ---------------------------------------------------------------------------
-# .calibrateFromReportedSex -- an isolated outlier sitting in the gap
-# between two clean clusters should be absorbed into "ambiguous", not
-# forced into a confident (and wrong) call just because it happens to
-# sit slightly closer to one threshold than the other
+# .calibrateFromReportedSex: an outlier in the gap between two clusters
+# should be "ambiguous", not a wrong confident call
 # ---------------------------------------------------------------------------
 
 test_that(".calibrateFromReportedSex widens the ambiguous zone around a genuine outlier rather than guessing wrong", {
-  # Two clean, well-separated clusters (10 female-like, 10 male-like),
-  # plus one isolated point sitting alone in the gap between them --
-  # reported F, but with signal that looks intermediate, not confidently
-  # female. A calibration that just minimizes raw disagreement has no
-  # reason to prefer calling this one "ambiguous" over "M"; this checks
-  # that it does anyway.
+  # 10 female-like and 10 male-like replicates, plus one reported F with an
+  # intermediate ratio. Counting only disagreements would not prefer
+  # "ambiguous" over "M" for it; the weighted penalty should.
   male_signal   <- c(rep(5, 10), rep(500, 10), 15)
   female_signal <- c(rep(500, 10), rep(5, 10), 5)
   reported_std  <- c(rep("F", 10), rep("M", 10), "F")
@@ -392,41 +356,30 @@ test_that(".calibrateFromReportedSex widens the ambiguous zone around a genuine 
 })
 
 # ---------------------------------------------------------------------------
-# .autoThresholds -- all-one-sex shortcut overrides valley-finding even
-# when the signal itself happens to look genuinely bimodal
+# .autoThresholds: a run reported all one sex keeps the defaults, even when
+# the signal looks bimodal
 # ---------------------------------------------------------------------------
 
-test_that(".autoThresholds skips valley-finding entirely when reported_sex indicates all-one-sex, even if the signal looks genuinely bimodal", {
+test_that(".autoThresholds keeps two groups when reported sex disagrees, and warns", {
+  # Two clear groups, but every replicate is reported "F": the data win, the
+  # 8 male-like replicates become mismatches, and a warning says so
   set.seed(6)
-  # Deliberately bimodal-LOOKING signal (two well-separated clusters) --
-  # exactly the shape valley-finding would normally split on -- but
-  # reported_sex says every replicate is "F". Confirms the all-one-sex
-  # shortcut overrides what the distribution's shape alone would suggest,
-  # rather than letting a spurious "valley" through just because the
-  # signal happens to cluster into two groups.
-  male_signal   <- c(rnorm(8, 500, 20), rnorm(8, 5, 1))
-  female_signal <- c(rnorm(8, 5, 1), rnorm(8, 500, 20))
-  male_signal   <- pmax(male_signal, 0.01)
-  female_signal <- pmax(female_signal, 0.01)
-  reported_sex  <- rep("F", 16)
-
-  result <- seq2sex:::.autoThresholds(male_signal, female_signal, reported_sex, pseudocount = 1,
-                                      default_male = 1, default_female = 0.1)
-
-  expect_equal(result$method, "default")
+  male_signal   <- pmax(c(rnorm(8, 500, 20), rnorm(8, 5, 1)), 0.01)
+  female_signal <- pmax(c(rnorm(8, 5, 1), rnorm(8, 500, 20)), 0.01)
+  expect_warning(result <- seq2sex:::.autoThresholds(male_signal, female_signal, rep("F", 16), pseudocount = 1,
+                                                     default_male = 1, default_female = 0.1),
+                 "only 8 of 16")
+  expect_equal(result$method, "two_groups")
 })
 
 # ---------------------------------------------------------------------------
-# .applyAutoThresholds -- insufficient_evidence rows excluded from
-# calibration, but still reclassified
+# .applyAutoThresholds: insufficient_evidence rows are left out of
+# calibration but still reclassified
 # ---------------------------------------------------------------------------
 
 test_that(".applyAutoThresholds excludes insufficient_evidence rows from calibration, but still reclassifies them", {
-  # 4 clean M, 4 clean F, plus one row reported "F" but with a
-  # male-looking ratio and evidence_ok=FALSE. If this row leaked into
-  # calibration it would be visible to the grid search as a "reported F,
-  # looks like M" case; excluded, it never influences where the
-  # threshold lands at all.
+  # 4 M, 4 F, plus one row reported "F" with a male-like ratio and
+  # evidence_ok = FALSE, which must not affect the thresholds.
   results <- tibble::tibble(
     replicate = paste0("r", 1:9),
     male_signal   = c(rep(500, 4), rep(5, 4), 500),
@@ -439,7 +392,7 @@ test_that(".applyAutoThresholds excludes insufficient_evidence rows from calibra
   out <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 1,
                                         default_male = 1, default_female = 0.1)
 
-  expect_equal(out$method, "reported_sex_calibration")
+  expect_equal(out$method, "two_groups")
   # Forced to insufficient_evidence regardless of threshold
   # (evidence_ok=FALSE), not "M" despite its male-looking ratio
   expect_equal(out$results$predicted_sex[9], "insufficient_evidence")
@@ -450,15 +403,14 @@ test_that(".applyAutoThresholds excludes insufficient_evidence rows from calibra
 
 
 # ---------------------------------------------------------------------------
-# .applyAutoThresholds -- a marker class entirely absent from the dataset
-# (single-sex RNA data) skips calibration
+# .applyAutoThresholds: a marker class absent from the dataset (single-sex
+# RNA data) skips calibration
 # ---------------------------------------------------------------------------
 
 test_that(".applyAutoThresholds skips calibration and uses single-class thresholds when a marker class was absent", {
-  # Male-associated signal is identically zero (class absent). With a mixed
-  # reported_sex this would otherwise trigger reported-sex calibration, which
-  # could move the thresholds to "explain away" the 4 reported-M replicates
-  # that look female.
+  # Male signal is zero (class absent). Reported-sex calibration would
+  # otherwise move the thresholds to hide the 4 reported-M replicates that
+  # look female.
   results <- tibble::tibble(
     replicate = paste0("r", 1:8),
     male_signal = rep(0, 8),

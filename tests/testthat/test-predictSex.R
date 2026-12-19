@@ -32,10 +32,8 @@ test_that("predictSex applies female_markers/male_markers for RNA end-to-end", {
 # predictSex()'s list(results=, parameters=) output structure
 # ---------------------------------------------------------------------------
 #
-# results and parameters are returned together so the thresholds/pseudocount
-# actually used travel with the output, rather than needing to be retyped
-# (and risking drift from what was actually used) when passed on to a
-# plotting function.
+# parameters carries the thresholds and pseudocount used, so the plotting
+# functions can read them from the output.
 
 test_that("predictSex returns a list with results and parameters elements", {
   counts <- makeTestCounts()
@@ -54,9 +52,7 @@ test_that("predictSex returns a list with results and parameters elements", {
 test_that("predictSex's parameters element records resolved, not NULL, thresholds", {
   counts <- makeTestCounts()
 
-  # male_threshold/female_threshold left NULL -- parameters should record
-  # the modality-specific defaults that were actually resolved and used,
-  # not NULL
+  # Thresholds left NULL: parameters should record the values used, not NULL
   output <- predictSex(verbose = FALSE, 
     input = counts, modality = "RNA", species = "human",
     replicate_labels = colnames(counts),
@@ -97,13 +93,9 @@ test_that("predictSex batch mode also returns list(results=, parameters=), with 
 })
 
 test_that("predictSex: overriding only one side keeps the shipped default for the other class", {
-  # Only male_markers is overridden here -- female should fall back to the
-  # shipped human reference (XIST/TSIX), which aren't present in this tiny
-  # fixture matrix at all. A marker class that is entirely absent from the
-  # object is treated as zero signal with a warning (single-sex support),
-  # so this shows up as an absent female class -- which is exactly what
-  # demonstrates the shipped default is genuinely still in effect, not
-  # silently dropped.
+  # Only male_markers is given, so the female side keeps the shipped human
+  # markers (XIST/TSIX). They are not in this fixture, so the female class
+  # shows up as absent, which shows the shipped markers were kept.
   counts <- makeTestCounts()
 
   expect_warning(
@@ -256,11 +248,8 @@ test_that("predictSex flags a mismatch with an unnamed reported_sex vector, alig
 })
 
 test_that("predictSex errors when RNA's unnamed reported_sex vector doesn't match cell count", {
-  # RNA's unnamed-vector form is checked against ncol(input) (cell count),
-  # not nrow(output) (replicate count) -- see the per-cell-vector tests
-  # later in this file for why. makeTestCounts() has 4 cells; this
-  # vector has 2 values, matching neither cell count nor replicate count,
-  # so it should hit the per-cell-length error specifically.
+  # For RNA an unnamed vector must have one value per cell (4 here); 2 values
+  # should give the per-cell length error
   counts <- makeTestCounts()
   expect_error(
     predictSex(verbose = FALSE, 
@@ -299,9 +288,8 @@ test_that("predictSex normalizes lenient reported_sex spellings for comparison, 
   expect_true(all(!results$sex_mismatch))
 })
 
-test_that("predictSex marks sex_mismatch TRUE, not NA, when the call is insufficient_evidence", {
-  # Zero out both male markers for s1 specifically -- total marker dropout
-  # for that one sample (see test-extractRNA.R for the same pattern).
+test_that("predictSex marks sex_mismatch NA, not TRUE, when the call is insufficient_evidence", {
+  # Both male markers zero in s1 only (as in test-extractRNA.R)
   counts <- makeTestCounts()
   counts["geneY1", "s1"] <- 0
   counts["geneY2", "s1"] <- 0
@@ -351,11 +339,9 @@ test_that("predictSex resolves reported_sex from a Seurat metadata column, colla
 # predictSex()'s reported_sex as an unnamed per-cell vector (RNA only)
 # ---------------------------------------------------------------------------
 #
-# Deliberately validated against ncol(input) (cell count), not nrow(output)
-# (replicate count) -- an unnamed vector matching replicate count would
-# require the caller to already know the post-pseudobulk row order, which
-# isn't guaranteed. See also the .collapsePerCellToReplicate() tests below,
-# which cover the actual collapsing/reordering logic this relies on.
+# Checked against the number of cells, not replicates: one value per
+# replicate would need the caller to know the pseudobulk row order. The
+# .collapsePerCellToReplicate() tests below cover the reduction.
 
 test_that("predictSex resolves reported_sex from an unnamed per-cell vector, collapsed to one value per replicate", {
   testthat::skip_if_not_installed("Seurat")
@@ -396,8 +382,7 @@ test_that("predictSex errors when RNA's unnamed reported_sex vector is per-repli
     )
   )
 
-  # 2 values (one per replicate) instead of 4 (one per cell) -- must be
-  # rejected, not silently accepted and misaligned against the wrong cells
+  # 2 values (one per replicate) instead of 4 (one per cell): an error
   expect_error(
     predictSex(verbose = FALSE, 
       input = object, modality = "RNA", species = "human",
@@ -410,21 +395,16 @@ test_that("predictSex errors when RNA's unnamed reported_sex vector is per-repli
 })
 
 test_that("predictSex correctly pairs reported_sex with the right replicate even when label order is non-alphabetical", {
-  # tapply()'s alphabetical collapsing order has no guaranteed relationship
-  # to results$replicate's actual row order, so assigning by position would
-  # risk pairing a value with the wrong replicate. Replicate names chosen
-  # here so alphabetical order ("aaa_donor" first) and first-appearance
-  # order ("zzz_donor" first) disagree, regardless of which convention
-  # extractRNA() itself happens to use for row order.
+  # tapply() sorts alphabetically, which need not match the results' row
+  # order. Alphabetical ("aaa_donor" first) and first-appearance ("zzz_donor"
+  # first) order differ here, so pairing by position would be caught.
   testthat::skip_if_not_installed("Seurat")
 
   counts <- makeTestCellCounts()
   reps <- c("zzz_donor", "zzz_donor", "aaa_donor", "aaa_donor")
-  # cell1/cell2 (-> zzz_donor) are male-like; cell3/cell4 (-> aaa_donor) are
-  # female-like, by construction (see makeTestCellCounts()) -- reported
-  # values below are deliberately the OPPOSITE of each donor's real signal,
-  # so both come back mismatched, but only if reported_sex is paired with
-  # the CORRECT donor; a swap bug would misassign these silently.
+  # cell1/cell2 (zzz_donor) are male-like, cell3/cell4 (aaa_donor)
+  # female-like. The reported values are the opposite, so both donors are
+  # mismatches only if reported_sex is paired with the right donor.
   reported_per_cell <- c("F", "F", "M", "M")
 
   object <- suppressWarnings(
@@ -475,9 +455,8 @@ test_that(".collapsePerCellToReplicate takes the first value seen within a repli
 })
 
 test_that(".collapsePerCellToReplicate re-orders to match replicate_order, not tapply()'s alphabetical default", {
-  # rep_z sorts AFTER rep_a alphabetically, but replicate_order asks for
-  # rep_z first -- this is exactly the ordering bug being guarded against:
-  # a naive tapply() result assigned by position would silently swap these.
+  # rep_z sorts after rep_a, but replicate_order puts rep_z first; taking
+  # tapply()'s result by position would swap them
   per_cell_values <- c("F", "F", "M", "M")
   per_cell_reps <- c("rep_z", "rep_z", "rep_a", "rep_a")
 
@@ -497,9 +476,8 @@ test_that(".collapsePerCellToReplicate re-orders to match replicate_order, not t
 # .addSexMismatch()'s RNA per-cell-vector path (internal, direct unit tests)
 # ---------------------------------------------------------------------------
 #
-# Uses a plain matrix as `input` (ncol() gives cell count directly, no
-# Seurat/extractRNA() needed) to isolate .addSexMismatch()'s own logic from
-# the rest of the extraction pipeline.
+# A plain matrix as `input` (ncol() is the cell count) tests
+# .addSexMismatch() without extraction.
 
 test_that(".addSexMismatch accepts an unnamed per-cell reported_sex vector for RNA", {
   input_matrix <- matrix(0, nrow = 2, ncol = 4, dimnames = list(NULL, paste0("cell", 1:4)))
@@ -554,11 +532,8 @@ test_that(".addSexMismatch errors when an unnamed reported_sex vector's length d
 })
 
 test_that(".addSexMismatch marks ambiguous/insufficient_evidence calls as mismatches too, given a known reported_sex (direct)", {
-  # modality = "ATAC" here specifically, not "RNA" -- RNA's unnamed-vector
-  # form now goes through its own per-cell-length branch (checked against
-  # ncol(input)), which would crash on input = NULL. ATAC/WGS still use
-  # the generic nrow(output)-based fallback this test is actually meant
-  # to exercise.
+  # ATAC, not RNA: RNA's per-cell branch needs ncol(input) and would fail on
+  # input = NULL. This tests the nrow(output) branch used by ATAC/WGS.
   output <- tibble::tibble(replicate = c("a", "b", "c"), predicted_sex = c("M", "ambiguous", "insufficient_evidence"))
 
   out2 <- seq2sex:::.addSexMismatch(output, input = NULL, modality = "ATAC",
@@ -571,9 +546,8 @@ test_that(".addSexMismatch marks ambiguous/insufficient_evidence calls as mismat
 })
 
 # ---------------------------------------------------------------------------
-# .standardizeReportedSex -- shared helper; an unrecognized reported_sex
-# value (an explicit "unknown"/"not reported" category, a blank string,
-# etc.) must be treated as missing (NA), not as some other known sex
+# .standardizeReportedSex: an unrecognized value ("unknown", "not reported",
+# blank) must become NA, not another sex
 # ---------------------------------------------------------------------------
 
 test_that(".standardizeReportedSex recognizes M/F, case-insensitively and by first letter", {
@@ -628,14 +602,10 @@ test_that("predictSex does not emit the unrecognized-reported-sex message when e
 # predictSex() batch mode (ATAC/WGS with a vector input)
 # ---------------------------------------------------------------------------
 #
-# Real ATAC/WGS extraction needs bedtools/samtools, which can't be assumed
-# available here (same constraint noted in the file header above). These
-# tests use nonexistent file paths on purpose: every per-file call is
-# guaranteed to fail one way or another (missing external tool, missing
-# file, or both), landing in the tryCatch error path -- which is enough to
-# test the batch dispatch logic itself (length validation, per-file
-# matching, one row per file with NAs on failure) without needing a real
-# extraction to actually succeed.
+# bedtools/samtools cannot be assumed installed, so these tests use paths
+# that do not exist: every file fails and lands in the tryCatch error path.
+# That is enough to test batch mode itself (length checks, per-file
+# matching, one row per file with NAs on failure).
 
 test_that("predictSex batch mode errors when reported_sex length doesn't match input", {
   expect_error(
@@ -725,9 +695,8 @@ test_that("predictSex batch mode with n_cores > 1 produces the same shape of res
 })
 
 test_that("predictSex batch mode resolves markers once per call, not once per file", {
-  # Requires testthat >= 3.1.4 for local_mocked_bindings(). An error here
-  # specifically about local_mocked_bindings() not existing means the
-  # installed testthat version is too old, not a failure in predictSex().
+  # Needs testthat >= 3.1.4 for local_mocked_bindings(); an error that it
+  # does not exist means testthat is too old, not a predictSex() failure.
   call_count <- 0
   testthat::local_mocked_bindings(
     getSexMarkers = function(...) {
@@ -750,11 +719,8 @@ test_that("predictSex batch mode resolves markers once per call, not once per fi
 # extractor's output (extractATAC()'s cell_metadata path)
 # ---------------------------------------------------------------------------
 #
-# extractATAC()'s cell_metadata path needs real bedtools/tabix and a real
-# pooled fragment file, so extractATAC() itself is mocked here -- this
-# tests .predictSexOne()'s auto-detection logic specifically, not the
-# extraction itself (covered separately, at the validation level, in
-# test-extractATAC.R).
+# extractATAC() is mocked (the pooled path needs bedtools/tabix and a real
+# file), so this tests only .predictSexOne()'s handling of the column.
 
 test_that("predictSex routes replicate_labels/reported_sex to extractATAC()'s cell_metadata resolution when cell_metadata is present", {
   captured_args <- NULL
@@ -779,11 +745,9 @@ test_that("predictSex routes replicate_labels/reported_sex to extractATAC()'s ce
   expect_equal(captured_args$reported_sex, "some_col")
   expect_identical(captured_args$cell_metadata, cm)
 
-  # The mocked extractATAC() output has no baked-in reported_sex column,
-  # so after being consumed for cell_metadata resolution, reported_sex
-  # should NOT also get reinterpreted by .addSexMismatch() using its
-  # original (column-name-string) value -- no reported_sex/sex_mismatch
-  # columns should appear at all here
+  # The mocked output has no reported_sex column. reported_sex was used for
+  # cell_metadata, so .addSexMismatch() must not read the column name again:
+  # no reported_sex or sex_mismatch columns
   expect_false("reported_sex" %in% names(output$results))
   expect_false("sex_mismatch" %in% names(output$results))
 })
@@ -933,12 +897,9 @@ test_that("predictSex does not warn about n_cores when actually in batch mode", 
 # predictSex()'s post-hoc replicate_labels override (non-pooled ATAC/WGS)
 # ---------------------------------------------------------------------------
 #
-# extractATAC()/extractWGS() always derive `replicate` from the file's own
-# basename, with no name-override parameter of their own.
-# replicate_labels, for a single non-pooled ATAC/WGS call, overrides
-# that afterward inside .predictSexOne(), rather than being threaded into
-# the extractor. Mocked here since real extraction needs bedtools/
-# samtools and a real file.
+# extractATAC()/extractWGS() name the replicate after the file;
+# .predictSexOne() replaces that name with replicate_labels. The extractors
+# are mocked (real extraction needs bedtools/samtools and a file).
 
 test_that("predictSex overrides a WGS extractor's basename-derived replicate afterward, when replicate_labels is given", {
   testthat::local_mocked_bindings(
@@ -994,13 +955,10 @@ test_that("predictSex overrides a non-pooled ATAC extractor's basename-derived r
 # predictSex()'s newly-explicit, modality-specific parameters
 # ---------------------------------------------------------------------------
 #
-# use_assay/use_layer/min_cells/min_female_markers_in_dataset/
-# min_male_markers_in_dataset (RNA-only) and cell_metadata/barcode_labels
-# (ATAC-only), plus min_total_signal/min_markers_in_replicate (shared
-# between ATAC and RNA, warned about only for WGS) are explicit, named
-# parameters, each warned about when supplied for the wrong modality --
-# same mechanism as the existing genome_build warnings, spot-checked here
-# rather than exhaustively (all follow the identical .warnIfUnused() pattern).
+# RNA-only (use_assay, use_layer, min_cells, min_*_markers_in_dataset),
+# ATAC-only (cell_metadata, barcode_labels) and ATAC/RNA
+# (min_total_signal, min_markers_in_replicate) arguments warn when given for
+# another modality. Spot-checked; all use .warnIfUnused().
 
 test_that("predictSex warns when an RNA-only parameter is supplied for a non-RNA modality", {
   expect_warning(
@@ -1032,6 +990,7 @@ test_that("predictSex does not warn about RNA-only parameters for modality = 'RN
     predictSex(verbose = FALSE, 
       input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts), min_cells = 1,
+      male_threshold = 1, female_threshold = 0.1,
       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
     ),
     regexp = NA
@@ -1039,9 +998,8 @@ test_that("predictSex does not warn about RNA-only parameters for modality = 'RN
 })
 
 # ---------------------------------------------------------------------------
-# min_total_signal/min_markers_in_replicate are shared between ATAC and
-# RNA, so warned about only for WGS, not "any non-ATAC modality" the way
-# ATAC-only parameters are.
+# min_total_signal and min_markers_in_replicate apply to ATAC and RNA, so
+# they warn only for WGS
 # ---------------------------------------------------------------------------
 
 test_that("predictSex warns about min_total_signal for modality = 'WGS'", {
@@ -1061,6 +1019,7 @@ test_that("predictSex does not warn about min_total_signal for modality = 'RNA'"
     predictSex(verbose = FALSE, 
       input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts), min_total_signal = 500,
+      male_threshold = 1, female_threshold = 0.1,
       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
     ),
     regexp = NA
@@ -1084,6 +1043,7 @@ test_that("predictSex does not warn about min_markers_in_replicate for modality 
     predictSex(verbose = FALSE, 
       input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts), min_markers_in_replicate = 1,
+      male_threshold = 1, female_threshold = 0.1,
       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
     ),
     regexp = NA
@@ -1091,9 +1051,7 @@ test_that("predictSex does not warn about min_markers_in_replicate for modality 
 })
 
 test_that("predictSex does not warn about min_markers_in_replicate for modality = 'ATAC'", {
-  # min_markers_in_replicate gates ATAC's evidence check too -- this
-  # confirms it's accepted silently for ATAC, not just tolerated as an
-  # unused leftover.
+  # min_markers_in_replicate is used for ATAC, so no warning
   expect_warning(
     tryCatch(
       predictSex(verbose = FALSE, 
@@ -1107,11 +1065,8 @@ test_that("predictSex does not warn about min_markers_in_replicate for modality 
 })
 
 # ---------------------------------------------------------------------------
-# min_female_markers_in_dataset/min_male_markers_in_dataset are RNA-only:
-# unlike min_total_signal/min_markers_in_replicate above, ATAC has no
-# per-replicate analogue for these (the parameter name specifically means
-# a dataset-wide gene-presence check, which doesn't have an ATAC
-# equivalent) -- so these warn for BOTH ATAC and WGS, not just WGS.
+# min_*_markers_in_dataset are RNA-only (a dataset-wide gene check), so they
+# warn for both ATAC and WGS
 # ---------------------------------------------------------------------------
 
 test_that("predictSex warns about min_female_markers_in_dataset for modality = 'WGS'", {
@@ -1155,6 +1110,7 @@ test_that("predictSex does not warn about min_female_markers_in_dataset/min_male
       input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts),
       min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 2,
+      male_threshold = 1, female_threshold = 0.1,
       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
     ),
     regexp = NA

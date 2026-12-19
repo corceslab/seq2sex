@@ -2,7 +2,7 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{getMarkerCPM}
 \alias{getMarkerCPM}
-\title{Get per-marker-gene CPM values for RNA-seq input}
+\title{Get the CPM of each marker gene per replicate (RNA)}
 \usage{
 getMarkerCPM(
   object,
@@ -13,27 +13,29 @@ getMarkerCPM(
 )
 }
 \arguments{
-\item{object}{An object of class \code{Seurat}, \code{SingleCellExperiment}, or a
-plain feature (gene) x replicate/cell matrix of raw counts.}
+\item{object}{a \code{Seurat} or \code{SingleCellExperiment} object, or a plain
+feature (gene) x cell/replicate matrix of raw counts.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
-\item{replicate_labels}{For \code{Seurat}/\code{SingleCellExperiment} objects: either
-a single metadata column name, or a vector of length \code{ncol(object)}.
-For a plain matrix: a vector of length \code{ncol(object)} assigning each
-column to a pseudobulk replicate.}
+\item{replicate_labels}{which replicate each column belongs to (required).
+For \code{Seurat}/\code{SingleCellExperiment}: a metadata column name, or a vector
+of length \code{ncol(object)}. For a plain matrix: a vector of length
+\code{ncol(object)}.}
 
-\item{use_assay}{For \code{Seurat}/\code{SingleCellExperiment} objects, which assay
-to pull counts from. Default \code{NULL} uses the active assay (Seurat) or
-the \code{"counts"} assay (SingleCellExperiment).}
+\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}: the assay to read
+counts from. Default \code{NULL} uses the active assay (Seurat) or
+\code{"counts"} (SingleCellExperiment).}
 
-\item{use_layer}{For \code{Seurat} objects only, which layer (formerly
-"slot") to pull counts from. Default \code{NULL} uses \code{"counts"}.}
+\item{use_layer}{for \code{Seurat} only: the layer (formerly "slot") to read
+counts from. Default \code{NULL} uses \code{"counts"}.}
 }
 \value{
-a long-format tibble: \code{gene}, \code{class}, \code{replicate}, \code{cpm}.
+a long-format tibble with columns \code{gene}, \code{class}, \code{replicate},
+\code{cpm}.
 }
 \description{
-Exposes the gene-level detail \code{extractRNA()} collapses into
-\code{male_signal}/\code{female_signal}.
+Pseudobulks \code{object} by replicate and returns the CPM of each marker gene
+that is present: the per-gene values that \code{extractRNA()} averages into
+\code{male_signal} and \code{female_signal}.
 }

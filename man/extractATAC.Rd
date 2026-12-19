@@ -2,7 +2,7 @@
 % Please edit documentation in R/extractATAC.R
 \name{extractATAC}
 \alias{extractATAC}
-\title{Extract ATAC data}
+\title{Extract ATAC signal}
 \usage{
 extractATAC(
   frag_file,
@@ -16,50 +16,67 @@ extractATAC(
 )
 }
 \arguments{
-\item{frag_file}{path to a bgzipped ATAC fragment file (\verb{*.tsv.gz}).}
+\item{frag_file}{path to an ATAC fragment file (bgzipped \verb{*.tsv.gz};
+gzip and plain text also work), or to an indexed BAM or CRAM file.
+Without \code{cell_metadata}, the replicate is named after the file with
+\code{.tsv.gz} (or \code{.bam}/\code{.cram}) removed.}
 
 \item{markers}{a markers tibble from
 \code{getSexMarkers(assay = "ATAC", ...)}, with columns \code{chrom}, \code{start},
 \code{end}, \code{class}.}
 
-\item{cell_metadata}{optional data frame for a \strong{pooled, multi-donor}
-fragment file -- splits that one file's fragments into one pseudobulked
-row per donor/replicate. Can be left \code{NULL} if
-\code{barcode_labels}/\code{replicate_labels} are supplied directly as vectors
-instead.}
+\item{cell_metadata}{optional data frame with one row per cell, for a
+\strong{pooled, multi-donor} fragment file; the fragments are split into one
+pseudobulk per replicate. Barcodes in the fragment file that are not in
+\code{cell_metadata} are dropped. Not needed if \code{barcode_labels} and
+\code{replicate_labels} are given as vectors.}
 
-\item{barcode_labels, replicate_labels}{each either a column name (a
-single string) in \code{cell_metadata}, or a vector (one value per
-row/cell) supplied directly. If \code{cell_metadata} is supplied, the
-vector form must be the same length as \code{cell_metadata}. If
-\code{cell_metadata} is \emph{not} supplied, both must be given directly as
-vectors (the same length as each other). Left \code{NULL} with
-\code{cell_metadata} supplied, each falls back to column names
-\code{"barcode"}/\code{"replicate"} in \code{cell_metadata}.}
+\item{barcode_labels, replicate_labels}{each a column name in
+\code{cell_metadata}, or a vector with one value per cell. With
+\code{cell_metadata}, a vector must have one value per row of it, and a
+\code{NULL} falls back to the column \code{"barcode"} or \code{"replicate"}. Without
+\code{cell_metadata}, both must be given as vectors of the same length.
+Barcodes must be unique.}
 
-\item{reported_sex}{optional, same column-name-or-vector form as
-\code{barcode_labels}/\code{replicate_labels} above -- a known/reported sex per
-cell, collapsed to one value per replicate and returned as a \code{reported_sex}
-column. Left \code{NULL}, falls back to a column named \code{"reported_sex"} in
-\code{cell_metadata} if one exists.}
+\item{reported_sex}{optional reported sex per cell, in the same
+column-name-or-vector form as \code{barcode_labels}. Reduced to one value per
+replicate (the first one seen) and returned as a \code{reported_sex} column.
+If \code{NULL}, a \code{"reported_sex"} column in \code{cell_metadata} is used if there
+is one. Ignored, with a warning, for a single-donor file: give it to
+\code{predictSex()} instead.}
 
-\item{min_total_signal}{minimum total fragments across all female+male
-regions combined to trust a score. Default 50: fewer fragments are
-reported as insufficient evidence rather than called (with pseudocount 1
-one male fragment would be "M", and low counts leave calls ambiguous by
-sampling alone).}
+\item{min_total_signal}{minimum number of fragments in all marker regions
+combined for a replicate to be called. Default 50: with pseudocount 1, a
+single male fragment would give an \code{"M"} call, and with few fragments
+calls are ambiguous by sampling alone.}
 
-\item{min_markers_in_replicate}{minimum number of regions (male- and
-female-associated combined, not split by class) detected in a given
-replicate to trust its score. Default 1.}
+\item{min_markers_in_replicate}{minimum number of marker regions (male
+and female combined) with at least one fragment. Default 1.}
 }
 \value{
-One row per unique replicate.
-Columns: \code{replicate}, \code{male_signal}, \code{female_signal} (summed fragment
-counts), \code{total_signal}, \code{n_female_regions_detected},
-\code{n_male_regions_detected}, \code{n_total_regions_detected}, \code{evidence_ok},
-and (if a \code{reported_sex} is resolved) \code{reported_sex}.
+a tibble with one row per replicate and columns \code{replicate},
+\code{male_signal}, \code{female_signal} (fragment counts), \code{total_signal},
+\code{n_female_regions_detected}, \code{n_male_regions_detected},
+\code{n_total_regions_detected}, \code{evidence_ok} (both minimums met) and, if a
+reported sex was resolved, \code{reported_sex}.
 }
 \description{
-Extract male-associated/female-associated signal from an ATAC fragment file.
+Counts fragments in the male and female marker regions of an ATAC
+fragment file. With a tabix index (\code{.tbi}) only the marker regions are
+read; without one the file is streamed. Needs \code{bedtools} and \code{tabix} on
+\code{PATH} (see \code{checkDependencies()}). For a pooled, multi-donor file, give
+\code{cell_metadata} or \code{barcode_labels}/\code{replicate_labels} to get one
+pseudobulk row per replicate.
+}
+\details{
+An indexed BAM or CRAM file of aligned ATAC reads can be given instead of
+a fragment file; it needs \code{samtools} instead of \code{bedtools} and \code{tabix}.
+Each read pair (or single-end read) counts as one fragment, and reads
+with mapping quality below 10, unmapped, secondary, supplementary and
+duplicate-flagged reads are left out. The whole file is one replicate, so
+a pooled file needs a fragment file and \code{cell_metadata}.
+
+A peak or tile count matrix (a Cell Ranger ATAC matrix folder or \code{.h5}
+file, an \code{.mtx} file, an \code{.h5ad} file, or a table with one region per row)
+can also be given; it is read by \code{extractATACMatrix()}.
 }

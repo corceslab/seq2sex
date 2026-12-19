@@ -28,3 +28,38 @@ navbar:
 toc:
   depth: 4
 
+
+reference:
+  - title: Predict sex
+    desc: Extract signal, choose thresholds and classify, in one call.
+    contents:
+      - predictSex
+  - title: Markers
+    desc: Shipped male- and female-associated markers.
+    contents:
+      - getSexMarkers
+  - title: Extract signal
+    desc: Male- and female-associated signal per replicate, by modality.
+    contents:
+      - extractRNA
+      - extractRNABam
+      - extractATAC
+      - extractATACObject
+      - extractATACMatrix
+      - extractWGS
+      - checkDependencies
+  - title: Classify
+    desc: Classify signal with fixed thresholds.
+    contents:
+      - classifySex
+  - title: Plots
+    contents:
+      - plotSexRatio
+      - plotSexSignal
+      - plotMarkerGenes
+      - getMarkerCPM
+      - seq2sexTheme
+      - seq2sexPalette
+  - title: Data
+    contents:
+      - sample_data

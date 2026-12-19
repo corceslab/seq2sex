@@ -22,53 +22,53 @@ plotMarkerGenes(
 )
 }
 \arguments{
-\item{object}{An object of class \code{Seurat}, \code{SingleCellExperiment}, or a
-plain feature (gene) x replicate/cell matrix of raw counts.}
+\item{object}{a \code{Seurat} or \code{SingleCellExperiment} object, or a plain
+feature (gene) x cell/replicate matrix of raw counts.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.
-Left \code{NULL} (the default), resolved internally via
-\code{getSexMarkers(species = species, assay = "RNA")} -- pass \code{markers}
-directly instead if you need a mouse reference, a custom marker set,
-or a specific genome build's gene list.}
+If \code{NULL} (default), the shipped RNA markers for \code{species} are used;
+give \code{markers} for a custom marker set.}
 
-\item{species}{\strong{only used if \code{markers} is left \code{NULL}} -- which
-species' shipped marker reference to use. Default \code{"human"}. See
-\code{predictSex()}'s own \code{species} doc for the full list and which ones
-currently only ship RNA markers.}
+\item{species}{used only when \code{markers} is \code{NULL}: the species whose
+shipped RNA markers to use (see \code{predictSex()}). Default \code{NULL} means
+\code{"human"}.}
 
-\item{replicate_labels}{For \code{Seurat}/\code{SingleCellExperiment} objects: either
-a single metadata column name, or a vector of length \code{ncol(object)}.
-For a plain matrix: a vector of length \code{ncol(object)} assigning each
-column to a pseudobulk replicate.}
+\item{replicate_labels}{which replicate each column belongs to (required).
+For \code{Seurat}/\code{SingleCellExperiment}: a metadata column name, or a vector
+of length \code{ncol(object)}. For a plain matrix: a vector of length
+\code{ncol(object)}.}
 
-\item{use_assay}{For \code{Seurat}/\code{SingleCellExperiment} objects, which assay
-to pull counts from. Default \code{NULL} uses the active assay (Seurat) or
-the \code{"counts"} assay (SingleCellExperiment).}
+\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}: the assay to read
+counts from. Default \code{NULL} uses the active assay (Seurat) or
+\code{"counts"} (SingleCellExperiment).}
 
-\item{use_layer}{For \code{Seurat} objects only, which layer (formerly
-"slot") to pull counts from. Default \code{NULL} uses \code{"counts"}.}
+\item{use_layer}{for \code{Seurat} only: the layer (formerly "slot") to read
+counts from. Default \code{NULL} uses \code{"counts"}.}
 
-\item{reported_sex, predicted_sex}{optional named or positional vectors,
-matched loosely (first letter, case-insensitive).}
+\item{reported_sex, predicted_sex}{optional vectors with one value per
+replicate. A named vector is matched by replicate; an unnamed one is
+taken in the sorted order of the replicate labels. \code{reported_sex} is
+read by its first letter, ignoring case (\code{"mixed"} is recognized as
+for \code{predictSex()}); \code{predicted_sex} is used as given.}
 
 \item{plot_type}{\code{"histogram"} (default) or \code{"dotplot"} (one point per
-replicate, requires \code{ggbeeswarm}/\code{ggrepel}).}
+replicate; needs \code{ggbeeswarm}, and \code{ggrepel} to label mismatches).}
 
-\item{log_transform}{Plot \code{log1p(cpm)} (default) or raw CPM.}
+\item{log_transform}{plot \code{log1p(cpm)} (default) or CPM.}
 
-\item{bins}{Number of histogram bins (histogram only).}
+\item{bins}{number of histogram bins (histogram only).}
 
-\item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied.}
+\item{title, subtitle}{optional. If \code{subtitle} is \code{NULL} and both
+\code{reported_sex} and \code{predicted_sex} are given, it lists the mismatches.}
 
-\item{verbose}{A Boolean value indicating whether to use verbose output
-during the execution of this function. Defaults to \code{TRUE}.
-Can be set to \code{FALSE} for a cleaner output.}
+\item{verbose}{logical; print progress messages. Default \code{TRUE}.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-One panel per gene. If both \code{reported_sex} and \code{predicted_sex} are
-supplied, colored by their combination and lists any mismatch in the
-subtitle (and, for \code{plot_type = "dotplot"}, labels it on the plot too).
+Plots the CPM of each marker gene across replicates, one panel per gene,
+as a histogram or a dot plot. Colored by predicted sex, by reported sex,
+or (when both are given) by their combination, with mismatches listed in
+the subtitle and, in the dot plot, labeled on the plot.
 }

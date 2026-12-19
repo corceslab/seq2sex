@@ -1,18 +1,19 @@
-#' Check that required external command-line tools are on PATH
+#' Check that the external command-line tools are on PATH
 #'
-#' ATAC and WGS extraction shell out to bedtools/tabix/samtools. This gives an 
-#' error when a tool is missing.
+#' ATAC extraction calls `bedtools` and `tabix`; WGS extraction and RNA
+#' extraction from BAM files call `samtools`. Stops with install hints if a tool is missing.
 #'
-#' @param modality one of `"ATAC"`, `"WGS"`.
+#' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"` (BAM input).
 #'
 #' @return invisibly `TRUE` if all required tools are found; errors otherwise.
 #' @export
-checkDependencies <- function(modality = c("ATAC", "WGS")) {
+checkDependencies <- function(modality = c("ATAC", "WGS", "RNA")) {
   modality <- match.arg(modality)
   
   required <- switch(modality,
                      ATAC = c("bedtools", "tabix"),
-                     WGS  = c("samtools")
+                     WGS  = c("samtools"),
+                     RNA  = c("samtools")
   )
   
   missing <- required[Sys.which(required) == ""]

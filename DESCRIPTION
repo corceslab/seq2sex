@@ -1,11 +1,11 @@
 Package: seq2sex
 Title: Predict sex from sequencing data
-Version: 0.2.5
+Version: 0.3.0
 Authors@R: 
   c(person("Cathrine", "Sant", , "cathrine.sant@gladstone.ucsf.edu", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-5821-9828")))
 Description: A shared framework for predicting sample sex from ATAC-seq
-    fragment files, bulk/single-nucleus RNA-seq expression, and whole-genome
+    fragment files, bulk/single-nucleus RNA-seq expression or alignments, and whole-genome
     sequencing alignments.
 License: MIT + file LICENSE
 Encoding: UTF-8
@@ -25,6 +25,13 @@ Suggests:
     BPCells,
     SingleCellExperiment,
     SummarizedExperiment,
+    DESeq2,
+    hdf5r,
+    Signac,
+    SeuratObject,
+    Rsamtools,
+    GenomicRanges,
+    IRanges,
     S4Vectors,
     parallel,
     furrr,

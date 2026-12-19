@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1112" width="1000" height="1112" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#666"/></marker></defs>
+<rect width="1000" height="1112" fill="#ffffff"/>
+<text x="46" y="30" font-size="14" font-weight="700" fill="#1a1a1a">Condition, checked from top to bottom</text>
+<text x="556" y="30" font-size="14" font-weight="700" fill="#1a1a1a">Thresholds used (first condition that applies)</text>
+<rect x="46" y="50" width="440" height="92" rx="8" fill="#eef2f7" stroke="#5b7190" stroke-width="1.5"/>
+<text x="266.0" y="100.5" text-anchor="middle" fill="#222" font-size="13"><tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">male_threshold</tspan> and <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">female_threshold</tspan> both given</text>
+<circle cx="22" cy="96.0" r="13" fill="#5b7190"/>
+<text x="22" y="100.5" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">1</text>
+<rect x="556" y="50" width="424" height="92" rx="8" fill="#f1f1f1" stroke="#888888" stroke-width="1.5"/>
+<text x="768.0" y="91.0" text-anchor="middle" font-weight="700" fill="#1a1a1a" font-size="13">Set by the user</text>
+<text x="768.0" y="110.0" text-anchor="middle" fill="#555" font-size="12">used as given</text>
+<line x1="486" y1="96.0" x2="556" y2="96.0" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="508" y="89.0" font-size="12" fill="#666" font-weight="700">yes</text>
+<line x1="266.0" y1="142" x2="266.0" y2="182" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="275.0" y="167" font-size="12" fill="#666" font-weight="700">no</text>
+<rect x="46" y="182" width="440" height="92" rx="8" fill="#eef2f7" stroke="#5b7190" stroke-width="1.5"/>
+<text x="266.0" y="213.6" text-anchor="middle" fill="#222" font-size="13">RNA only: one sex's marker genes are all</text>
+<text x="266.0" y="232.6" text-anchor="middle" fill="#222" font-size="13">missing from the data</text>
+<text x="266.0" y="251.6" text-anchor="middle" fill="#555" font-size="12">e.g. a female-only dataset with the Y-linked genes filtered out</text>
+<circle cx="22" cy="228.0" r="13" fill="#5b7190"/>
+<text x="22" y="232.5" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">2</text>
+<rect x="556" y="182" width="424" height="92" rx="8" fill="#f1f1f1" stroke="#888888" stroke-width="1.5"/>
+<text x="768.0" y="213.6" text-anchor="middle" font-weight="700" fill="#1a1a1a" font-size="13">Fixed cutoffs on the remaining markers</text>
+<text x="768.0" y="232.6" text-anchor="middle" fill="#555" font-size="12">only male markers: M &gt; 5 CPM, F &lt; 1 CPM</text>
+<text x="768.0" y="251.6" text-anchor="middle" fill="#555" font-size="12">only female markers: F &gt; 20 CPM, M &lt; 2 CPM</text>
+<line x1="486" y1="228.0" x2="556" y2="228.0" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="508" y="221.0" font-size="12" fill="#666" font-weight="700">yes</text>
+<line x1="266.0" y1="274" x2="266.0" y2="314" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="275.0" y="299" font-size="12" fill="#666" font-weight="700">no</text>
+<rect x="46" y="314" width="440" height="92" rx="8" fill="#eef2f7" stroke="#5b7190" stroke-width="1.5"/>
+<text x="266.0" y="336.1" text-anchor="middle" fill="#222" font-size="13">6 or more replicates that form two groups</text>
+<text x="266.0" y="355.1" text-anchor="middle" fill="#222" font-size="13">at least 10× apart in ratio</text>
+<text x="266.0" y="374.1" text-anchor="middle" fill="#555" font-size="12">the higher group must look male and the lower female, judged</text>
+<text x="266.0" y="393.1" text-anchor="middle" fill="#555" font-size="12">by marker signal or confirmed by the reported sex</text>
+<circle cx="22" cy="360.0" r="13" fill="#5b7190"/>
+<text x="22" y="364.5" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">3</text>
+<rect x="556" y="314" width="424" height="92" rx="8" fill="#e3f1e5" stroke="#4c8a57" stroke-width="1.5"/>
+<text x="768.0" y="336.1" text-anchor="middle" font-weight="700" fill="#1a1a1a" font-size="13">Set from the two groups</text>
+<text x="768.0" y="355.1" text-anchor="middle" fill="#555" font-size="12"><tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">male_threshold</tspan>: at least 10× below the male group's centre</text>
+<text x="768.0" y="374.1" text-anchor="middle" fill="#555" font-size="12"><tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">female_threshold</tspan>: at least 10× above the female group's centre</text>
+<text x="768.0" y="393.1" text-anchor="middle" fill="#555" font-size="12">replicates between the groups are called ambiguous</text>
+<line x1="486" y1="360.0" x2="556" y2="360.0" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="508" y="353.0" font-size="12" fill="#666" font-weight="700">yes</text>
+<line x1="266.0" y1="406" x2="266.0" y2="446" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="275.0" y="431" font-size="12" fill="#666" font-weight="700">no</text>
+<rect x="46" y="446" width="440" height="92" rx="8" fill="#eef2f7" stroke="#5b7190" stroke-width="1.5"/>
+<text x="266.0" y="487.1" text-anchor="middle" fill="#222" font-size="13">At least 2 replicates reported male</text>
+<text x="266.0" y="506.1" text-anchor="middle" fill="#222" font-size="13">and at least 2 reported female</text>
+<circle cx="22" cy="492.0" r="13" fill="#5b7190"/>
+<text x="22" y="496.5" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">4</text>
+<rect x="556" y="446" width="424" height="92" rx="8" fill="#e3f1e5" stroke="#4c8a57" stroke-width="1.5"/>
+<text x="768.0" y="477.6" text-anchor="middle" font-weight="700" fill="#1a1a1a" font-size="13">Fitted to the reported sex</text>
+<text x="768.0" y="496.6" text-anchor="middle" fill="#555" font-size="12">as many of the reported replicates as possible</text>
+<text x="768.0" y="515.5" text-anchor="middle" fill="#555" font-size="12">are called their reported sex</text>
+<line x1="486" y1="492.0" x2="556" y2="492.0" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="508" y="485.0" font-size="12" fill="#666" font-weight="700">yes</text>
+<line x1="266.0" y1="538" x2="266.0" y2="578" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="275.0" y="563" font-size="12" fill="#666" font-weight="700">no</text>
+<rect x="46" y="578" width="440" height="92" rx="8" fill="#eef2f7" stroke="#5b7190" stroke-width="1.5"/>
+<text x="266.0" y="628.5" text-anchor="middle" fill="#222" font-size="13">Fewer than 6 replicates</text>
+<circle cx="22" cy="624.0" r="13" fill="#5b7190"/>
+<text x="22" y="628.5" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">5</text>
+<rect x="556" y="578" width="424" height="92" rx="8" fill="#f1f1f1" stroke="#888888" stroke-width="1.5"/>
+<text x="768.0" y="600.0" text-anchor="middle" font-weight="700" fill="#1a1a1a" font-size="13">Default thresholds</text>
+<text x="768.0" y="619.0" text-anchor="middle" fill="#555" font-size="12">RNA:   M &gt; 1,    F ≤ 0.1</text>
+<text x="768.0" y="638.0" text-anchor="middle" fill="#555" font-size="12">ATAC:  M &gt; 0.5,  F ≤ 0.1</text>
+<text x="768.0" y="657.0" text-anchor="middle" fill="#555" font-size="12">WGS:   M &gt; 0.5,  F ≤ 0.2</text>
+<line x1="486" y1="624.0" x2="556" y2="624.0" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="508" y="617.0" font-size="12" fill="#666" font-weight="700">yes</text>
+<line x1="266.0" y1="670" x2="266.0" y2="710" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="275.0" y="695" font-size="12" fill="#666" font-weight="700">no</text>
+<rect x="46" y="710" width="440" height="92" rx="8" fill="#eef2f7" stroke="#5b7190" stroke-width="1.5"/>
+<text x="266.0" y="741.5" text-anchor="middle" fill="#222" font-size="13">One group of replicates, all reported as one sex,</text>
+<text x="266.0" y="760.5" text-anchor="middle" fill="#222" font-size="13">that the default thresholds call ambiguous, or call</text>
+<text x="266.0" y="779.5" text-anchor="middle" fill="#222" font-size="13">the other sex when at least 2 replicates are reported</text>
+<circle cx="22" cy="756.0" r="13" fill="#5b7190"/>
+<text x="22" y="760.5" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">6</text>
+<rect x="556" y="710" width="424" height="92" rx="8" fill="#e3f1e5" stroke="#4c8a57" stroke-width="1.5"/>
+<text x="768.0" y="732.0" text-anchor="middle" font-weight="700" fill="#1a1a1a" font-size="13">Group called its reported sex</text>
+<text x="768.0" y="751.0" text-anchor="middle" fill="#555" font-size="12">male group: <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">male_threshold</tspan> 10× below its centre,</text>
+<text x="768.0" y="770.0" text-anchor="middle" fill="#555" font-size="12"><tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">female_threshold</tspan> 10× below that</text>
+<text x="768.0" y="789.0" text-anchor="middle" fill="#555" font-size="12">(female group: the reverse)</text>
+<line x1="486" y1="756.0" x2="556" y2="756.0" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="508" y="749.0" font-size="12" fill="#666" font-weight="700">yes</text>
+<line x1="266.0" y1="802" x2="266.0" y2="842" stroke="#666" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="275.0" y="827" font-size="12" fill="#666" font-weight="700">no</text>
+<rect x="46" y="842" width="440" height="78" rx="8" fill="#f1f1f1" stroke="#888888" stroke-width="1.5"/>
+<text x="266.0" y="866.5" text-anchor="middle" font-weight="700" fill="#1a1a1a" font-size="13">Default thresholds (values in 5)</text>
+<text x="266.0" y="885.5" text-anchor="middle" fill="#555" font-size="12">a warning if the group lies between them,</text>
+<text x="266.0" y="904.5" text-anchor="middle" fill="#555" font-size="12">so that most replicates would be ambiguous</text>
+<circle cx="22" cy="881.0" r="13" fill="#5b7190"/>
+<text x="22" y="885.5" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">7</text>
+<rect x="46" y="948" width="934" height="118" rx="8" fill="#fff8e5" stroke="#c9a33c" stroke-width="1.5"/>
+<text x="60" y="966.2" text-anchor="start" font-weight="700" fill="#1a1a1a" font-size="12">Checks afterwards (thresholds from 3, 4 and 6, raw counts only)</text>
+<text x="60" y="984.2" text-anchor="start" fill="#222" font-size="12">• If <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">male_threshold</tspan> is not above <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">female_threshold</tspan>, the default thresholds are used instead.</text>
+<text x="60" y="1002.2" text-anchor="start" fill="#222" font-size="12">• A warning if a threshold is more than 10× from its default (100× in 3), or if <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">male_threshold</tspan></text>
+<text x="72" y="1020.2" text-anchor="start" fill="#222" font-size="12">is more than 100× <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">female_threshold</tspan> (not in 3).</text>
+<text x="60" y="1038.2" text-anchor="start" fill="#222" font-size="12">• Normalized RNA input (<tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">counts_type</tspan>) that ends at the default thresholds (2, 5 or 7) is called</text>
+<text x="72" y="1056.2" text-anchor="start" fill="#222" font-size="12">"uncalibrated" instead of M or F.</text>
+<rect x="46" y="1084" width="14" height="14" rx="3" fill="#eef2f7" stroke="#5b7190"/>
+<text x="66" y="1095" font-size="12" fill="#444">condition</text>
+<rect x="256" y="1084" width="14" height="14" rx="3" fill="#e3f1e5" stroke="#4c8a57"/>
+<text x="276" y="1095" font-size="12" fill="#444">set from this dataset</text>
+<rect x="466" y="1084" width="14" height="14" rx="3" fill="#f1f1f1" stroke="#888888"/>
+<text x="486" y="1095" font-size="12" fill="#444">fixed values</text>
+</svg>

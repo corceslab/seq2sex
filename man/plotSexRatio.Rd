@@ -2,7 +2,7 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{plotSexRatio}
 \alias{plotSexRatio}
-\title{Plot the male-/female-associated ratio distribution}
+\title{Plot the distribution of the male/female signal ratio}
 \usage{
 plotSexRatio(
   results,
@@ -15,32 +15,32 @@ plotSexRatio(
 )
 }
 \arguments{
-\item{results}{a tibble with \code{ratio}/\code{predicted_sex} columns (any
-modality's \code{classifySex()} output), or the whole list returned by
-\code{predictSex()} -- if the latter, \code{male_threshold}/\code{female_threshold}
-are pulled from its \code{parameters} automatically unless overridden
-below. \code{reported_sex}/\code{replicate}, if present, enable mismatch coloring
-and the subtitle listing.}
+\item{results}{the list returned by \code{predictSex()}, or a tibble with
+\code{ratio} and \code{predicted_sex} columns (e.g. \code{classifySex()} output, or
+\code{predictSex()$results}). With the list, the thresholds are taken from
+its \code{parameters} unless given below. A \code{reported_sex} column adds
+mismatch coloring; with a \code{replicate} column too, the subtitle lists the
+mismatches.}
 
-\item{male_threshold, female_threshold}{thresholds used to generate
-\code{results}. Left \code{NULL}, pulled from \code{results$parameters} if \code{results}
-is \code{predictSex()}'s list output, else default to \code{1}/\code{0.1}.}
+\item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},
+taken from \code{results$parameters} when \code{results} is the \code{predictSex()}
+list, otherwise 1 and 0.1.}
 
-\item{log_scale}{Plot \code{log10(ratio)} (default) or raw \code{ratio}.}
+\item{log_scale}{plot \code{log10(ratio)} (default) or \code{ratio}.}
 
-\item{bins}{Number of histogram bins.}
+\item{bins}{number of histogram bins.}
 
-\item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied,
-plus any sample that can't be plotted (non-finite ratio, e.g. zero female
-signal with \code{pseudocount = 0}) as \code{"<replicate>: <predicted_sex> (not plotted)"}.}
+\item{title, subtitle}{optional. The default subtitle lists mismatches and
+any sample that cannot be plotted (non-finite ratio, e.g. zero female
+signal with \code{pseudocount = 0}) as
+\code{"<replicate>: <predicted_sex> (not plotted)"}.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Histogram of \code{ratio}, with dashed lines at the classification
-thresholds. Works on any modality's output. Colored by the combination
-of \code{reported_sex}/\code{predicted_sex} if \code{reported_sex} is present
-(falling back to \code{predicted_sex} alone otherwise), and lists any
-mismatch in the subtitle.
+Histogram of \code{ratio} with dashed lines at the two thresholds, for any
+modality. Bars are colored by predicted sex, or, if the results have a
+\code{reported_sex} column, by the combination of predicted and reported sex,
+with mismatches listed in the subtitle.
 }

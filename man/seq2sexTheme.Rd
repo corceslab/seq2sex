@@ -42,7 +42,10 @@ seq2sexTheme(
 
 \item{rotate_x_axis_text_90, rotate_y_axis_text_90}{Rotate axis text 90 degrees.}
 }
+\value{
+a \code{ggplot2} theme.
+}
 \description{
-The ggplot2 theme used across seq2sex's plotting functions. Ported
-directly from \code{permuteDEtheme()} in permuteDE.
+The ggplot2 theme used by the seq2sex plotting functions, adapted from
+\code{permuteDEtheme()} in the permuteDE package.
 }

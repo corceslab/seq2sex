@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 760" width="1040" height="760" font-family="Helvetica, Arial, sans-serif">
+<rect width="1040" height="760" fill="#ffffff"/>
+<text x="520.0" y="32" font-size="18" font-weight="700" fill="#1a1a1a" text-anchor="middle">Input accepted by <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">predictSex()</tspan></text>
+<rect x="205" y="56" width="268" height="68" rx="8" fill="#4a74b0" stroke="#4a74b0" stroke-width="1.5"/>
+<text x="339.0" y="80" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">RNA</text>
+<text x="339.0" y="100" font-size="12" fill="#ffffff" text-anchor="middle"><tspan font-family="Menlo, Consolas, monospace">extractRNA()</tspan>, <tspan font-family="Menlo, Consolas, monospace">extractRNABam()</tspan></text>
+<rect x="485" y="56" width="268" height="68" rx="8" fill="#4c8a57" stroke="#4c8a57" stroke-width="1.5"/>
+<text x="619.0" y="80" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">ATAC</text>
+<text x="619.0" y="100" font-size="12" fill="#ffffff" text-anchor="middle"><tspan font-family="Menlo, Consolas, monospace">extractATAC()</tspan>, <tspan font-family="Menlo, Consolas, monospace">extractATACObject()</tspan>,</text>
+<text x="619.0" y="115" font-size="12" fill="#ffffff" text-anchor="middle"><tspan font-family="Menlo, Consolas, monospace">extractATACMatrix()</tspan></text>
+<rect x="765" y="56" width="268" height="68" rx="8" fill="#c27c2c" stroke="#c27c2c" stroke-width="1.5"/>
+<text x="899.0" y="80" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">WGS</text>
+<text x="899.0" y="100" font-size="12" fill="#ffffff" text-anchor="middle"><tspan font-family="Menlo, Consolas, monospace">extractWGS()</tspan></text>
+<text x="180" y="192.0" font-size="14" font-weight="700" fill="#1a1a1a" text-anchor="end">Aligned reads</text>
+<text x="180" y="210.0" font-size="12" font-weight="400" fill="#666" text-anchor="end">indexed BAM / CRAM</text>
+<rect x="205" y="138" width="268" height="112" rx="8" fill="#e8f0fb" stroke="#4a74b0" stroke-width="1.5"/>
+<text x="339.0" y="170.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">BAM / CRAM files</text>
+<text x="339.0" y="189.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">reads on each marker gene,</text>
+<text x="339.0" y="208.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">one sample per file</text>
+<text x="339.0" y="227.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">needs <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">genome_build</tspan></text>
+<rect x="485" y="138" width="268" height="112" rx="8" fill="#e6f4ea" stroke="#4c8a57" stroke-width="1.5"/>
+<text x="619.0" y="180.0" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">BAM / CRAM files</text>
+<text x="619.0" y="199.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">read pairs in marker regions,</text>
+<text x="619.0" y="218.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">one sample per file</text>
+<rect x="765" y="138" width="268" height="112" rx="8" fill="#fdf0e3" stroke="#c27c2c" stroke-width="1.5"/>
+<text x="899.0" y="180.0" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">BAM / CRAM files</text>
+<text x="899.0" y="199.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">mapped reads on chrX and chrY,</text>
+<text x="899.0" y="218.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">one sample per file</text>
+<text x="180" y="335.0" font-size="14" font-weight="700" fill="#1a1a1a" text-anchor="end">Quantified data</text>
+<text x="180" y="353.0" font-size="12" font-weight="400" fill="#666" text-anchor="end">pipeline output files</text>
+<rect x="205" y="262" width="268" height="150" rx="8" fill="#e8f0fb" stroke="#4a74b0" stroke-width="1.5"/>
+<text x="339.0" y="294.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Cell Ranger output</text>
+<text x="339.0" y="313.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">matrix folder or <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">.h5</tspan></text>
+<text x="339.0" y="332.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Count files</text>
+<text x="339.0" y="351.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">STAR, featureCounts, HTSeq,</text>
+<text x="339.0" y="370.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">RSEM, Salmon, kallisto,</text>
+<text x="339.0" y="389.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">merged count tables</text>
+<rect x="485" y="262" width="268" height="150" rx="8" fill="#e6f4ea" stroke="#4c8a57" stroke-width="1.5"/>
+<text x="619.0" y="294.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Fragment files</text>
+<text x="619.0" y="313.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle"><tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">fragments.tsv.gz</tspan>, one sample per file,</text>
+<text x="619.0" y="332.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">or a pooled file split by donor</text>
+<text x="619.0" y="351.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">with <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">cell_metadata</tspan></text>
+<text x="619.0" y="370.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Peak or tile matrices</text>
+<text x="619.0" y="389.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">Cell Ranger ATAC, <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">.mtx</tspan>, <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">.h5ad</tspan>, tables</text>
+<rect x="765" y="262" width="268" height="150" rx="8" fill="#fafafa" stroke="#dddddd" stroke-width="1.5" stroke-dasharray="5,4"/>
+<text x="899.0" y="342.0" font-size="12" font-weight="400" fill="#aaa" text-anchor="middle" font-style="italic">not supported</text>
+<text x="180" y="517.0" font-size="14" font-weight="700" fill="#1a1a1a" text-anchor="end">R objects</text>
+<text x="180" y="535.0" font-size="12" font-weight="400" fill="#666" text-anchor="end">loaded in R</text>
+<rect x="205" y="424" width="268" height="190" rx="8" fill="#e8f0fb" stroke="#4a74b0" stroke-width="1.5"/>
+<text x="339.0" y="467.0" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Seurat, SingleCellExperiment,</text>
+<text x="339.0" y="486.0" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">SummarizedExperiment</text>
+<text x="339.0" y="505.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">(including DESeq2 <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">DESeqDataSet</tspan>)</text>
+<text x="339.0" y="524.0" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Count matrix</text>
+<text x="339.0" y="543.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle"><tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">matrix</tspan>, <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">dgCMatrix</tspan></text>
+<text x="339.0" y="562.0" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">MarchR project</text>
+<text x="339.0" y="581.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">all: counts in memory or on disk (BPCells)</text>
+<rect x="485" y="424" width="268" height="190" rx="8" fill="#e6f4ea" stroke="#4c8a57" stroke-width="1.5"/>
+<text x="619.0" y="457.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Signac object</text>
+<text x="619.0" y="476.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">reads its fragment files</text>
+<text x="619.0" y="495.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">ArchR project</text>
+<text x="619.0" y="514.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">reads its Arrow files</text>
+<text x="619.0" y="533.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">MarchR project, BPCells fragments</text>
+<text x="619.0" y="552.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">pseudobulked by a cell metadata column</text>
+<text x="619.0" y="571.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Peak or tile matrix</text>
+<text x="619.0" y="590.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">matrix, <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">SummarizedExperiment</tspan></text>
+<rect x="765" y="424" width="268" height="190" rx="8" fill="#fafafa" stroke="#dddddd" stroke-width="1.5" stroke-dasharray="5,4"/>
+<text x="899.0" y="524.0" font-size="12" font-weight="400" fill="#aaa" text-anchor="middle" font-style="italic">not supported</text>
+<text x="180" y="656" font-size="14" font-weight="700" fill="#1a1a1a" text-anchor="end">Signal table</text>
+<text x="180" y="674" font-size="12" font-weight="400" fill="#666" text-anchor="end">any modality</text>
+<rect x="205" y="626" width="828" height="66" rx="8" fill="#f1eef8" stroke="#6f5aa8" stroke-width="1.5"/>
+<text x="619.0" y="654" font-size="13" font-weight="400" fill="#222" text-anchor="middle">Data frame with <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">replicate</tspan>, <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">male_signal</tspan>, <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">female_signal</tspan></text>
+<text x="619.0" y="674" font-size="12" font-weight="400" fill="#555" text-anchor="middle">e.g. the row-bound output of several extract calls, classified together</text>
+<text x="20" y="714" font-size="12" font-weight="400" fill="#444" text-anchor="start">Also needed: <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">samtools</tspan> for BAM/CRAM files; <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">bedtools</tspan> and <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">tabix</tspan> for ATAC fragment files; the R package <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">hdf5r</tspan> for <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">.h5</tspan> and <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">.h5ad</tspan> files; Signac, ArchR, MarchR or BPCells for their objects.</text>
+<text x="20" y="734" font-size="12" font-weight="400" fill="#444" text-anchor="start">A vector of file paths is run as a batch and classified together. Sample names come from the file or folder names (<tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">replicate_labels</tspan> renames them).</text>
+</svg>

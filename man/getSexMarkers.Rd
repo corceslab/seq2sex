@@ -2,7 +2,7 @@
 % Please edit documentation in R/getSexMarkers.R
 \name{getSexMarkers}
 \alias{getSexMarkers}
-\title{Get reference sex markers for a species/assay/genome build}
+\title{Get the shipped sex markers for a species, assay and genome build}
 \usage{
 getSexMarkers(
   species = c("human", "mouse", "chimp", "macaque", "marmoset", "rat"),
@@ -11,40 +11,54 @@ getSexMarkers(
 )
 }
 \arguments{
-\item{species}{one of \code{"human"}, \code{"mouse"},
-\code{"chimp"}, \code{"macaque"} (any \emph{Macaca}: the symbols are shared),
-\code{"marmoset"}, \code{"rat"}. (Not supported: mouse lemur -- no
-reference assembly has a Y chromosome or an XIST gene model; pig, cattle,
-bonobo and orangutan -- no public data with donors of both sexes to check markers on.) Only
-\code{"human"}/\code{"mouse"} ship markers for every modality (\code{"RNA"}, \code{"ATAC"}
--- human hg38, mouse mm10/mm39 -- and \code{"WGS"}); the others ship \code{"RNA"}
-markers only (human/mouse marker genes, checked on public data from each
-species: see \code{inst/extdata/markers/README.md} for the limits);
-requesting \code{"ATAC"}/\code{"WGS"} for one of them fails at \code{getSexMarkers()}
-with a clear message naming the missing file, rather than here. Gene
-symbols are matched exactly (case-sensitive): \code{"Xist"} (mouse, rat) is
-not \code{"XIST"}. When a marker is missing but present with different
-case, the error or warning says so, since that usually means the wrong
+\item{species}{one of \code{"human"}, \code{"mouse"}, \code{"chimp"}, \code{"macaque"} (any
+\emph{Macaca}; the gene symbols are shared), \code{"marmoset"}, \code{"rat"}. Only
+human and mouse ship markers for every modality (RNA; ATAC for hg38,
+hg19, mm10 and mm39; WGS). The other species ship RNA markers only: human or
+mouse marker genes, checked on public data from each species (see
+\code{inst/extdata/markers/README.md} for the limits). Asking for ATAC or WGS
+with one of them stops in \code{getSexMarkers()} with an error that names the
+missing file. For another species, pick the closest listed species and
+give your own marker genes with \code{female_markers} and \code{male_markers}. Gene
+symbols are matched exactly, so \code{"Xist"} (mouse, rat) does not match
+\code{"XIST"}. When a marker is missing but present with different letter
+case, the error or warning says so, because that usually means the wrong
 species was chosen.}
 
 \item{assay}{one of \code{"RNA"}, \code{"ATAC"}, \code{"WGS"}.}
 
-\item{genome_build}{required for \code{"ATAC"} (e.g. \code{"hg38"}); not used for
-\code{"RNA"}/\code{"WGS"}}
+\item{genome_build}{required for \code{"ATAC"} (\code{"hg38"}, \code{"hg19"}, \code{"mm10"},
+\code{"mm39"}) and for RNA BAM files (e.g. \code{"hg38"}, \code{"hg19"}, \code{"mm10"},
+\code{"mm39"}, \code{"panTro6"}, \code{"rheMac10"}, \code{"calJac4"}, \code{"rn7"}, \code{"rn6"}; see
+\code{getSexMarkers()}); not used for other RNA input or \code{"WGS"}.}
 }
 \value{
-a tibble of reference markers. Column layout depends on assay:
+a tibble of markers. The columns depend on \code{assay}:
 \itemize{
-\item \code{RNA}:  \code{gene}, \code{class} (\code{"female"} or \code{"male"}), and \code{aliases}:
-other feature names of the same gene, \code{";"}-separated (the gene's
-Ensembl gene IDs, and NCBI \code{LOC} IDs where a gene model has no symbol).
-A marker whose own name is not a feature in the data is matched through
-its first alias that is (an Ensembl ID also matches a versioned feature,
-e.g. \code{ENSG00000229807.13}), and reported under the marker name.
-\item \code{ATAC}: \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"})
-\item \code{WGS}:  \code{chrom}, \code{class} (\code{"female"} or \code{"male"})
+\item \code{RNA} with a \code{genome_build} (for BAM input): \code{chrom}, \code{start}, \code{end},
+\code{class} and \code{gene}, one row per gene (two rows for a gene annotated at
+two places). Builds: human hg38, hg19; mouse mm10, mm39; chimp
+panTro6; macaque rheMac10; marmoset calJac4; rat rn7, rn6.
+\item \code{RNA} without a \code{genome_build}: \code{gene}, \code{class} (\code{"female"} or \code{"male"}) and \code{aliases}: other
+feature names of the same gene, separated by \code{";"} (Ensembl gene IDs,
+and NCBI \code{LOC} IDs where a gene model has no symbol). A marker whose
+own name is not a feature in the data is matched through its first
+alias that is (an Ensembl ID also matches a versioned feature, e.g.
+\code{ENSG00000229807.13}) and is reported under the marker name.
+\item \code{ATAC}: \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"}).
+\item \code{WGS}: \code{chrom}, \code{class} (\code{"female"} or \code{"male"}).
 }
 }
 \description{
-Default markers are shipped as flat files under \verb{inst/extdata/markers/}.
+Reads the marker file for \code{species} and \code{assay} from
+\verb{inst/extdata/markers/} (\verb{<species>_RNA.tsv},
+\verb{<species>_RNA_<genome_build>.bed}, \verb{<species>_ATAC_<genome_build>.bed}
+or \verb{<species>_WGS.tsv}). Stops with the list of available files if there
+is no file for the combination.
+}
+\examples{
+getSexMarkers(species = "human", assay = "RNA")
+getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm39")
+getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
+
 }

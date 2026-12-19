@@ -2,13 +2,6 @@
 # seq2sex 0.2.0: new species, mouse ATAC markers, counts_type, case hints
 # ---------------------------------------------------------------------------
 
-test_that("bonobo and orangutan are refused with the reason (0.2.2)", {
-  expect_error(getSexMarkers("bonobo", "RNA"), "Bonobo is not supported")
-  expect_error(getSexMarkers("orangutan", "RNA"), "Orangutan is not supported")
-  expect_false(any(c("bonobo_RNA.tsv", "orangutan_RNA.tsv") %in%
-                   list.files(system.file("extdata", "markers", package = "seq2sex"))))
-})
-
 test_that("macaque markers have no ZFY (0.2.2)", {
   expect_false("ZFY" %in% getSexMarkers("macaque", "RNA")$gene)
 })
@@ -81,7 +74,7 @@ test_that("normalized input calibrated on reported sex gives calls", {
   rs <- stats::setNames(rep(c("M", "F"), each = 4), st$replicate)
   out <- predictSex(verbose = FALSE, input = st, modality = "RNA", species = "human",
                     counts_type = "log_normalized", reported_sex = rs)
-  expect_equal(out$parameters$threshold_method, "reported_sex_calibration")
+  expect_equal(out$parameters$threshold_method, "two_groups")
   expect_equal(out$results$predicted_sex, rep(c("M", "F"), each = 4))
 })
 

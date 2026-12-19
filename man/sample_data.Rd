@@ -3,18 +3,22 @@
 \docType{data}
 \name{sample_data}
 \alias{sample_data}
-\title{Sample dataset: sample_data}
+\title{Example RNA data}
 \format{
-A Seurat object with 9 features across 1300 cells:
+A Seurat object with 9 features (the human RNA marker genes
+except EIF1AY) and 1300 cells (13 replicates of 100 cells):
 \describe{
-\item{counts}{Count matrix}
-\item{meta.data}{Metadata columns: replicate, reported_sex}
+\item{counts}{raw counts (assay \code{"RNA"}, layer \code{"counts"})}
+\item{meta.data}{columns \code{replicate} (\code{"S1"} to \code{"S13"}) and
+\code{reported_sex} (\code{"Male"} or \code{"Female"})}
 }
 }
 \usage{
 sample_data
 }
 \description{
-A small Seurat object with sample values.
+A small Seurat object downsampled from human renal cortex
+single-nucleus/single-cell RNA-seq (Acera-Mateos et al. 2025, bioRxiv),
+used in the tutorial.
 }
 \keyword{datasets}

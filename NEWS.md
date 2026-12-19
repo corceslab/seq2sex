@@ -1,13 +1,83 @@
+# seq2sex 0.3.0
+
+* More input types, so sex can be checked at more stages of an analysis:
+  - RNA count files: STAR `ReadsPerGene.out.tab` (the strand column with the most reads), featureCounts (one sample
+    per column), HTSeq, RSEM `genes.results`, Salmon `quant.sf` / `quant.genes.sf` and kallisto `abundance.tsv`
+    (GENCODE-style transcript names are summed to genes), and count tables with one column per sample (e.g.
+    nf-core/rnaseq merged gene counts). Give a path, or a vector of paths, to `predictSex()` or `extractRNA()`;
+    samples are named after the file or folder.
+  - Cell Ranger output: a `filtered_feature_bc_matrix` folder (or the `outs` folder) or `.h5` file (needs `hdf5r`),
+    one sample per path, or split by a per-barcode `replicate_labels`.
+  - `SummarizedExperiment` objects, including DESeq2 `DESeqDataSet`s: one sample per column by default, and
+    `reported_sex` can name a `colData` column.
+  - Signac objects and ArchR projects (new `extractATACObject()`): fragments of the object's cells are read from its
+    fragment files (Signac, with Rsamtools; no `bedtools`/`tabix` needed) or Arrow files (ArchR, needs the ArchR
+    package) and pseudobulked by a cell metadata column (default: one replicate per fragment file, or the ArchR
+    `Sample` column).
+  - MarchR projects (RNA and ATAC) and BPCells fragments (ATAC): fragments or RNA counts are read dataset by
+    dataset with BPCells and pseudobulked by a cell metadata column (default: one replicate per dataset). Needs the
+    MarchR and BPCells packages.
+  - ATAC peak or tile count matrices (new `extractATACMatrix()`), for data without fragment files: Cell Ranger ATAC
+    / ARC matrix folders and `.h5` files, `.mtx` files, AnnData `.h5ad` files (e.g. SnapATAC cell x bin matrices),
+    tables with one region per row (e.g. UCSC Cell Browser `exprMatrix.tsv.gz`), and matrices, `SummarizedExperiment`s
+    (e.g. from `ArchR::getMatrixFromProject()`) and Signac objects without fragment files. The counts of the peaks or
+    tiles that overlap each marker region are added up; only those rows are read, so large files are read in one pass.
+    It stops when the matrix has no chrY features (often removed during processing), when the features are not
+    regions (gene activity) and when the values are not whole numbers, and warns when the calls use the default
+    thresholds, which were set on fragment counts.
+  - Human hg19 ATAC markers (`human_ATAC_hg19.bed`): the hg38 regions converted to GRCh37.
+  - RNA counts stored on disk with BPCells (in a Seurat, SingleCellExperiment or plain matrix) are read marker genes
+    only, without loading the whole matrix.
+  - ATAC BAM/CRAM files: `extractATAC()` and `predictSex(modality = "ATAC")` count read pairs in the marker regions
+    with `samtools` (mapping quality 10 or more), one sample per file.
+* RNA calls from BAM/CRAM files: `predictSex(input = <BAM paths>, modality = "RNA", genome_build = ...)` and the new
+  `extractRNABam()` count the reads on each marker gene with `samtools` (mapping quality 10 or more; no secondary,
+  supplementary or duplicate reads) and give CPM signal in the same form as `extractRNA()`, one sample per file.
+  Gene coordinates ship for human hg38, hg19; mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4;
+  rat rn7, rn6 (`getSexMarkers(assay = "RNA", genome_build = ...)`). `chrX`/`X` chromosome names both work, and a
+  file without chrY is called from the female markers alone. `checkDependencies("RNA")` checks for `samtools`.
+* `reported_sex = "mixed"` (also "both", "M/F", "male and female", "pooled mixed", ...) marks a replicate known to hold
+  cells of both sexes, such as a pool of male and female donors. It is never used to calibrate thresholds, the
+  expected call is "ambiguous", and a confident "M"/"F" call on it is a `sex_mismatch`. Plots show it as its own
+  group ("mixed" colour in `seq2sexPalette()`). Bug fix: before, reported sex was read by its first letter only, so
+  "mixed" counted as "M".
+* Automatic thresholds rebuilt. The default thresholds assume the shipped markers and a typical ratio scale; with
+  other markers or unusual data, calls could shift (a 10x shift in RNA ratios dropped correct calls from 98.5% to 91%
+  in public data with the labels hidden). Now, with 6 or more replicates:
+  - **Two groups** (`"two_groups"`, replaces `"valley"`): all replicates, labelled or not, are split into a low and a
+    high group on log10(ratio). When the centres are at least 10x apart and well separated, the thresholds sit at
+    each group's inner edge, so they follow the data's scale. Before naming the high group male, RNA checks that the
+    low group has at least 10x more female signal and the high group at least 10x more male signal (so two groups of
+    males, one with little Y signal, are not called M and F); ATAC and WGS check the group centres are within 10x of
+    the defaults. Reported sex naming both groups can confirm groups that fail this check, and never overrides them: disagreeing
+    replicates are mismatches, with a warning above 25%. On public RNA and ATAC data with labels hidden, calls match
+    the defaults at the usual scale (RNA 98.3% vs 98.5%) and stay at 98% with the ratios shifted 10-30x, where the
+    defaults drop to 91% and 71%. Unlike the old valley search, one sex is not split into two groups.
+  - Otherwise the thresholds are fitted to the reported sex (at least 2 M and 2 F), as before.
+  - **One group**: named by the defaults when its centre is clearly on one side of them; by the reported sex when the
+    centre lies between them (`"one_group_reported"`), or when 2 or more replicates, all reported as one sex,
+    contradict the defaults (with a warning). A group between the defaults with no reported sex warns that most calls
+    will be ambiguous.
+  - With fewer than 6 replicates: the fit to reported sex or the defaults, as before.
+* Using the default thresholds with your own `female_markers` / `male_markers` gives a warning.
+* Normalized RNA input now gets calls whenever the replicates form two groups, not only with reported sex.
+* New `parameters$threshold_note`: why the thresholds were chosen (e.g. one group, too few replicates) or a note on
+  unusual thresholds; `NA` when nothing needs saying.
+* With `verbose = TRUE`, `predictSex()` prints how automatic thresholds were chosen and their values.
+* Thresholds set from the data or the reported sex are checked (raw counts only). A threshold more than 10x from its
+  default (100x for two groups), or a male threshold more than 100x the female threshold (not for two groups), gives
+  a warning and a note; the thresholds are kept. A pair that cannot work (male threshold not above the female
+  threshold) is replaced by the defaults, with a warning.
+
 # seq2sex 0.2.5
 
 * ATAC: `min_total_signal` now defaults to 50 marker fragments (`extractATAC()`, `predictSex()`; was 0, off).
   Replicates under 50 fragments are `insufficient_evidence`, so "ambiguous" now means conflicting signal at adequate
   depth rather than too few fragments. With pseudocount 1, one male fragment and no female ones gave ratio 2 and was
   called "M" (a CellxGene tumour donor with 231 cells and 1 fragment), while an "F" needs at least 9 female
-  fragments. Using the male-region share of 358 labelled donors in 94 public ATAC runs, sampling alone leaves ~1.3%
-  of females ambiguous at 10 fragments, 0.2% at 20 and 0.1% at 50; at 50 the gate turns 4 correct calls
-  (15-47 fragments, 33-184 cells) into `insufficient_evidence`. RNA is
-  unchanged (0).
+  fragments. Based on the male-region share of 358 labelled donors in 94 public ATAC runs, sampling alone leaves
+  ~1.3% of females ambiguous at 10 fragments, 0.2% at 20 and 0.1% at 50. At 50, the cutoff turns 4 correct calls
+  (15-47 fragments, 33-184 cells) into `insufficient_evidence`. RNA is unchanged (0).
 
 # seq2sex 0.2.4
 
@@ -18,7 +88,7 @@
 
 # seq2sex 0.2.3
 
-* ATAC markers checked on 17 public CellxGene ATAC runs (14 human, 3 mouse; CS021 ATAC marker check). Details in
+* ATAC markers checked on 17 public CellxGene ATAC runs (14 human, 3 mouse). Details in
   `inst/extdata/markers/README.md`.
 * human (`human_ATAC_hg38.bed`): the male side is now the promoters (TSS +/- 1 kb) of the 8 human RNA Y markers (ZFY,
   RPS4Y1, USP9Y, DDX3Y, UTY, NLGN4Y, KDM5D, EIF1AY). Five chrY regions away from any promoter were dropped (0-19
@@ -34,8 +104,7 @@
   rest on the Y genes alone, and in mouse data Ddx3y and Uty are the Y genes that read a few CPM in females (from
   their X partners). Details in `inst/extdata/markers/README.md`.
 * macaque: ZFY dropped from `macaque_RNA.tsv` (1.78 CPM in female-only donors, from ZFX; macaque data has no XIST).
-* Bonobo and orangutan removed (`species = "bonobo"` / `"orangutan"` stop with the reason), as pig and cattle in
-  0.2.1: no public data with donors of both sexes to check their markers on. Bonobo data can use `species = "chimp"`.
+* Two more RNA species removed: no public data with donors of both sexes was found to check their markers on.
 * Every RNA marker file has an `aliases` column with the markers' Ensembl gene IDs (macaque: both *M. mulatta* and
   *M. fascicularis*). Macaque XIST is matched as ENSMMUG00000049951 (the unnamed Ensembl lncRNA inside NCBI's XIST
   locus), so macaque data annotated with Ensembl IDs can have a female marker.
@@ -67,7 +136,7 @@
   - marmoset: aliases for XIST (LOC100894676), DDX3Y, UTY and NLGN4Y.
   - human: EIF1AY added (male-only in 3 human datasets, 30-46 CPM in males, 0 in females).
 * Marker lists from a literature check (`inst/extdata/markers/README.md`):
-  - TSIX dropped from macaque, marmoset, chimp, bonobo and orangutan (no TSIX gene model or transcript in any of them).
+  - TSIX dropped from the non-human primate lists (no TSIX gene model or transcript in any of them).
   - marmoset: USP9Y dropped (frameshifted); RPS4Y1 alias LOC118150934.
   - rat: Nlgn4y and Rps4y1 dropped (not rat genes); Eif2s3y added.
 * Marker lists from a second DE check and a scan of all rat runs (`inst/extdata/markers/README.md`):
@@ -76,21 +145,18 @@
   - marmoset: NLGN4Y and UTY dropped (same reason, 1-2.8 CPM in females).
   - rat: Usp9y, Zfy and Tsix dropped; Ensembl ID aliases for Ddx3y, Kdm5d, Uty and Eif2s3y; Xist alias
     LOC100911498. No rat female has been confirmed in public data, so rat female calls are unchecked.
-* Mouse lemur removed (`species = "mouse_lemur"` now stops with the reason): no mouse lemur reference assembly has a Y
-  chromosome (Mmur_3.0, used by Ensembl; M.murinus_Inina_mat1.0/pat1.0 from a female, the NCBI reference) and none
-  has an XIST gene model, so mapped RNA data has no sex marker genes.
-* Pig and cattle removed (`species = "pig"` / `"cattle"` stop with the reason): no public single-cell data with donors
-  of both sexes was found to check their markers on. Such data can still be run with another `species` and your own
-  `female_markers` / `male_markers`.
+* Three RNA species removed: one whose reference assemblies have no Y chromosome and no XIST gene model, and two
+  with no public single-cell data from donors of both sexes to check their markers on. Data from an unlisted species
+  can still be run with the closest listed `species` and your own `female_markers` / `male_markers`.
 
 # seq2sex 0.2.0
 
 * Fixed: `predictSex(modality = "ATAC", input = <one file>, barcode_labels = <vector>, replicate_labels = <vector>)`
   stopped with "replicate_labels must be a single value for a single input"; the pooled-ATAC case is now recognised
   first. In ATAC batch mode, pooled `cell_metadata` / per-cell vectors are passed whole to every file.
-* New `n_cells_per_replicate` argument (`predictSex()`, `extractRNA()`): cells behind each column of an already-pseudobulked RNA
-  input, so the `min_cells` gate applies to pseudobulks built outside seq2sex (`NA` = bulk, not gated; summed when
-  `replicate_labels` pools columns).
+* New `n_cells_per_replicate` argument (`predictSex()`, `extractRNA()`): the cells behind each column of an
+  already-pseudobulked RNA input, so the `min_cells` check applies to pseudobulks built outside seq2sex (`NA` = bulk,
+  not checked; summed when `replicate_labels` pools columns).
 * New signal-table input: `predictSex(input = <data frame with replicate, male_signal, female_signal>)` skips
   extraction and classifies/calibrates the rows jointly (e.g. several pooled ATAC fragment files extracted one at a
   time). Optional `evidence_ok`, `n_cells` (gated by `min_cells`), `reported_sex` columns.
@@ -99,7 +165,6 @@
   `"uncalibrated"` and `threshold_method` is `"uncalibrated"`. Recorded in `parameters$counts_type`.
 * Mouse ATAC markers: `mouse_ATAC_mm39.bed` and `mouse_ATAC_mm10.bed` (promoters of the mouse RNA marker genes;
   source in `inst/extdata/markers/README.md`).
-* New RNA species: `"bonobo"`, `"cattle"`, `"orangutan"`.
 * Marker symbols are still matched exactly, but errors and warnings about missing markers now say when a marker is
   present with different letter case (usually a wrong `species`).
 * `seq2sexPalette()` has a colour for `"uncalibrated"` (the same grey as `"insufficient_evidence"`).
@@ -108,9 +173,9 @@
 
 # seq2sex 0.1.0
 
-* Created package
-* Added functions: `checkDependencies()`, `classifySex()`, `extractRNA()`, `extractRNA()`, `extractWGS()`, 
-`getMarkerCPM()`, `getSexMarkers()`, `predictSex()`, `plotMarkerGenes()`, `plotSexRatio()`, `plotSexSignal()`, 
-`seq2sexPalette()`, `seq2sexTheme()`
-* Added RNA sample dataset `sample_data`, ATAC/WGS sample data files under `inst/extdata/sample_data` and tutorial
-* Added pkgdown files
+* First version.
+* Functions: `checkDependencies()`, `classifySex()`, `extractATAC()`, `extractRNA()`, `extractWGS()`,
+  `getMarkerCPM()`, `getSexMarkers()`, `predictSex()`, `plotMarkerGenes()`, `plotSexRatio()`, `plotSexSignal()`,
+  `seq2sexPalette()`, `seq2sexTheme()`.
+* Example data: RNA dataset `sample_data`, and ATAC and WGS files under `inst/extdata/sample_data`; tutorial.
+* pkgdown site files.

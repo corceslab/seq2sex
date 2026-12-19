@@ -2,7 +2,7 @@
 % Please edit documentation in R/classifySex.R
 \name{classifySex}
 \alias{classifySex}
-\title{Classify sex from male-associated and female-associated signal}
+\title{Classify sex from male- and female-associated signal}
 \usage{
 classifySex(
   male_signal,
@@ -16,72 +16,31 @@ classifySex(
 \arguments{
 \item{male_signal}{numeric vector of male-associated signal.}
 
-\item{female_signal}{numeric vector of female-associated signal.}
+\item{female_signal}{numeric vector of female-associated signal, the same
+length as \code{male_signal}.}
 
-\item{pseudocount}{added to both the numerator and denominator before
-dividing, to avoid an unstable or undefined ratio when signal is low or
-exactly zero on one side. Default \code{NULL} resolves to a modality-specific
-value: \strong{1 for \code{"RNA"} and \code{"ATAC"}, 0 for \code{"WGS"}} (the resolved value is
-recorded in \code{parameters$pseudocount}). WGS uses 0 because chrX coverage
-should essentially never be zero, so no stabilization is needed -- and a
-zero female-associated signal is instead labeled \code{"insufficient_evidence"}
-(see Value). Supply a number to override. Too large a \code{pseudocount} relative
-to typical signal magnitudes pulls every ratio toward 1 regardless of true
-sex, so check it against real signal values for your data. (\code{classifySex()}
-itself, when called directly, defaults to 1.)}
+\item{pseudocount}{added to both signals before taking the ratio. Default 1.}
 
-\item{male_threshold, female_threshold}{used to compute
-\code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)},
-then classify \code{ratio > male_threshold} as \code{"M"}, \code{ratio <= female_threshold}
-as \code{"F"}, and anything in between as \code{"ambiguous"}. Each defaults to \code{NULL},
-which -- along with the explicit string \code{"auto"} -- triggers automatic
-calibration instead of a fixed value, tried in this order:
-\itemize{
-\item If there's a real mix of known-M and known-F \code{reported_sex} values
-(at least a couple of each), thresholds are chosen to minimize
-disagreement with them.
-\item Otherwise, if the \code{ratio} distribution across replicates shows a
-genuine two-peaked (bimodal) shape, thresholds are set around the valley
-between the two peaks.
-\item Otherwise -- too few replicates, or a real single-sex dataset with
-no \code{reported_sex} and no second mode to find -- falls back to the fixed
-modality defaults (\code{RNA}:  male > 1, female <= 0.1; \code{ATAC}: male > 0.5,
-female <= 0.1; \code{WGS}:  male > 0.5, female <= 0.2).
-\item If one marker class is entirely absent from an RNA input (see
-\code{min_female_markers_in_dataset}), calibration is skipped and the call
-rests on the other class alone (\code{"single_class_default"}): with the
-female markers absent, M if \code{male_signal} > 5 CPM and F if <= 1 CPM;
-with the male markers absent, F if \code{female_signal} >= 20 CPM and M if
-< 2 CPM (written as ratio thresholds, so \code{ratio} and the plots stay
-consistent). A call that rests on absence (F without female markers,
-M without male markers) also needs the replicate to be deep enough that
-the present class would have shown: at the calling level, the measured
-marker genes must expect >= 10 reads, otherwise the replicate is
-\code{"insufficient_evidence"} (this replaces \code{min_markers_in_replicate},
-which a replicate of the absent sex cannot meet).
-}
-\code{male_threshold}/\code{female_threshold} must either both be left \code{NULL}/\code{"auto"}
-(calibrated together, since they're chosen as a pair) or both be given
-explicit numeric values overriding calibration entirely -- mixing one
-automatic and one manual isn't supported. The method actually used
-(\code{"reported_sex_calibration"}, \code{"valley"}, \code{"default"}, \code{"single_class_default"},
-or \code{"manual"}) is
-recorded in the returned \code{parameters$threshold_method}, alongside the
-resolved numeric values themselves in \code{parameters$male_threshold}/
-\code{parameters$female_threshold} -- worth checking rather than assuming, given
-calibration can fall back silently.}
+\item{male_threshold, female_threshold}{numeric thresholds on \code{ratio};
+\code{female_threshold} must be less than \code{male_threshold}. Defaults 1 and
+0.1 (the RNA defaults).}
 
-\item{evidence_ok}{logical, for internal use when function is run within
-\code{predictSex()}.}
+\item{evidence_ok}{logical, recycled to the length of \code{male_signal}.
+Values that are \code{FALSE} are labeled \code{"insufficient_evidence"}. Mainly
+used by \code{predictSex()}. Default \code{TRUE}.}
 }
 \value{
 a tibble with columns \code{male_signal}, \code{female_signal}, \code{ratio},
-\code{predicted_sex} (one of \code{"M"}, \code{"F"}, \code{"ambiguous"}, or
-\code{"insufficient_evidence"}), and \code{evidence_ok}.
+\code{predicted_sex} (\code{"M"}, \code{"F"}, \code{"ambiguous"} or
+\code{"insufficient_evidence"}; also \code{"insufficient_evidence"} when \code{ratio} is
+\code{NA}) and \code{evidence_ok}.
 }
 \description{
-Shared function across every modality (ATAC, RNA, WGS) to compare how much
-male-associated signal vs. female-associated signal there is.
+The classification step shared by every modality. Computes
+\code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)} and
+calls each value \code{"M"} if \code{ratio > male_threshold}, \code{"F"} if
+\code{ratio <= female_threshold}, and \code{"ambiguous"} in between. Unlike
+\code{predictSex()}, it uses the thresholds as given and does no calibration.
 }
 \examples{
 classifySex(male_signal = c(500, 2, 0), female_signal = c(10, 800, 5))

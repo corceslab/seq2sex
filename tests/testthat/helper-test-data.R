@@ -5,10 +5,9 @@
 
 # Marker reference used across tests ---------------------------
 #
-# Two male-associated genes, one female-associated gene, mirroring
-# getSexMarkers()'s real column layout (gene, class). Two male genes
-# matches the default min_male_markers_in_dataset = 2 evidence gate; one
-# female gene matches the default min_female_markers_in_dataset = 1.
+# Two male genes and one female gene, in getSexMarkers()'s layout (gene,
+# class): the defaults min_male_markers_in_dataset = 2 and
+# min_female_markers_in_dataset = 1 are just met.
 makeTestMarkers <- function() {
   tibble::tibble(
     gene = c("geneY1", "geneY2", "geneX1"),
@@ -18,11 +17,9 @@ makeTestMarkers <- function() {
 
 # Small deterministic bulk-like count matrix ---------------------------
 #
-# 4 samples/cells x 4 genes (2 markers + geneOther, a non-marker gene that
-# still counts toward library size, + geneZero, expressed nowhere).
-# Column totals are all exactly 1000, so CPM math is easy to verify by hand:
-# samples 1-2 look "male-like" (high male-associated signal, no
-# female-associated signal), samples 3-4 look "female-like" (the reverse).
+# 4 samples x 4 genes (2 markers, geneOther (a non-marker that counts toward
+# library size) and geneZero (all zero)). Every column sums to 1000, so CPM
+# is easy to check by hand. Samples 1-2 are male-like, 3-4 female-like.
 makeTestCounts <- function() {
   matrix(
     c(
@@ -44,12 +41,9 @@ makeTestCounts <- function() {
 
 # Small deterministic cell-level count matrix ---------------------------
 #
-# 4 cells x same genes as makeTestCounts(), designed to be pseudobulked 2:1
-# into 2 replicates (cell1+cell2 -> rep1, cell3+cell4 -> rep2). Each cell
-# contributes exactly 500 total counts, so each replicate's library size
-# comes out to 1000 -- same round-number setup as makeTestCounts(), and
-# rep1/rep2's aggregated CPM values match s1/s3 from that fixture exactly,
-# by construction, for easy cross-checking.
+# 4 cells x the genes of makeTestCounts(), pseudobulked 2:1 into rep1
+# (cell1 + cell2) and rep2 (cell3 + cell4). Each cell has 500 counts, so each
+# replicate's library is 1000 and rep1/rep2 match s1/s3 of makeTestCounts().
 makeTestCellCounts <- function() {
   matrix(
     c(
@@ -89,9 +83,8 @@ expectedRNASignalCell <- function() {
 
 # Hand-computed expected extractRNA()/.getMatrix() output ---------------------------
 #
-# Library size per sample/replicate is 1000 in both fixtures (by
-# construction), so CPM = count * 1000. Values below were computed by hand
-# from makeTestCounts(), not derived from the function under test.
+# Library size is 1000 in both fixtures, so CPM = count * 1000. Computed by
+# hand from makeTestCounts(), not from the function under test.
 expectedRNASignal <- function() {
   tibble::tibble(
     replicate = c("s1", "s2", "s3", "s4"),

@@ -1,21 +1,20 @@
-#' Extract male-associated/female-associated signal from a WGS BAM/CRAM
+#' Extract WGS signal
 #'
-#' Uses `samtools idxstats`, which reads only the BAM/CRAM index (fast, no
-#' need to scan reads) to get mapped-read counts per contig. Requires the
-#' file to already be indexed (`.bai`/`.crai`) and `samtools` on PATH --
-#' see `checkDependencies()`.
+#' Gets mapped-read counts per chromosome from a BAM/CRAM index with
+#' `samtools idxstats`, so no reads are scanned. The file must be indexed
+#' (`.bai`/`.crai`) and `samtools` must be on `PATH` (see
+#' `checkDependencies()`).
 #'
 #' @param bam_file path to an indexed BAM or CRAM file.
 #' @param markers a markers tibble from `getSexMarkers(assay = "WGS", ...)`,
-#'   with columns `chrom`, `class` (`"female"`, `"male"`).
+#'   with columns `chrom` and `class` (`"female"` or `"male"`).
 #'
-#' @return a one-row tibble: `replicate` (`bam_file`'s basename), `male_signal`,
-#'   `female_signal` -- each the mean of (mapped reads / contig length) across
-#'   that class's contigs, so chromosome-length differences don't bias the
-#'   ratio the way raw read counts would -- and `evidence_ok`. Female-associated
-#'   (chrX) signal should essentially never be zero in real WGS data, so
-#'   `evidence_ok` is `FALSE` whenever `female_signal` is 0 (which
-#'   `predictSex()` then labels `"insufficient_evidence"`).
+#' @return a one-row tibble: `replicate` (the file name without its
+#'   extension), `male_signal` and `female_signal` (mapped reads per base,
+#'   averaged over the chromosomes of that class, so chromosome length does
+#'   not bias the ratio), and `evidence_ok`. chrX signal should never be zero
+#'   in real WGS data, so `evidence_ok` is `FALSE` when `female_signal` is 0,
+#'   and `predictSex()` labels the sample `"insufficient_evidence"`.
 #'
 #' @export
 extractWGS <- function(bam_file, 

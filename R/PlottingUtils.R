@@ -6,9 +6,7 @@
 utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
                           "plot_category", "x_group", "mismatch_label"))
 
-# Combine predicted + reported sex into one category ---------------------------
-#
-# Used for plot coloring
+# Combine predicted and reported sex into one plot color category ---------------------------
 
 .mismatchCategory <- function(predicted = NULL,
                               reported = NULL) {
@@ -22,6 +20,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
     is.na(reported_std) ~ predicted,
     predicted == "insufficient_evidence" ~ predicted,
     predicted == "ambiguous" ~ predicted,
+    reported_std == "mixed" ~ "mismatch",          # confident M/F call on a known mixed-sex replicate
     predicted == "uncalibrated" ~ predicted,
     predicted == reported_std ~ predicted,
     TRUE ~ "mismatch"
@@ -30,26 +29,25 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 # Whether predicted_sex disagrees with reported_sex ---------------------------
 #
-# TRUE when a call disagrees with the reported sex, including "ambiguous".
-# NA when there is no reported sex or no call to compare: "insufficient_evidence"
-# (too little signal) and "uncalibrated" (no usable thresholds).
+# TRUE when the call differs from the reported sex, "ambiguous" included. For a
+# reported "mixed" replicate the expected call is "ambiguous", so "M" or "F" is
+# TRUE. NA when there is no reported sex, or the call is "insufficient_evidence"
+# or "uncalibrated" (nothing to compare).
 
 .isSexMismatch <- function(predicted, reported) {
   if (is.null(reported)) return(rep(NA, length(predicted)))
   reported_std <- .standardizeReportedSex(reported)
+  expected <- ifelse(!is.na(reported_std) & reported_std == "mixed", "ambiguous", reported_std)
   ifelse(is.na(reported_std) | predicted %in% c("insufficient_evidence", "uncalibrated"), NA,
-         predicted != reported_std)
+         predicted != expected)
 }
 
 # Build mismatch subtitle lines ---------------------------
 #
-# One "replicate: X (reported), Y (predicted)" line per flagged row in df,
-# UNLESS more than summarize_threshold rows are flagged -- past that, the
-# subtitle would grow without bound as a dataset gets larger, so it
-# collapses instead to one line per (reported, predicted) combination,
-# with a count ("11 replicates: M (reported), F (predicted)"), sorted
-# with the most common combination first. Returns NULL if nothing is
-# flagged.
+# One "replicate: X (reported), Y (predicted)" line per flagged row. Above
+# summarize_threshold rows, one line per (reported, predicted) pair with a
+# count instead ("11 replicates: M (reported), F (predicted)"), most common
+# first. NULL if nothing is flagged.
 
 .mismatchSubtitleLines <- function(df, summarize_threshold = 10) {
   flagged <- df[which(df$mismatch), , drop = FALSE]
@@ -68,14 +66,12 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 # Build "not plotted" subtitle lines ---------------------------
 #
-# Rows whose plotted value(s) are non-finite (e.g. log10(0) = -Inf, an
-# infinite ratio from a zero denominator with pseudocount = 0 -- as for a WGS
-# sample with zero chrX signal -- or an NA ratio from a failed extraction)
-# are silently dropped by ggplot2 at render time. They're listed in the
-# subtitle instead, as "replicate: predicted_sex (not plotted)", so they don't
-# just vanish. Past summarize_threshold rows (or with no `replicate` column),
-# collapses to one line per predicted_sex with a count, like
-# .mismatchSubtitleLines(). Returns NULL if every row is plottable.
+# ggplot2 drops rows with a non-finite plotted value (log10(0) = -Inf, an
+# infinite ratio from a zero denominator with pseudocount 0 as for a WGS
+# sample with no chrX signal, or NA from a failed extraction). They are listed
+# in the subtitle instead, as "replicate: predicted_sex (not plotted)". Above
+# summarize_threshold rows (or without a `replicate` column), one line per
+# predicted_sex with a count. NULL if every row can be plotted.
 
 .notPlottedSubtitleLines <- function(df, plotted_cols, summarize_threshold = 10) {
   not_plotted <- Reduce(`|`, lapply(plotted_cols, function(col) !is.finite(df[[col]])))
@@ -110,7 +106,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 # Reorder rows by mismatch-category z-order priority ---------------------------
 #
-# Sorts a data frame so rows draw bottom-to-top as F, M,
+# Sorts rows so they draw bottom to top as F, M, uncalibrated,
 # insufficient_evidence, ambiguous, mismatch
 
 .orderByCategoryPriority <- function(df, category_col = "plot_category") {
@@ -120,8 +116,8 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 #' seq2sex ggplot theme
 #'
-#' The ggplot2 theme used across seq2sex's plotting functions. Ported
-#' directly from `permuteDEtheme()` in permuteDE.
+#' The ggplot2 theme used by the seq2sex plotting functions, adapted from
+#' `permuteDEtheme()` in the permuteDE package.
 #'
 #' @param color Color of text and lines.
 #' @param base_size Base font size.
@@ -134,6 +130,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 #' @param axis_tick_length_mm Axis tick length, in mm.
 #' @param rotate_x_axis_text_90,rotate_y_axis_text_90 Rotate axis text 90 degrees.
 #'
+#' @return a `ggplot2` theme.
 #' @export
 seq2sexTheme <- function(color = "black",
                           base_size = 10,
@@ -185,8 +182,9 @@ seq2sexTheme <- function(color = "black",
 
 #' Color palette for seq2sex sex categories
 #'
-#' Fixed palette covering every label `classifySex()`, `plotSexRatio()`,
-#' `plotSexSignal()`, and `plotMarkerGenes()` can produce
+#' Fixed colors for every category the seq2sex plots use: `"M"`, `"F"`,
+#' `"ambiguous"`, `"insufficient_evidence"`, `"uncalibrated"` (same grey as
+#' `"insufficient_evidence"`), `"mixed"` and `"mismatch"`.
 #'
 #' @return a named character vector of hex colors.
 #' @export
@@ -197,29 +195,27 @@ seq2sexPalette <- function() {
     "ambiguous"             = "#C9A0DC",
     "insufficient_evidence" = "#BBBBBB",
     "uncalibrated"          = "#BBBBBB",
+    "mixed"                 = "#8E7CC3",
     "mismatch"              = "#FFB300"
   )
 }
 
-#' Get per-marker-gene CPM values for RNA-seq input
+#' Get the CPM of each marker gene per replicate (RNA)
 #'
-#' Exposes the gene-level detail `extractRNA()` collapses into
-#' `male_signal`/`female_signal`.
+#' Pseudobulks `object` by replicate and returns the CPM of each marker gene
+#' that is present: the per-gene values that `extractRNA()` averages into
+#' `male_signal` and `female_signal`.
 #'
-#' @param object An object of class `Seurat`, `SingleCellExperiment`, or a
-#'   plain feature (gene) x replicate/cell matrix of raw counts.
-#' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
-#' @param replicate_labels For `Seurat`/`SingleCellExperiment` objects: either
-#'   a single metadata column name, or a vector of length `ncol(object)`.
-#'   For a plain matrix: a vector of length `ncol(object)` assigning each
-#'   column to a pseudobulk replicate.
-#' @param use_assay For `Seurat`/`SingleCellExperiment` objects, which assay
-#'   to pull counts from. Default `NULL` uses the active assay (Seurat) or
-#'   the `"counts"` assay (SingleCellExperiment).
-#' @param use_layer For `Seurat` objects only, which layer (formerly
-#'   "slot") to pull counts from. Default `NULL` uses `"counts"`.
+#' @inheritParams extractRNA
+#' @param object a `Seurat` or `SingleCellExperiment` object, or a plain
+#'   feature (gene) x cell/replicate matrix of raw counts.
+#' @param replicate_labels which replicate each column belongs to (required).
+#'   For `Seurat`/`SingleCellExperiment`: a metadata column name, or a vector
+#'   of length `ncol(object)`. For a plain matrix: a vector of length
+#'   `ncol(object)`.
 #'
-#' @return a long-format tibble: `gene`, `class`, `replicate`, `cpm`.
+#' @return a long-format tibble with columns `gene`, `class`, `replicate`,
+#'   `cpm`.
 #' @export
 getMarkerCPM <- function(object,
                           markers,
@@ -272,38 +268,30 @@ getMarkerCPM <- function(object,
 
 #' Plot per-marker-gene CPM distributions
 #'
-#' One panel per gene. If both `reported_sex` and `predicted_sex` are
-#' supplied, colored by their combination and lists any mismatch in the
-#' subtitle (and, for `plot_type = "dotplot"`, labels it on the plot too).
+#' Plots the CPM of each marker gene across replicates, one panel per gene,
+#' as a histogram or a dot plot. Colored by predicted sex, by reported sex,
+#' or (when both are given) by their combination, with mismatches listed in
+#' the subtitle and, in the dot plot, labeled on the plot.
 #'
-#' @param object An object of class `Seurat`, `SingleCellExperiment`, or a
-#'   plain feature (gene) x replicate/cell matrix of raw counts.
+#' @inheritParams getMarkerCPM
 #' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
-#'   Left `NULL` (the default), resolved internally via
-#'   `getSexMarkers(species = species, assay = "RNA")` -- pass `markers`
-#'   directly instead if you need a mouse reference, a custom marker set,
-#'   or a specific genome build's gene list.
-#' @param species **only used if `markers` is left `NULL`** -- which
-#'   species' shipped marker reference to use. Default `"human"`. See
-#'   `predictSex()`'s own `species` doc for the full list and which ones
-#'   currently only ship RNA markers.
-#' @param replicate_labels For `Seurat`/`SingleCellExperiment` objects: either
-#'   a single metadata column name, or a vector of length `ncol(object)`.
-#'   For a plain matrix: a vector of length `ncol(object)` assigning each
-#'   column to a pseudobulk replicate.
-#' @param use_assay For `Seurat`/`SingleCellExperiment` objects, which assay
-#'   to pull counts from. Default `NULL` uses the active assay (Seurat) or
-#'   the `"counts"` assay (SingleCellExperiment).
-#' @param use_layer For `Seurat` objects only, which layer (formerly
-#'   "slot") to pull counts from. Default `NULL` uses `"counts"`.
-#' @param reported_sex,predicted_sex optional named or positional vectors,
-#'   matched loosely (first letter, case-insensitive).
+#'   If `NULL` (default), the shipped RNA markers for `species` are used;
+#'   give `markers` for a custom marker set.
+#' @param species used only when `markers` is `NULL`: the species whose
+#'   shipped RNA markers to use (see `predictSex()`). Default `NULL` means
+#'   `"human"`.
+#' @param reported_sex,predicted_sex optional vectors with one value per
+#'   replicate. A named vector is matched by replicate; an unnamed one is
+#'   taken in the sorted order of the replicate labels. `reported_sex` is
+#'   read by its first letter, ignoring case (`"mixed"` is recognized as
+#'   for `predictSex()`); `predicted_sex` is used as given.
 #' @param plot_type `"histogram"` (default) or `"dotplot"` (one point per
-#'   replicate, requires `ggbeeswarm`/`ggrepel`).
-#' @param log_transform Plot `log1p(cpm)` (default) or raw CPM.
-#' @param bins Number of histogram bins (histogram only).
-#' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied.
-#' @inheritParams predictSex
+#'   replicate; needs `ggbeeswarm`, and `ggrepel` to label mismatches).
+#' @param log_transform plot `log1p(cpm)` (default) or CPM.
+#' @param bins number of histogram bins (histogram only).
+#' @param title,subtitle optional. If `subtitle` is `NULL` and both
+#'   `reported_sex` and `predicted_sex` are given, it lists the mismatches.
+#' @param verbose logical; print progress messages. Default `TRUE`.
 #'
 #' @return a `ggplot2` object.
 #' @export
@@ -328,7 +316,6 @@ plotMarkerGenes <- function(object,
   
   if (is.null(markers)) {
     if (is.null(species)) species <- "human"
-    .stopUnsupportedSpecies(species)
     species <- match.arg(species, choices = c("human", "mouse", "chimp", "macaque",
                                               "marmoset", "rat"))
     if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Resolving ", species,
@@ -414,8 +401,8 @@ plotMarkerGenes <- function(object,
 
 # Dotplot (beeswarm) variant of plotMarkerGenes() ---------------------------
 #
-# One point per replicate per gene. Mismatches get a black ring 
-# and are labeled directly via ggrepel, using the same beeswarm position.
+# One point per replicate per gene. Mismatches are labeled with ggrepel at
+# the same beeswarm position.
 
 .plotMarkerGenesDotplot <- function(cpm_long,
                                      log_transform,
@@ -429,9 +416,7 @@ plotMarkerGenes <- function(object,
 
   cpm_long$x_group <- if (has_reported) .standardizeReportedSex(cpm_long$reported_sex) else "All replicates"
 
-  # Reordered once, here, before either layer below is built -- both the
-  # point layer and the ggrepel label layer read the same cpm_long, so
-  # this keeps their draw order (and beeswarm jitter) consistent.
+  # Sort once so the point and label layers share draw order and jitter
   cpm_long <- .orderByCategoryPriority(cpm_long)
 
   has_category <- !all(is.na(cpm_long$plot_category))
@@ -460,11 +445,8 @@ plotMarkerGenes <- function(object,
       stop("Package 'ggrepel' is required to label mismatched replicates ",
            "in plot_type = 'dotplot' (install.packages('ggrepel'))", call. = FALSE)
     }
-    # Passing the FULL data (with blank labels for non-flagged rows),
-    # rather than just the flagged subset, so ggrepel's
-    # position_beeswarm() recomputes the identical jitter used by the
-    # point layer above -- a subset alone would jitter differently, and
-    # the label wouldn't track the right point.
+    # All rows (blank labels for the rest), so position_beeswarm() gives the
+    # same jitter as the point layer; a subset would jitter differently
     cpm_long$mismatch_label <- ifelse(!is.na(cpm_long$mismatch) & cpm_long$mismatch, cpm_long$replicate, "")
     p <- p +
       ggrepel::geom_text_repel(
@@ -482,11 +464,8 @@ plotMarkerGenes <- function(object,
 
 # Normalize predictSex() output for plotting ---------------------------
 #
-# Accepts either predictSex()'s list (results + parameters) or a plain
-# results tibble (e.g. classifySex() output). male_threshold/
-# female_threshold/pseudocount, left NULL, are pulled from parameters
-# when available, falling back to default_male/default_female/
-# default_pseudocount otherwise
+# Accepts predictSex()'s list or a results tibble. NULL thresholds and
+# pseudocount come from parameters when available, else the defaults given.
 
 .resolvePredictSexInput <- function(x,
                                     male_threshold,
@@ -511,28 +490,28 @@ plotMarkerGenes <- function(object,
        pseudocount = pseudocount)
 }
 
-#' Plot the male-/female-associated ratio distribution
+#' Plot the distribution of the male/female signal ratio
 #'
-#' Histogram of `ratio`, with dashed lines at the classification
-#' thresholds. Works on any modality's output. Colored by the combination
-#' of `reported_sex`/`predicted_sex` if `reported_sex` is present
-#' (falling back to `predicted_sex` alone otherwise), and lists any
-#' mismatch in the subtitle.
+#' Histogram of `ratio` with dashed lines at the two thresholds, for any
+#' modality. Bars are colored by predicted sex, or, if the results have a
+#' `reported_sex` column, by the combination of predicted and reported sex,
+#' with mismatches listed in the subtitle.
 #'
-#' @param results a tibble with `ratio`/`predicted_sex` columns (any
-#'   modality's `classifySex()` output), or the whole list returned by
-#'   `predictSex()` -- if the latter, `male_threshold`/`female_threshold`
-#'   are pulled from its `parameters` automatically unless overridden
-#'   below. `reported_sex`/`replicate`, if present, enable mismatch coloring
-#'   and the subtitle listing.
-#' @param male_threshold,female_threshold thresholds used to generate
-#'   `results`. Left `NULL`, pulled from `results$parameters` if `results`
-#'   is `predictSex()`'s list output, else default to `1`/`0.1`.
-#' @param log_scale Plot `log10(ratio)` (default) or raw `ratio`.
-#' @param bins Number of histogram bins.
-#' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied,
-#'   plus any sample that can't be plotted (non-finite ratio, e.g. zero female
-#'   signal with `pseudocount = 0`) as `"<replicate>: <predicted_sex> (not plotted)"`.
+#' @param results the list returned by `predictSex()`, or a tibble with
+#'   `ratio` and `predicted_sex` columns (e.g. `classifySex()` output, or
+#'   `predictSex()$results`). With the list, the thresholds are taken from
+#'   its `parameters` unless given below. A `reported_sex` column adds
+#'   mismatch coloring; with a `replicate` column too, the subtitle lists the
+#'   mismatches.
+#' @param male_threshold,female_threshold the thresholds to draw. If `NULL`,
+#'   taken from `results$parameters` when `results` is the `predictSex()`
+#'   list, otherwise 1 and 0.1.
+#' @param log_scale plot `log10(ratio)` (default) or `ratio`.
+#' @param bins number of histogram bins.
+#' @param title,subtitle optional. The default subtitle lists mismatches and
+#'   any sample that cannot be plotted (non-finite ratio, e.g. zero female
+#'   signal with `pseudocount = 0`) as
+#'   `"<replicate>: <predicted_sex> (not plotted)"`.
 #'
 #' @return a `ggplot2` object.
 #' @export
@@ -553,8 +532,8 @@ plotSexRatio <- function(results,
   female_threshold <- resolved$female_threshold
 
   if (!all(c("ratio", "predicted_sex") %in% names(results))) {
-    stop("results must contain 'ratio' and 'predicted_sex' columns -- the output of ",
-         "classifySex() or predictSex()", call. = FALSE)
+    stop("results must contain 'ratio' and 'predicted_sex' columns, as returned by ",
+         "classifySex() or predictSex().", call. = FALSE)
   }
 
   results$plot_value <- if (log_scale) log10(results$ratio) else results$ratio
@@ -603,31 +582,31 @@ plotSexRatio <- function(results,
     )
 }
 
-#' Plot male- vs. female-associated signal directly
+#' Plot male- against female-associated signal
 #'
-#' Scatter of `female_signal` (x) vs. `male_signal` (y), one point per
-#' replicate, with dashed lines marking the classification thresholds.
-#' Works on any modality's output.
+#' Scatter plot of `female_signal` (x) against `male_signal` (y), one point
+#' per replicate, with dashed lines for the two thresholds, for any
+#' modality. Points are colored as in `plotSexRatio()`.
 #'
-#' @param results a tibble with `male_signal`/`female_signal`/`predicted_sex`
-#'   columns (any modality's `classifySex()` output), or the whole list
-#'   returned by `predictSex()` -- if the latter, `male_threshold`/
-#'   `female_threshold`/`pseudocount` are pulled from its `parameters`
-#'   automatically unless overridden below. `reported_sex`/`replicate`, if
-#'   present, enable mismatch coloring and the subtitle listing.
-#' @param male_threshold,female_threshold thresholds used to generate
-#'   `results`. Left `NULL`, pulled from `results$parameters` if `results`
-#'   is `predictSex()`'s list output, else default to `1`/`0.1`.
-#' @param pseudocount added to `male_signal`/`female_signal` before taking
-#'   `log10()` on the log scale, matching the same pseudocount-inclusive
-#'   ratio `classifySex()` actually classified on -- without this, a
-#'   replicate with exactly zero signal on one side would silently
-#'   disappear from the plot (`log10(0)` is `-Inf`). Left `NULL`, pulled
-#'   from `results$parameters` if available, else defaults to `1`.
-#' @param log_scale Plot both axes on `log10()` (default) or raw scale.
-#' @param title,subtitle Optional; subtitle auto-lists any mismatch if not supplied,
-#'   plus any sample that can't be plotted (non-finite value on the log scale, e.g.
-#'   zero signal with `pseudocount = 0`) as `"<replicate>: <predicted_sex> (not plotted)"`.
+#' @param results the list returned by `predictSex()`, or a tibble with
+#'   `male_signal`, `female_signal` and `predicted_sex` columns (e.g.
+#'   `classifySex()` output, or `predictSex()$results`). With the list, the
+#'   thresholds and pseudocount are taken from its `parameters` unless given
+#'   below. A `reported_sex` column adds mismatch coloring; with a
+#'   `replicate` column too, the subtitle lists the mismatches.
+#' @param male_threshold,female_threshold the thresholds to draw. If `NULL`,
+#'   taken from `results$parameters` when `results` is the `predictSex()`
+#'   list, otherwise 1 and 0.1.
+#' @param pseudocount added to both signals before `log10()` on the log
+#'   scale, so the axes match the ratio that was classified and a zero
+#'   signal stays on the plot. If `NULL`, taken from `results$parameters`
+#'   when available, otherwise 1.
+#' @param log_scale plot both axes on a `log10()` scale (default) or a
+#'   linear scale.
+#' @param title,subtitle optional. The default subtitle lists mismatches and
+#'   any sample that cannot be plotted (non-finite value on the log scale,
+#'   e.g. zero signal with `pseudocount = 0`) as
+#'   `"<replicate>: <predicted_sex> (not plotted)"`.
 #'
 #' @return a `ggplot2` object.
 #' @export
@@ -651,14 +630,11 @@ plotSexSignal <- function(results,
 
   if (!all(c("male_signal", "female_signal", "predicted_sex") %in% names(results))) {
     stop("results must contain 'male_signal', 'female_signal', and 'predicted_sex' ",
-         "columns -- the output of classifySex() or predictSex()", call. = FALSE)
+         "columns, as returned by classifySex() or predictSex().", call. = FALSE)
   }
 
-  # pseudocount added before logging, matching the SAME pseudocount-
-  # inclusive ratio classifySex() actually classified on -- without it, a
-  # replicate with exactly zero signal on one side gives log10(0) = -Inf,
-  # which ggplot2 silently drops from the plot entirely rather than
-  # showing it at the edge where it belongs.
+  # Pseudocount before log10, as in the classified ratio; otherwise a zero
+  # signal gives -Inf and ggplot2 drops the point
   results$plot_x <- if (log_scale) log10(results$female_signal + pseudocount) else results$female_signal
   results$plot_y <- if (log_scale) log10(results$male_signal + pseudocount) else results$male_signal
 
@@ -682,7 +658,7 @@ plotSexSignal <- function(results,
   # pseudocount = 0) are dropped by ggplot2 -- list them in the subtitle
   not_plotted_lines <- .notPlottedSubtitleLines(results, c("plot_x", "plot_y"))
 
-  # Reorder
+  # Draw order: mismatches on top
   results <- .orderByCategoryPriority(results)
 
   if (is.null(title)) title <- "Male- vs. female-associated signal"
@@ -696,9 +672,7 @@ plotSexSignal <- function(results,
     }
   }
 
-  # On a log-log plot, y = slope * x becomes a line of slope 1 (not
-  # `slope`) with intercept log10(slope) -- taking logs turns
-  # multiplication by a threshold into addition of its log.
+  # On log-log axes, y = t * x is the line of slope 1 and intercept log10(t)
   thresholds <- if (log_scale) {
     list(intercept = log10(c(male_threshold, female_threshold)), slope = 1)
   } else {

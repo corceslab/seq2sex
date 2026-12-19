@@ -2,7 +2,7 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{plotSexSignal}
 \alias{plotSexSignal}
-\title{Plot male- vs. female-associated signal directly}
+\title{Plot male- against female-associated signal}
 \usage{
 plotSexSignal(
   results,
@@ -15,35 +15,35 @@ plotSexSignal(
 )
 }
 \arguments{
-\item{results}{a tibble with \code{male_signal}/\code{female_signal}/\code{predicted_sex}
-columns (any modality's \code{classifySex()} output), or the whole list
-returned by \code{predictSex()} -- if the latter, \code{male_threshold}/
-\code{female_threshold}/\code{pseudocount} are pulled from its \code{parameters}
-automatically unless overridden below. \code{reported_sex}/\code{replicate}, if
-present, enable mismatch coloring and the subtitle listing.}
+\item{results}{the list returned by \code{predictSex()}, or a tibble with
+\code{male_signal}, \code{female_signal} and \code{predicted_sex} columns (e.g.
+\code{classifySex()} output, or \code{predictSex()$results}). With the list, the
+thresholds and pseudocount are taken from its \code{parameters} unless given
+below. A \code{reported_sex} column adds mismatch coloring; with a
+\code{replicate} column too, the subtitle lists the mismatches.}
 
-\item{male_threshold, female_threshold}{thresholds used to generate
-\code{results}. Left \code{NULL}, pulled from \code{results$parameters} if \code{results}
-is \code{predictSex()}'s list output, else default to \code{1}/\code{0.1}.}
+\item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},
+taken from \code{results$parameters} when \code{results} is the \code{predictSex()}
+list, otherwise 1 and 0.1.}
 
-\item{pseudocount}{added to \code{male_signal}/\code{female_signal} before taking
-\code{log10()} on the log scale, matching the same pseudocount-inclusive
-ratio \code{classifySex()} actually classified on -- without this, a
-replicate with exactly zero signal on one side would silently
-disappear from the plot (\code{log10(0)} is \code{-Inf}). Left \code{NULL}, pulled
-from \code{results$parameters} if available, else defaults to \code{1}.}
+\item{pseudocount}{added to both signals before \code{log10()} on the log
+scale, so the axes match the ratio that was classified and a zero
+signal stays on the plot. If \code{NULL}, taken from \code{results$parameters}
+when available, otherwise 1.}
 
-\item{log_scale}{Plot both axes on \code{log10()} (default) or raw scale.}
+\item{log_scale}{plot both axes on a \code{log10()} scale (default) or a
+linear scale.}
 
-\item{title, subtitle}{Optional; subtitle auto-lists any mismatch if not supplied,
-plus any sample that can't be plotted (non-finite value on the log scale, e.g.
-zero signal with \code{pseudocount = 0}) as \code{"<replicate>: <predicted_sex> (not plotted)"}.}
+\item{title, subtitle}{optional. The default subtitle lists mismatches and
+any sample that cannot be plotted (non-finite value on the log scale,
+e.g. zero signal with \code{pseudocount = 0}) as
+\code{"<replicate>: <predicted_sex> (not plotted)"}.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Scatter of \code{female_signal} (x) vs. \code{male_signal} (y), one point per
-replicate, with dashed lines marking the classification thresholds.
-Works on any modality's output.
+Scatter plot of \code{female_signal} (x) against \code{male_signal} (y), one point
+per replicate, with dashed lines for the two thresholds, for any
+modality. Points are colored as in \code{plotSexRatio()}.
 }

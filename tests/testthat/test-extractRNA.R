@@ -23,13 +23,9 @@ test_that("extractRNA computes correct CPM-based signal from a bulk matrix", {
 })
 
 test_that("bulk matrix: min_cells gate is skipped automatically (n_cells = 1 everywhere)", {
-  # A bulk matrix with replicate_labels = colnames(object) means every column
-  # is a unique factor level, so n_cells is 1 for every sample -- this is
-  # detected automatically, and the min_cells gate is skipped entirely
-  # rather than failing every bulk sample by construction. min_markers_in_replicate
-  # is set to 0 here to isolate this gate from marker-detection entirely
-  # (min_male_markers_in_dataset/min_female_markers_in_dataset are dataset-wide presence checks,
-  # not part of evidence_ok, so they don't need overriding for this).
+  # With replicate_labels = colnames(object), n_cells is 1 for every sample,
+  # so min_cells is not applied. min_markers_in_replicate = 0 isolates this
+  # check (the dataset-wide marker minimums are not part of evidence_ok).
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
@@ -42,10 +38,8 @@ test_that("bulk matrix: min_cells gate is skipped automatically (n_cells = 1 eve
 })
 
 test_that("min_total_signal gate applies to bulk data (unlike min_cells)", {
-  # Every sample in this fixture has library_size == 1000 by construction.
-  # Unlike min_cells, min_total_signal is never auto-skipped -- sequencing
-  # depth is a meaningful concept for bulk data too. min_markers_in_replicate
-  # = 0 isolates this gate from marker-detection, same reasoning as above.
+  # Every sample has library_size 1000. Unlike min_cells, min_total_signal
+  # also applies to bulk data. min_markers_in_replicate = 0 isolates it.
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
@@ -239,10 +233,8 @@ test_that("dataset-wide check is about row presence, not row count -- partial ma
 })
 
 test_that("min_markers_in_replicate catches per-sample total marker dropout", {
-  # Zero out both Y markers for s1 specifically -- total dropout for this
-  # one sample only. The dataset as a whole clearly still has both classes
-  # detected (s2 still shows Y, s3/s4 show X), so this is testing the
-  # per-sample gate in isolation from the dataset-wide one.
+  # Both Y markers zero in s1 only; the dataset still has both classes
+  # (s2 shows Y, s3/s4 show X), so only the per-sample check is tested
   counts <- makeTestCounts()
   counts["geneY1", "s1"] <- 0
   counts["geneY2", "s1"] <- 0
@@ -279,10 +271,8 @@ test_that("extractRNA aggregates a cell matrix into replicates correctly", {
 })
 
 test_that("min_cells gate still applies to real (non-bulk) aggregation", {
-  # Unlike the bulk case above, this fixture has real many-to-one
-  # aggregation (2 cells per replicate), so n_cells is not uniformly 1 --
-  # the auto-skip does NOT kick in, and min_cells is enforced normally.
-  # min_markers_in_replicate = 0 isolates this from marker-detection.
+  # 2 cells per replicate, so n_cells is not 1 and min_cells applies.
+  # min_markers_in_replicate = 0 isolates this check.
   counts <- makeTestCellCounts()
   markers <- makeTestMarkers()
   reps <- makeTestCellReplicates()
@@ -425,8 +415,7 @@ test_that("extractRNA respects an explicit replicate_labels vector for Seurat in
 # Internal .getMatrix()/.pseudobulkMatrix() dispatch
 # ---------------------------------------------------------------------------
 #
-# Confirms .getMatrix() routes to the right method rather
-# than relying only on end-to-end output matching.
+# Checks that .getMatrix() dispatches to the right method.
 
 test_that(".getMatrix dispatches a plain matrix to .getMatrix.matrix", {
   counts <- makeTestCounts()
@@ -444,10 +433,8 @@ test_that(".pseudobulkMatrix errors informatively when replicate_labels is NULL"
 })
 
 test_that(".pseudobulkMatrix computes library size from the full matrix, not just markers", {
-  # Verifies the ordering that makes BPCells/huge-matrix support practical:
-  # library size must reflect ALL genes (including non-markers), computed
-  # before subsetting -- if it were computed only from marker genes, CPM
-  # values would be wrong (too large, since the denominator would be tiny).
+  # Library size must use all genes, not only the marker rows that are
+  # summed; otherwise CPM would be far too large
   counts <- makeTestCounts()
   pb <- seq2sex:::.pseudobulkMatrix(counts, colnames(counts), makeTestMarkers()$gene)
   expect_equal(unname(pb$library_size), rep(1000, 4))

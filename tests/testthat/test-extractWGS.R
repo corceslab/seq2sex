@@ -41,7 +41,7 @@ test_that("zero male (chrY) signal does not affect evidence_ok", {
 test_that(".summariseWGS errors when no marker contigs are in the index", {
   idx <- data.frame(chrom = "chr1", length = 5000, n_mapped = 100, n_unmapped = 0)
   expect_error(seq2sex:::.summariseWGS(idx, wgs_markers, "s1", "x.bam"),
-               "None of the marker chroms")
+               "None of the marker chromosomes")
 })
 
 test_that("a zero-chrX WGS sample ends up insufficient_evidence even with pseudocount 0", {

@@ -27,12 +27,12 @@ test_that("seq2sexTheme supports axis text rotation", {
 # seq2sexPalette
 # ---------------------------------------------------------------------------
 
-test_that("seq2sexPalette returns the fixed 6-category palette", {
+test_that("seq2sexPalette returns the fixed 7-category palette", {
   pal <- seq2sexPalette()
 
   expect_type(pal, "character")
-  expect_length(pal, 6)
-  expect_named(pal, c("M", "F", "ambiguous", "insufficient_evidence", "uncalibrated", "mismatch"))
+  expect_length(pal, 7)
+  expect_named(pal, c("M", "F", "ambiguous", "insufficient_evidence", "uncalibrated", "mixed", "mismatch"))
   expect_true(all(grepl("^#[0-9A-Fa-f]{6}$", pal)))
 })
 
@@ -145,20 +145,16 @@ test_that(".mismatchCategory falls back to predicted sex alone when reported is 
 })
 
 test_that(".mismatchCategory treats an unrecognized reported sex as missing, mixed with real M/F labels", {
-  # An "unknown"-labeled replicate shouldn't get colored as a mismatch
-  # just because "unknown" != the predicted category -- it should fall
-  # back to predicted sex alone, same as if reported_sex were NA for
-  # that one replicate.
+  # "unknown" counts as missing: the replicate takes its predicted category
   cat <- seq2sex:::.mismatchCategory(predicted = c("M", "F", "M"),
                                      reported = c("male", "unknown", "female"))
   expect_equal(cat, c("M", "F", "mismatch"))
 })
 
 # ---------------------------------------------------------------------------
-# .isSexMismatch (shared internal helper) -- decoupled from
-# .mismatchCategory() above: this is TRUE for ambiguous/insufficient_evidence
-# too, whenever reported_sex is known, even though those calls keep their
-# own color category. Mirrors predictSex()'s own sex_mismatch column.
+# .isSexMismatch: the sex_mismatch column. Unlike .mismatchCategory(), it is
+# TRUE for "ambiguous" when the reported sex is known (NA for
+# insufficient_evidence and uncalibrated)
 # ---------------------------------------------------------------------------
 
 test_that(".isSexMismatch is FALSE for concordant M/F calls", {
@@ -457,9 +453,8 @@ test_that("plotMarkerGenes computes plot_category and lists a genuine mismatch i
 
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
-  # This fixture's predicted sex is M, M, F, F (see helper-test-data.R) --
-  # s2 is deliberately given a reported sex that disagrees, to create one
-  # genuine mismatch (reported F, predicted M)
+  # Predicted M, M, F, F (helper-test-data.R); s2 is reported F, giving one
+  # mismatch
   reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
@@ -514,9 +509,8 @@ test_that("plotMarkerGenes respects an explicit subtitle override, skipping auto
 })
 
 # ---------------------------------------------------------------------------
-# plotMarkerGenes fill legend label -- "Predicted sex" by default, except
-# when only reported_sex (not predicted_sex) is supplied, in which case
-# the color is coming from reported_sex alone, so the legend says that.
+# plotMarkerGenes legend title: "Predicted sex", or "Reported sex" when only
+# reported_sex is given
 # ---------------------------------------------------------------------------
 
 test_that("plotMarkerGenes fill label is 'Predicted sex' when predicted_sex is supplied, even alongside reported_sex", {
@@ -792,12 +786,9 @@ test_that("plotSexRatio colors by the combined category when reported_sex is pre
   testthat::skip_if_not_installed("ggplot2")
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
-  # Predicted sex here is M, F, ambiguous -- reported_sex is deliberately
-  # different for the first sample, to prove the category reflects the
-  # combination, not just the reported label alone. The third sample's
-  # ambiguous call keeps its OWN color category here (unlike the subtitle,
-  # which does list it as a mismatch -- see the dedicated subtitle test
-  # below; color and mismatch-flagging are deliberately decoupled).
+  # Predicted M, F, ambiguous; the first sample's reported sex differs, so
+  # its category is "mismatch". The ambiguous sample keeps its own color,
+  # although the subtitle lists it as a mismatch (tested below).
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexRatio(results)
@@ -833,11 +824,9 @@ test_that("plotSexRatio lists a genuine mismatch in the subtitle, derived direct
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   results$replicate <- c("a", "b", "c")
-  # Predicted here is M, F, ambiguous -- flip just the first sample's
-  # reported sex to create one mismatch there; the third sample's
-  # ambiguous call is also a mismatch, since its reported sex ("M") is
-  # known. This is computed directly from predicted_sex/reported_sex;
-  # plotSexRatio() doesn't need a precomputed sex_mismatch column.
+  # Predicted M, F, ambiguous; the first sample's reported sex is flipped.
+  # The ambiguous third sample is a mismatch too (reported "M"). Computed
+  # from predicted_sex/reported_sex, without a sex_mismatch column.
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexRatio(results)
@@ -909,10 +898,8 @@ test_that("plotSexSignal respects log_scale = FALSE", {
 
   p <- plotSexSignal(results, log_scale = FALSE)
 
-  # plotSexSignal reorders rows by z-order priority (see
-  # .orderByCategoryPriority()), so p$data no longer matches results'
-  # original row order -- compare (x, y) pairs as a set, not positionally,
-  # so a bug that swapped x/y within a row would still be caught
+  # plotSexSignal reorders rows (.orderByCategoryPriority()), so compare
+  # (x, y) pairs as a set; a swap of x and y within a row is still caught
   expect_setequal(paste(p$data$plot_x, p$data$plot_y),
                    paste(results$female_signal, results$male_signal))
 })
@@ -944,19 +931,16 @@ test_that("plotSexSignal colors by the combined category when reported_sex is pr
   testthat::skip_if_not_installed("ggplot2")
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
-  # Predicted sex here is M, F, ambiguous -- reported_sex is deliberately
-  # different for the first sample, same fixture as the plotSexRatio tests.
-  # The third sample's ambiguous call keeps its OWN color category here
-  # (color and mismatch-flagging are deliberately decoupled -- see the
-  # dedicated subtitle test below, which does list it as a mismatch).
+  # Same fixture as the plotSexRatio tests: predicted M, F, ambiguous, first
+  # sample's reported sex differs. The ambiguous sample keeps its own color
+  # (the subtitle test below lists it as a mismatch).
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexSignal(results)
 
-  # Categories present are mismatch (sample 1), F (sample 2), ambiguous
-  # (sample 3) -- plotSexSignal reorders rows by z-order priority (see
-  # .orderByCategoryPriority(): F, M, insufficient_evidence, ambiguous,
-  # mismatch), so F sorts first, then ambiguous, then mismatch last (on top)
+  # Categories: mismatch (sample 1), F (sample 2), ambiguous (sample 3).
+  # .orderByCategoryPriority() (F, M, uncalibrated, insufficient_evidence,
+  # ambiguous, mismatch) puts F first and mismatch last (drawn on top)
   expect_equal(p$data$plot_category, c("F", "ambiguous", "mismatch"))
   expect_equal(p$labels$fill, "Predicted sex")
 })
@@ -1135,10 +1119,8 @@ test_that("plotSexSignal pulls thresholds from a predictSex()-shaped list's para
 test_that("plotSexSignal keeps a zero-signal replicate visible instead of dropping it via log10(0) = -Inf", {
   testthat::skip_if_not_installed("ggplot2")
 
-  # A replicate with EXACTLY zero female-associated signal -- without a
-  # pseudocount added before logging, log10(0) is -Inf, which ggplot2
-  # silently drops from the plot entirely (not shown as an out-of-range
-  # point, just gone, with no visible sign anything was omitted).
+  # Zero female signal: without the pseudocount, log10(0) = -Inf and ggplot2
+  # drops the point without notice
   results <- classifySex(male_signal = c(500, 5), female_signal = c(5, 0))
 
   p <- plotSexSignal(results)
@@ -1187,10 +1169,9 @@ test_that("getMarkerCPM works, without error or warning, when a whole marker cla
 # Samples that can't be plotted (non-finite value) are listed in the subtitle
 # ---------------------------------------------------------------------------
 #
-# WGS defaults to pseudocount = 0, so a sample with zero female (chrX) signal
-# has an infinite ratio / log10(0) position; a zero chrY signal gives a log
-# ratio of -Inf. ggplot2 drops non-finite values at render time, so these
-# samples are kept in p$data but listed in the subtitle as
+# With the WGS pseudocount of 0, zero chrX signal gives an infinite ratio and
+# zero chrY signal a log ratio of -Inf. ggplot2 drops non-finite values, so
+# these samples stay in p$data and are listed in the subtitle as
 # "<replicate>: <predicted_sex> (not plotted)".
 
 wgs_zero_results <- function() {

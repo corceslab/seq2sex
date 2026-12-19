@@ -2,32 +2,21 @@
 # extractATAC()'s cell_metadata path (pooled, multi-donor fragment files)
 # ---------------------------------------------------------------------------
 #
-# Actually shelling out to bedtools/tabix needs real binaries and a real
-# fragment file, which can't be assumed available here (same constraint
-# noted in test-predictSex.R's batch-mode tests). The tests below avoid
-# that entirely: the column/duplicate validation lives in
-# .extractATACByReplicate()/.resolveCellMetadataColumn(), called directly
-# here rather than through the exported extractATAC() wrapper (which does
-# call checkDependencies() first). Both are real, meaningful checks on
-# their own -- a bad cell_metadata input should fail fast and clearly, not
-# partway through a shell command, or only in environments with bedtools
-# installed.
+# bedtools/tabix cannot be assumed installed, so the validation in
+# .extractATACByReplicate() and .resolveCellMetadataColumn() is called
+# directly, not through extractATAC() (which runs checkDependencies() first).
+# Bad cell_metadata should fail before any shell command runs.
 
 # ---------------------------------------------------------------------------
 # Constructing cell_metadata from barcode_labels/replicate_labels vectors
 # directly, without cell_metadata ever being supplied
 # ---------------------------------------------------------------------------
 #
-# This preprocessing step runs before checkDependencies(), so the error
-# cases below don't need bedtools/tabix. The success cases do need to get
-# past checkDependencies() to reach .extractATACByReplicate(), so
-# checkDependencies() is mocked to a no-op there, and
-# .extractATACByReplicate() itself is mocked to capture what it actually
-# received -- this tests the construction/handoff logic specifically, not
-# the real extraction. (.extractATACByReplicate()'s validation paths and
-# .summariseATACByReplicate() are tested below; the happy path through
-# bedtools/tabix needs real binaries and a real fragment file, and isn't
-# covered here.)
+# This step runs before checkDependencies(), so the error cases need no
+# tools. In the success cases checkDependencies() is mocked to a no-op and
+# .extractATACByReplicate() is mocked to capture its arguments, so only the
+# construction of cell_metadata is tested. The extraction itself through
+# bedtools/tabix is not covered here.
 
 test_that("extractATAC errors when only barcode_labels (not replicate_labels) is given without cell_metadata", {
   markers <- data.frame(chrom = "chrX", start = 1, end = 100, class = "female")
@@ -246,21 +235,14 @@ test_that(".resolveCellMetadataColumn errors when a vector's length doesn't matc
 # when cell_metadata is not supplied
 # ---------------------------------------------------------------------------
 #
-# barcode_labels/replicate_labels supplied alone (without cell_metadata)
-# error immediately, since without cell_metadata they're the raw material
-# used to construct it, and only one being present is ambiguous, not
-# harmless. reported_sex has no such precondition, so it's still a
-# genuinely unused parameter in that scenario and just warns. All of this
-# is validated before checkDependencies() even runs, so it doesn't need
-# bedtools/tabix installed -- the last test's tryCatch swallows whatever
-# subsequent error comes from the missing file/tools, since only the
-# warning is under test there.
+# Without cell_metadata, barcode_labels and replicate_labels build it, so
+# giving only one is an error. reported_sex alone is unused and only warns.
+# All of this runs before checkDependencies(); the last test's tryCatch
+# absorbs the later error from the missing file or tools, since only the
+# warning is tested.
 
 test_that("extractATAC errors when barcode_labels is supplied alone, without cell_metadata or replicate_labels", {
-  # barcode_labels/replicate_labels must be supplied together (without
-  # cell_metadata, they're the raw material used to construct it) -- only
-  # one being present isn't a harmless unused parameter, it's an
-  # incomplete/ambiguous request, so this errors rather than warns.
+  # Without cell_metadata, both must be given: one alone is an error
   markers <- data.frame(chrom = "chrX", start = 1, end = 100, class = "female")
 
   expect_error(

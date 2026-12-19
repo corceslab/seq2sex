@@ -167,7 +167,7 @@ test_that("a joint signal table is calibrated across all its rows", {
                        female_signal = c(stats::rpois(10, 3), stats::rpois(10, 300)),
                        reported_sex = rep(c("M", "F"), each = 10))
   out <- predictSex(verbose = FALSE, input = st, modality = "ATAC", species = "human", genome_build = "hg38")
-  expect_equal(out$parameters$threshold_method, "reported_sex_calibration")
+  expect_equal(out$parameters$threshold_method, "two_groups")
   expect_equal(out$results$predicted_sex, rep(c("M", "F"), each = 10))
 })
 

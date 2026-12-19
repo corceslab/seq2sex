@@ -42,11 +42,9 @@
 
 # ATAC signal summary, one row per replicate ---------------------------
 #
-# Internal helper for extractATAC()'s cell_metadata path. Same logic as
-# .summariseATAC() above, just grouped by replicate_label instead of
-# collapsing every fragment into one row. hits is one row per
-# fragment-region overlap that survived the barcode join to cell_metadata
-# (barcode, region_id, class, replicate_label).
+# Internal helper for extractATAC()'s pooled path. Same as .summariseATAC(),
+# grouped by replicate. hits has one row per fragment-region overlap kept by
+# the barcode join (barcode, region_id, class, replicate).
 
 .summariseATACByReplicate <- function(hits,
                                       replicate_labels,
@@ -87,15 +85,13 @@
 # WGS signal summary ---------------------------
 #
 # Internal helper for extractWGS(). idx is `samtools idxstats` output
-# (chrom, length, n_mapped, n_unmapped). The male/female signals are
-# mean mapped-reads-per-base across each class's contigs.
+# (chrom, length, n_mapped, n_unmapped). Each signal is mapped reads per base,
+# averaged over the class's contigs.
 #
-# evidence_ok is FALSE when female_signal is 0: chrX coverage should
-# essentially never be zero in real WGS data (including in males), so a zero
-# means a broken/empty/wrong-build input, not a real "no female signal"
-# result. This matters especially because WGS defaults to pseudocount = 0,
-# where male / 0 would otherwise give an infinite ratio and a confident
-# "M" call.
+# evidence_ok is FALSE when female_signal is 0: chrX coverage is never zero
+# in real WGS data (males included), so a zero means an empty or broken file
+# or the wrong build. With the WGS pseudocount of 0 it would otherwise give
+# an infinite ratio and an "M" call.
 
 .summariseWGS <- function(idx,
                           markers,
@@ -103,8 +99,8 @@
                           bam_file = replicate_name) {
   merged <- merge(markers, idx, by = "chrom")
   if (nrow(merged) == 0) {
-    stop("None of the marker chroms were found in ", bam_file,
-         "'s header -- check that markers' genome_build matches this BAM.", call. = FALSE)
+    stop("None of the marker chromosomes were found in the header of ", bam_file,
+         ". Check that genome_build matches the genome this file was aligned to.", call. = FALSE)
   }
   merged$rate <- merged$n_mapped / merged$length
 
@@ -178,19 +174,17 @@
     }
   }
 
-  # Single-sex datasets: if EVERY marker of one class is absent from the
-  # object (e.g. no Y-linked genes in an all-female dataset, because
-  # zero-count features were dropped), that class is treated as zero signal
-  # rather than an error -- with a warning, since absence is only informative
-  # if the genes were really measured. Only one class absent is supported;
-  # both absent means there is nothing to classify on.
+  # Single-sex datasets: if every marker of one class is missing from the
+  # object (e.g. no Y genes in an all-female dataset whose zero-count features
+  # were dropped), that class is zero signal, with a warning, since absence is
+  # only informative if the genes were measured. Both classes missing stops.
   male_absent <- length(male_genes) == 0
   female_absent <- length(female_genes) == 0
   absent_class <- NA_character_
   if (male_absent && female_absent) {
     stop("None of the male- or female-associated marker genes are present as ",
-         "measured features in this object -- check that gene symbols/species ",
-         "match, and (for Seurat/SCE) that use_assay points at the right assay.",
+         "features in this object. Check that the gene symbols and species match, and, ",
+         "for a Seurat or SingleCellExperiment object, that use_assay names the right assay.",
          hint, call. = FALSE)
   }
   if (male_absent || female_absent) {
@@ -212,11 +206,10 @@
     )
   }
   
-  # Dataset-wide presence check (a class entirely absent is handled above).
-  # When the female class is absent, the male class is all there is: one
-  # present male marker is accepted (with a warning) rather than refusing the
-  # dataset (e.g. marmoset CellxGene data whose annotation has KDM5D as its
-  # only marker gene). The single-class depth gate still applies.
+  # Dataset-wide presence check (a fully absent class is handled above).
+  # With the female class absent, one male marker is accepted with a warning
+  # (e.g. marmoset CellxGene data whose annotation has only KDM5D). The
+  # single-class depth check still applies.
   if (female_absent && length(male_genes) >= 1 &&
       length(male_genes) < min_male_markers_in_dataset) {
     warning(
@@ -232,9 +225,9 @@
     stop(
       "Only ", length(male_genes), " of ", sum(markers$class == "male"), " male-associated ",
       "marker gene(s) are present as measured features in this object ",
-      "(need at least ", min_male_markers_in_dataset, "). There is no male-associated signal to ",
-      "compute without them -- check that gene symbols/species match, and ",
-      "(for Seurat/SCE) that use_assay points at the right assay.", hint,
+      "(need at least ", min_male_markers_in_dataset, "), so there is no male-associated signal. ",
+      "Check that the gene symbols and species match, and, for a Seurat or ",
+      "SingleCellExperiment object, that use_assay names the right assay.", hint,
       call. = FALSE
     )
   }
@@ -242,9 +235,9 @@
     stop(
       "Only ", length(female_genes), " of ", sum(markers$class == "female"), " female-associated ",
       "marker gene(s) are present as measured features in this object ",
-      "(need at least ", min_female_markers_in_dataset, "). There is no female-associated signal to ",
-      "compute without them -- check that gene symbols/species match, and ",
-      "(for Seurat/SCE) that use_assay points at the right assay.", hint,
+      "(need at least ", min_female_markers_in_dataset, "), so there is no female-associated signal. ",
+      "Check that the gene symbols and species match, and, for a Seurat or ",
+      "SingleCellExperiment object, that use_assay names the right assay.", hint,
       call. = FALSE
     )
   }
@@ -259,17 +252,15 @@
   female_signal <- if (female_absent) rep(0, ncol(cpm_mat)) else colMeans(female_mat, na.rm = TRUE)
   n_total_present <- n_male_present + n_female_present
   
-  # Per-replicate expression check. With one class absent, a replicate of
-  # the absent sex legitimately has no marker detected (a female without
-  # XIST in the gene models shows no Y genes), so the check is skipped;
-  # predictSex() gates such absence calls on depth instead
-  # (.singleClassDepthGate()).
+  # Per-replicate marker check. With one class absent, a replicate of the
+  # absent sex has no marker detected (a female without XIST in the gene
+  # models shows no Y genes), so the check is skipped; predictSex() checks
+  # depth instead (.singleClassDepthGate()).
   genes_ok <- if (male_absent || female_absent) rep(TRUE, length(n_total_present))
               else n_total_present >= min_markers_in_replicate
   
-  # Cell counts supplied with an already-pseudobulked input (n_cells): gate
-  # on them, NA meaning bulk (no cell count, not gated). Otherwise a bulk
-  # matrix (one column per replicate) skips the min_cells gate.
+  # Cell counts given with a pseudobulked input: check them (NA = bulk, not
+  # checked). Otherwise bulk data (one column per replicate) is not checked.
   if (n_cells_given) {
     cells_ok <- is.na(n_cells_vec) | n_cells_vec >= min_cells
   } else {
@@ -302,11 +293,11 @@
 
 # Marker symbols present only with different letter case ---------------------------
 #
-# Matching stays exact on purpose (a case-insensitive match could hide a
-# species mix-up, e.g. human markers on a mouse object). These two helpers
-# only explain a missing marker: .caseMatches() returns the features that
-# equal a missing marker apart from case (named by marker), .caseHint()
-# turns them into a sentence for an error or warning ("" when none).
+# Matching stays exact on purpose: a case-insensitive match could hide a
+# species mix-up (human markers on a mouse object). These helpers only
+# explain a missing marker: .caseMatches() returns features equal to a
+# missing marker apart from case (named by marker); .caseHint() turns them
+# into a sentence for an error or warning ("" when none).
 
 .caseMatches <- function(missing_markers, features) {
   if (length(missing_markers) == 0 || length(features) == 0) return(character(0))
@@ -354,9 +345,9 @@
 
 # Generate pseudobulk matrix ---------------------------
 #
-# Aggregate a feature x column matrix (any of base matrix, dgCMatrix, or a
-# BPCells IterableMatrix) into a feature x replicate pseudobulk, keeping
-# only marker genes in the expensive step
+# Sums a feature x column matrix (base matrix, dgCMatrix or BPCells
+# IterableMatrix) into a feature x replicate pseudobulk. Only marker rows are
+# summed; library sizes use all rows.
 
 .pseudobulkMatrix <- function(counts, 
                               replicate_labels, 
@@ -364,10 +355,9 @@
                               n_cells = NULL,
                               aliases = NULL) {
   if (is.null(replicate_labels)) {
-    stop("replicate_labels is required -- a vector of length ncol(object) ",
-         "assigning each column to a pseudobulk replicate. For an ",
-         "already-bulk matrix (one column per replicate), pass ",
-         "colnames(object) or any other 1:1 mapping.", call. = FALSE)
+    stop("replicate_labels is required: a vector of length ncol(object) that ",
+         "assigns each column (cell) to a replicate. If the matrix already has ",
+         "one column per replicate, pass colnames(object).", call. = FALSE)
   }
   if (length(replicate_labels) != ncol(counts)) {
     stop("replicate_labels must have length ncol(object)", call. = FALSE)
@@ -392,12 +382,17 @@
   present_genes <- names(rows)
   case_matches <- .caseMatches(setdiff(marker_genes, present_genes), rownames(counts))
   if (length(present_genes) == 0) {
-    stop("None of the marker genes were found in object's row names -- ",
-         "check that gene symbols match (and, for Seurat/SCE, that ",
-         "use_assay points at the right assay).", .caseHint(case_matches), call. = FALSE)
+    stop("None of the marker genes were found in the object's row names. ",
+         "Check that the gene symbols match and, for a Seurat or ",
+         "SingleCellExperiment object, that use_assay names the right assay.", .caseHint(case_matches), call. = FALSE)
   }
   
-  pb_counts <- as.matrix(counts[unname(rows), , drop = FALSE] %*% indicator)
+  marker_counts <- counts[unname(rows), , drop = FALSE]
+  if (methods::is(marker_counts, "IterableMatrix")) {
+    # BPCells: read only the marker rows into memory (a sparse matrix)
+    marker_counts <- methods::as(marker_counts, "dgCMatrix")
+  }
+  pb_counts <- as.matrix(marker_counts %*% indicator)
   rownames(pb_counts) <- present_genes
   n_cells_out <- if (is.null(n_cells)) {
     as.integer(table(reps)[rep_levels])
@@ -413,7 +408,7 @@
 
 # Retrieve matrix from object ---------------------------
 #
-# Grabs matrix depending on object type
+# Dispatches on object type (Seurat, SingleCellExperiment, matrix)
 
 .getMatrix <- function(object, 
                        markers, 
@@ -426,11 +421,14 @@
                        min_female_markers_in_dataset = 1, 
                        min_markers_in_replicate = 1,
                        n_cells = NULL) {
-  if (methods::is(object, "Seurat")) {
+  if (inherits(object, "MarchRProject")) {
+    .getMatrix.MarchR(object, markers, replicate_labels, use_assay, min_cells, min_total_signal,
+                      min_male_markers_in_dataset, min_female_markers_in_dataset, min_markers_in_replicate)
+  } else if (methods::is(object, "Seurat")) {
     .getMatrix.Seurat(object, markers, replicate_labels, use_assay, use_layer,
                       min_cells, min_total_signal, min_male_markers_in_dataset, min_female_markers_in_dataset,
                       min_markers_in_replicate, n_cells)
-  } else if (methods::is(object, "SingleCellExperiment")) {
+  } else if (methods::is(object, "SummarizedExperiment")) {
     .getMatrix.SingleCellExperiment(object, markers, replicate_labels, use_assay,
                                     min_cells, min_total_signal, min_male_markers_in_dataset, min_female_markers_in_dataset,
                                     min_markers_in_replicate, n_cells)
@@ -482,8 +480,8 @@
   n_cells <- .resolveNCells(n_cells, object)
   if (!is.null(n_cells) && is.null(replicate_labels)) {
     if (is.null(colnames(object))) {
-      stop("n_cells_per_replicate was given for an input without column names -- supply ",
-           "replicate_labels (one per column) as well.", call. = FALSE)
+      stop("n_cells_per_replicate was given for an input without column names. ",
+           "Also give replicate_labels (one per column).", call. = FALSE)
     }
     replicate_labels <- colnames(object)
   }
@@ -538,10 +536,19 @@
                                             min_female_markers_in_dataset,
                                             min_markers_in_replicate,
                                             n_cells = NULL) {
-  if (!requireNamespace("SingleCellExperiment", quietly = TRUE)) {
-    stop("Package 'SingleCellExperiment' is required to use an SCE object as input", call. = FALSE)
+  if (!requireNamespace("SummarizedExperiment", quietly = TRUE)) {
+    stop("Package 'SummarizedExperiment' is required to use a SingleCellExperiment or ",
+         "SummarizedExperiment object as input", call. = FALSE)
   }
-  if (is.null(use_assay)) use_assay <- "counts"
+  if (is.null(use_assay)) {
+    available <- SummarizedExperiment::assayNames(object)
+    use_assay <- if ("counts" %in% available || length(available) == 0) "counts" else available[1]
+  }
+  # A SummarizedExperiment that is not a SingleCellExperiment holds bulk
+  # samples: one replicate per column unless told otherwise
+  if (is.null(replicate_labels) && !methods::is(object, "SingleCellExperiment")) {
+    replicate_labels <- colnames(object)
+  }
   reps <- if (is.character(replicate_labels) && length(replicate_labels) == 1 &&
               replicate_labels %in% colnames(SummarizedExperiment::colData(object))) {
     SummarizedExperiment::colData(object)[[replicate_labels]]
@@ -552,6 +559,96 @@
   counts <- SummarizedExperiment::assay(object, use_assay)
   .getMatrix.matrix(counts, markers, reps, min_cells, min_total_signal, min_male_markers_in_dataset,
                     min_female_markers_in_dataset, min_markers_in_replicate, n_cells)
+}
+
+# MarchR project: the RNA counts of each dataset (BPCells matrices, genes x
+# cells, rows named by gene ID) are pseudobulked by replicate, then summed
+# across datasets. Default replicate: the dataset. Gene symbols from the
+# feature metadata, where present, are added to the marker aliases.
+.getMatrix.MarchR <- function(object, markers, replicate_labels, use_assay, min_cells, min_total_signal,
+                              min_male_markers_in_dataset, min_female_markers_in_dataset,
+                              min_markers_in_replicate) {
+  .requireBPCells()
+  if (!is.null(replicate_labels) && !(is.character(replicate_labels) && length(replicate_labels) == 1)) {
+    stop("For a MarchR project, replicate_labels must be a cell metadata column name.", call. = FALSE)
+  }
+  if (is.null(use_assay)) use_assay <- "GeneExpressionMatrix"
+  assays <- .marchr("get_assay_names", object, as_list = TRUE)
+  datasets <- names(assays)[vapply(assays, function(a) use_assay %in% a, logical(1))]
+  if (length(datasets) == 0) {
+    stop("No dataset in the MarchR project has the assay '", use_assay, "'. Give the RNA count matrix ",
+         "name with use_assay.", call. = FALSE)
+  }
+  markers <- .addSymbolAliases(markers, tryCatch(
+    as.data.frame(.marchr("get_feature_metadata", object, assay_names = use_assay)),
+    error = function(e) NULL))
+  pbs <- lapply(datasets, function(ds) {
+    m <- .marchr("get_matrix", object, dataset_name = ds, assay_name = use_assay)
+    meta <- as.data.frame(.marchr("get_cell_metadata", object, dataset_names = ds))
+    reps <- if (is.null(replicate_labels)) {
+      rep(ds, ncol(m))
+    } else {
+      if (!replicate_labels %in% names(meta)) {
+        stop("Column '", replicate_labels, "' not found in the MarchR cell metadata.", call. = FALSE)
+      }
+      as.character(meta[[replicate_labels]][match(.cellKey(colnames(m)), .cellKey(rownames(meta)))])
+    }
+    keep <- which(!is.na(reps))
+    .pseudobulkMatrix(m[, keep], reps[keep], markers$gene, aliases = markers[["aliases"]])
+  })
+  # sum the per-dataset pseudobulks by replicate
+  reps <- unique(unlist(lapply(pbs, function(p) colnames(p$counts))))
+  genes <- unique(unlist(lapply(pbs, function(p) rownames(p$counts))))
+  counts <- matrix(0, length(genes), length(reps), dimnames = list(genes, reps))
+  library_size <- n_cells <- stats::setNames(numeric(length(reps)), reps)
+  for (p in pbs) {
+    counts[rownames(p$counts), colnames(p$counts)] <- counts[rownames(p$counts), colnames(p$counts)] + p$counts
+    library_size[colnames(p$counts)] <- library_size[colnames(p$counts)] + p$library_size[colnames(p$counts)]
+    n_cells[colnames(p$counts)] <- n_cells[colnames(p$counts)] + p$n_cells
+  }
+  .summariseRNA(counts, library_size, markers, n_cells_vec = n_cells, min_cells = min_cells,
+                min_total_signal = min_total_signal, min_male_markers_in_dataset = min_male_markers_in_dataset,
+                min_female_markers_in_dataset = min_female_markers_in_dataset,
+                min_markers_in_replicate = min_markers_in_replicate)
+}
+
+# MarchR project, RNA: reported_sex as a cell metadata column name, reduced
+# to one value per replicate (named by replicate)
+.marchrReportedSex <- function(object, reported_sex, replicate_labels, use_assay) {
+  if (!(is.character(reported_sex) && length(reported_sex) == 1)) {
+    stop("For a MarchR project, reported_sex must be a cell metadata column name or a vector ",
+         "named by replicate.", call. = FALSE)
+  }
+  if (is.null(use_assay)) use_assay <- "GeneExpressionMatrix"
+  assays <- .marchr("get_assay_names", object, as_list = TRUE)
+  datasets <- names(assays)[vapply(assays, function(a) use_assay %in% a, logical(1))]
+  per_cell <- do.call(rbind, lapply(datasets, function(ds) {
+    meta <- as.data.frame(.marchr("get_cell_metadata", object, dataset_names = ds))
+    if (!reported_sex %in% names(meta)) {
+      stop("Column '", reported_sex, "' not found in the MarchR cell metadata.", call. = FALSE)
+    }
+    reps <- if (is.null(replicate_labels)) rep(ds, nrow(meta)) else as.character(meta[[replicate_labels]])
+    data.frame(replicate = reps, reported_sex = as.character(meta[[reported_sex]]), stringsAsFactors = FALSE)
+  }))
+  reps <- unique(stats::na.omit(per_cell$replicate))
+  stats::setNames(.collapsePerCellToReplicate(per_cell$reported_sex, per_cell$replicate, reps), reps)
+}
+
+# Adds feature IDs whose gene symbol is a marker gene to that marker's aliases
+.addSymbolAliases <- function(markers, feature_meta) {
+  if (is.null(feature_meta) || !"gene_symbol" %in% names(feature_meta) || is.null(rownames(feature_meta))) {
+    return(markers)
+  }
+  ids <- rownames(feature_meta)
+  if (!"aliases" %in% names(markers)) markers$aliases <- NA_character_
+  for (i in seq_len(nrow(markers))) {
+    hit <- ids[feature_meta$gene_symbol %in% markers$gene[i]]
+    if (length(hit)) {
+      old <- if (is.na(markers$aliases[i])) character(0) else strsplit(markers$aliases[i], ";", fixed = TRUE)[[1]]
+      markers$aliases[i] <- paste(unique(c(old, hit)), collapse = ";")
+    }
+  }
+  markers
 }
 
 # Startup ---------------------------

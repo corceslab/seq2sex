@@ -2,10 +2,9 @@
 # Tests for getSexMarkers() and the shipped marker reference files
 # ---------------------------------------------------------------------------
 #
-# These read the real files under inst/extdata/markers/, so they check that
-# what ships with the package is well-formed -- not just that the lookup code
-# works. (Adding a species/build is a data-only change, so a malformed new
-# file is the most likely way for this to break.)
+# These read the shipped files in inst/extdata/markers/, so they also check
+# that the files are well-formed (a new species or build is a data-only
+# change).
 
 all_species <- c("human", "mouse", "chimp", "macaque", "marmoset", "rat")
 
@@ -108,10 +107,10 @@ test_that("getSexMarkers requires genome_build for ATAC", {
 test_that("getSexMarkers names the missing file when a species/assay/build isn't shipped", {
   skip_if_no_marker_files()
 
-  # Only human hg38 ships ATAC markers
+  # Human ships ATAC markers for hg38 and hg19 only
   expect_error(getSexMarkers(species = "chimp", assay = "ATAC", genome_build = "hg38"),
                "No marker reference found")
-  expect_error(getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg19"),
+  expect_error(getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg18"),
                "No marker reference found")
   # Non-human/mouse species ship RNA markers only
   expect_error(getSexMarkers(species = "chimp", assay = "WGS"), "No marker reference found")
@@ -120,12 +119,4 @@ test_that("getSexMarkers names the missing file when a species/assay/build isn't
 test_that("getSexMarkers rejects an unsupported species or assay", {
   expect_error(getSexMarkers(species = "dog", assay = "RNA"), "should be one of")
   expect_error(getSexMarkers(species = "human", assay = "proteomics"), "should be one of")
-})
-
-test_that("mouse lemur is refused with the reason", {
-  expect_error(getSexMarkers("mouse_lemur", "RNA"), "no mouse lemur reference assembly has a Y chromosome")
-  expect_error(predictSex(matrix(1, 1, 1, dimnames = list("XIST", "a")), "RNA", "mouse_lemur", verbose = FALSE),
-               "Mouse lemur is not supported")
-  expect_error(getSexMarkers("pig", "RNA"), "Pig is not supported")
-  expect_error(getSexMarkers("cattle", "RNA"), "Cattle is not supported")
 })

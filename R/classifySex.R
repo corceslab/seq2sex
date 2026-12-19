@@ -1,17 +1,26 @@
-#' Classify sex from male-associated and female-associated signal
+#' Classify sex from male- and female-associated signal
 #'
-#' Shared function across every modality (ATAC, RNA, WGS) to compare how much 
-#' male-associated signal vs. female-associated signal there is.
+#' The classification step shared by every modality. Computes
+#' `ratio = (male_signal + pseudocount) / (female_signal + pseudocount)` and
+#' calls each value `"M"` if `ratio > male_threshold`, `"F"` if
+#' `ratio <= female_threshold`, and `"ambiguous"` in between. Unlike
+#' `predictSex()`, it uses the thresholds as given and does no calibration.
 #'
 #' @param male_signal numeric vector of male-associated signal.
-#' @param female_signal numeric vector of female-associated signal.
-#' @param evidence_ok logical, for internal use when function is run within
-#' `predictSex()`.
-#' @inheritParams predictSex
-#
+#' @param female_signal numeric vector of female-associated signal, the same
+#'   length as `male_signal`.
+#' @param pseudocount added to both signals before taking the ratio. Default 1.
+#' @param male_threshold,female_threshold numeric thresholds on `ratio`;
+#'   `female_threshold` must be less than `male_threshold`. Defaults 1 and
+#'   0.1 (the RNA defaults).
+#' @param evidence_ok logical, recycled to the length of `male_signal`.
+#'   Values that are `FALSE` are labeled `"insufficient_evidence"`. Mainly
+#'   used by `predictSex()`. Default `TRUE`.
+#'
 #' @return a tibble with columns `male_signal`, `female_signal`, `ratio`,
-#'   `predicted_sex` (one of `"M"`, `"F"`, `"ambiguous"`, or
-#'   `"insufficient_evidence"`), and `evidence_ok`.
+#'   `predicted_sex` (`"M"`, `"F"`, `"ambiguous"` or
+#'   `"insufficient_evidence"`; also `"insufficient_evidence"` when `ratio` is
+#'   `NA`) and `evidence_ok`.
 #'
 #' @examples
 #' classifySex(male_signal = c(500, 2, 0), female_signal = c(10, 800, 5))
