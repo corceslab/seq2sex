@@ -85,6 +85,15 @@ binary (a cell has signal in a tile or not), so their signal is the number
 of cells. \code{predictSex()} therefore sets the thresholds from the data where
 it can, and warns when it has to use the default thresholds.
 
+\strong{Tile matrices with filtered tiles.} Some pipelines remove the tiles with
+the highest coverage, treating them as artifacts. In female samples these
+include the most female-specific tiles (the XIST promoter and parts of
+FIRRE), so the female signal of such a matrix is low and can even be higher
+in males than in females. The male signal (chrY) is not affected, so the
+calls still separate the sexes, mainly on the male signal. If the
+\code{female_signal} of known female samples is unexpectedly low, check whether
+the tiles holding the female regions are missing from the matrix.
+
 \strong{Matrices without chrY.} Some pipelines remove chrY, so the male signal
 cannot be measured. For human data with the markers from
 \code{getSexMarkers()}, a peak matrix without chrY features is then called from
