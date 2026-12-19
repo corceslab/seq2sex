@@ -16,6 +16,7 @@ predictSex(
   pseudocount = NULL,
   reported_sex = NULL,
   replicate_labels = NULL,
+  donor_labels = NULL,
   barcode_labels = NULL,
   cell_metadata = NULL,
   min_total_signal = NULL,
@@ -247,6 +248,27 @@ fragment file (Signac), the \code{Sample} column (ArchR), one per dataset
 (MarchR), or all cells together (BPCells fragments).
 }}
 
+\item{donor_labels}{optional donor of each replicate, to check whether the
+calls of one donor's replicates agree. Only useful when some donors have
+more than one replicate (for example several samples, libraries or
+tissues per donor); each replicate is still called on its own. Adds a
+\code{donor} column to the results and a \code{donors} table to the output (see
+Value), and warns when a donor has replicates called both \code{"M"} and
+\code{"F"}, which can mean mislabeled samples or samples that mix cells of
+several donors. Each replicate must come from a single donor. Accepted
+forms:
+\itemize{
+\item A \strong{named vector}, names = replicate names, values = donors.
+Works for every input.
+\item A \strong{column name} of a signal-table input, of \code{cell_metadata},
+or of the cell metadata of a Seurat or SingleCellExperiment \code{input}
+(with \code{replicate_labels} also a column or one value per cell).
+\item A \strong{vector with one value per cell}, in the same cases.
+\item \code{"ATAC"}/\code{"WGS"} batch mode: an \strong{unnamed vector the same length
+as \code{input}}, one donor per file (matched by position).
+}
+Default \code{NULL} skips the check.}
+
 \item{barcode_labels}{\code{"ATAC"} only, for a \strong{pooled, multi-donor}
 fragment file whose fragments are split into one pseudobulk per
 replicate. Either a column name in \code{cell_metadata}, or a vector with one
@@ -330,7 +352,7 @@ ignored. Recorded in \code{parameters$counts_type}.}
 thresholds were chosen and their values. Default \code{TRUE}.}
 }
 \value{
-a list with two elements:
+a list with two elements (three with \code{donor_labels}):
 \describe{
 \item{results}{a tibble with one row per replicate: the extractor's
 columns (see \code{extractATAC()}, \code{extractRNA()}, \code{extractWGS()}), plus
@@ -348,6 +370,15 @@ column.}
 \code{genome_build}, \code{pseudocount}, \code{counts_type}, \code{male_threshold},
 \code{female_threshold}, \code{threshold_method} and \code{threshold_note} (see
 \code{male_threshold} and \code{counts_type}).}
+\item{donors}{only with \code{donor_labels}: one row per donor, with
+\code{n_replicates}, the number of replicates called \code{"M"} (\code{n_M}), \code{"F"}
+(\code{n_F}) and \code{"ambiguous"} (\code{n_ambiguous}), and not called
+(\code{n_not_called}: \code{"insufficient_evidence"}, \code{"uncalibrated"} or
+failed); \code{donor_sex}, the sex of the donor's \code{"M"}/\code{"F"} calls
+(\code{"conflicting"} when there are both, \code{NA} when there are none); and
+\code{calls_agree}, \code{FALSE} when the donor has replicates called both
+\code{"M"} and \code{"F"}, \code{TRUE} when two or more are called and all agree, and
+\code{NA} with fewer than two \code{"M"}/\code{"F"} calls.}
 }
 }
 \description{

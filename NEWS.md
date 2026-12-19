@@ -1,3 +1,11 @@
+# seq2sex 0.3.4
+
+* New `predictSex()` argument `donor_labels`: the donor of each replicate. When some donors have more than one
+  replicate (several samples, libraries or tissues), the output gets a `donors` table showing whether each donor's
+  calls agree, and a warning names any donor with replicates called both `"M"` and `"F"` (often a mislabeled sample,
+  or a sample that mixes cells of several donors). Each replicate is still called on its own; the results get a
+  `donor` column.
+
 # seq2sex 0.3.3
 
 * Dense matrix tables (`.tsv`, `.csv`, gzipped or not; one feature per row, one column per cell) are read much faster

@@ -227,6 +227,26 @@
 #'     fragment file (Signac), the `Sample` column (ArchR), one per dataset
 #'     (MarchR), or all cells together (BPCells fragments).
 #'   }
+#' @param donor_labels optional donor of each replicate, to check whether the
+#'   calls of one donor's replicates agree. Only useful when some donors have
+#'   more than one replicate (for example several samples, libraries or
+#'   tissues per donor); each replicate is still called on its own. Adds a
+#'   `donor` column to the results and a `donors` table to the output (see
+#'   Value), and warns when a donor has replicates called both `"M"` and
+#'   `"F"`, which can mean mislabeled samples or samples that mix cells of
+#'   several donors. Each replicate must come from a single donor. Accepted
+#'   forms:
+#'   \itemize{
+#'     \item A **named vector**, names = replicate names, values = donors.
+#'     Works for every input.
+#'     \item A **column name** of a signal-table input, of `cell_metadata`,
+#'     or of the cell metadata of a Seurat or SingleCellExperiment `input`
+#'     (with `replicate_labels` also a column or one value per cell).
+#'     \item A **vector with one value per cell**, in the same cases.
+#'     \item `"ATAC"`/`"WGS"` batch mode: an **unnamed vector the same length
+#'     as `input`**, one donor per file (matched by position).
+#'   }
+#'   Default `NULL` skips the check.
 #' @param barcode_labels `"ATAC"` only, for a **pooled, multi-donor**
 #'   fragment file whose fragments are split into one pseudobulk per
 #'   replicate. Either a column name in `cell_metadata`, or a vector with one
@@ -308,7 +328,7 @@
 #' `min_*_markers_in_dataset`) are ignored with a warning; apply them when
 #' extracting.
 #'
-#' @return a list with two elements:
+#' @return a list with two elements (three with `donor_labels`):
 #'   \describe{
 #'     \item{results}{a tibble with one row per replicate: the extractor's
 #'     columns (see `extractATAC()`, `extractRNA()`, `extractWGS()`), plus
@@ -326,6 +346,15 @@
 #'     `genome_build`, `pseudocount`, `counts_type`, `male_threshold`,
 #'     `female_threshold`, `threshold_method` and `threshold_note` (see
 #'     `male_threshold` and `counts_type`).}
+#'     \item{donors}{only with `donor_labels`: one row per donor, with
+#'     `n_replicates`, the number of replicates called `"M"` (`n_M`), `"F"`
+#'     (`n_F`) and `"ambiguous"` (`n_ambiguous`), and not called
+#'     (`n_not_called`: `"insufficient_evidence"`, `"uncalibrated"` or
+#'     failed); `donor_sex`, the sex of the donor's `"M"`/`"F"` calls
+#'     (`"conflicting"` when there are both, `NA` when there are none); and
+#'     `calls_agree`, `FALSE` when the donor has replicates called both
+#'     `"M"` and `"F"`, `TRUE` when two or more are called and all agree, and
+#'     `NA` with fewer than two `"M"`/`"F"` calls.}
 #'   }
 #'
 #' @export
@@ -341,6 +370,7 @@ predictSex <- function(input,
                        pseudocount = NULL,
                        reported_sex = NULL,
                        replicate_labels = NULL,
+                       donor_labels = NULL,
                        barcode_labels = NULL,
                        cell_metadata = NULL,
                        min_total_signal = NULL,
@@ -597,8 +627,15 @@ predictSex <- function(input,
     if ("reported_sex" %in% names(calibration$results)) {
       .reportUnrecognizedReportedSex(calibration$results$reported_sex, verbose)
     }
+    out <- list(results = calibration$results, parameters = parameters)
+    if (!is.null(donor_labels)) {
+      donor_map <- .resolveDonorLabels(donor_labels, out$results, input, replicate_labels, cell_metadata)
+      d <- .addDonors(out$results, donor_map, verbose)
+      out$results <- d$results
+      out$donors <- d$donors
+    }
     if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Done.")
-    return(list(results = calibration$results, parameters = parameters))
+    return(out)
   }
   
   # --- Batch mode: modality is "ATAC" or "WGS", input is a vector of files ---
@@ -611,6 +648,10 @@ predictSex <- function(input,
     stop("reported_sex must be the same length as input (", n, " files), got ",
          length(reported_sex), ". Batch mode matches reported_sex to input ",
          "positionally, not by name.", call. = FALSE)
+  }
+  if (!batch_pooled && !is.null(donor_labels) && is.null(names(donor_labels)) && length(donor_labels) != n) {
+    stop("donor_labels must be the same length as input (", n, " files), got ", length(donor_labels),
+         ", or a named vector (names = replicate names).", call. = FALSE)
   }
   if (!batch_pooled && !is.null(replicate_labels) && length(replicate_labels) != n) {
     stop("replicate_labels must be the same length as input (", n, " files), got ",
@@ -676,7 +717,15 @@ predictSex <- function(input,
     .reportUnrecognizedReportedSex(calibration$results$reported_sex, verbose)
   }
   
-  list(results = calibration$results, parameters = parameters)
+  out <- list(results = calibration$results, parameters = parameters)
+  if (!is.null(donor_labels)) {
+    donor_map <- .resolveDonorLabels(donor_labels, out$results, input, replicate_labels, cell_metadata,
+                                     n_files = if (batch_pooled) NULL else n)
+    d <- .addDonors(out$results, donor_map, verbose)
+    out$results <- d$results
+    out$donors <- d$donors
+  }
+  out
 }
 
 # One input (one file, or one RNA object): extraction, classification and the
