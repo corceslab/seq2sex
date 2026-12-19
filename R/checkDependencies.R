@@ -19,15 +19,14 @@ checkDependencies <- function(modality = c("ATAC", "WGS", "RNA")) {
   missing <- required[Sys.which(required) == ""]
   
   if (length(missing) > 0) {
+    packages <- c(bedtools = "bedtools", tabix = "htslib", samtools = "samtools")[missing]
     stop(
-      "Required external tool(s) not found on PATH: ", paste(missing, collapse = ", "), ".\n",
-      "Install via conda/mamba, e.g.:\n",
-      "  conda install -c bioconda ", paste(missing, collapse = " "), "\n",
-      "or, on an HPC cluster with environment modules:\n",
-      "  module load bedtools2 htslib   # (adjust names/versions for your site)",
+      "Required tool(s) not found on PATH: ", paste(missing, collapse = ", "), ".\n",
+      "Install them and make sure they are on PATH before starting R ",
+      "(for example: conda install -c bioconda ", paste(unique(packages), collapse = " "), ").",
       call. = FALSE
     )
   }
-  
+
   invisible(TRUE)
 }
