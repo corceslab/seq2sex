@@ -538,55 +538,88 @@ extractATACMatrix <- function(object,
 }
 
 # Table with one feature per row: first column the region, then one column
-# per cell, header = cell names. Read in chunks, keeping marker rows only.
+# per cell, header = cell names. The file is read as bytes in large blocks;
+# only the feature name of each row is decoded, and only the rows needed
+# (marker rows and reference-chromosome rows) are turned into numbers, so
+# very wide tables need little memory.
 .readATACDense <- function(path, markers) {
   sep <- if (grepl("\\.csv(\\.b?gz)?$", path, ignore.case = TRUE)) "," else "\t"
-  con <- if (grepl("\\.b?gz$", path)) gzfile(path, "r") else file(path, "r")
+  sep_raw <- charToRaw(sep)
+  con <- if (grepl("\\.b?gz$", path)) gzfile(path, "rb") else file(path, "rb")
   on.exit(close(con), add = TRUE)
-  header <- gsub('"', "", strsplit(readLines(con, n = 1), sep, fixed = TRUE)[[1]])
-  n_total <- 0; n_parsed <- 0; chroms <- character(0); example <- ""
-  kept_coords <- list(); kept_rows <- list()
-  n_cells <- length(header) - 1
-  # Reference-chromosome rows (call from chrX alone) are summed as they are
-  # read, so they are not all held in memory
+  next_block <- .denseBlockReader(con)
+
   ref <- markers[markers$class == "reference", , drop = FALSE]
   regions <- markers[markers$class != "reference", , drop = FALSE]
-  ref_sum <- numeric(n_cells); ref_coords <- list()
-  parse_rows <- function(rows) {
-    t(vapply(strsplit(rows, sep, fixed = TRUE), function(v) suppressWarnings(as.numeric(v[-1])), numeric(n_cells)))
+  header <- NULL; n_cells <- NA_integer_
+  n_total <- 0; n_parsed <- 0; chroms <- character(0); example <- ""
+  kept_coords <- list(); kept_rows <- list(); ref_coords <- list()
+  # Reference-chromosome rows (call from chrX alone) are summed block by
+  # block, a few rows at a time, so they are never all held in memory
+  ref_sum <- NULL
+  add_to_ref <- function(rows) {
+    per <- max(1, floor(4e6 / max(1, n_cells)))
+    for (g in split(seq_along(rows), ceiling(seq_along(rows) / per))) {
+      s <- colSums(.parseDenseRows(rows[g], sep, sep_raw, n_cells), na.rm = TRUE)
+      ref_sum <<- if (is.null(ref_sum)) s else ref_sum + s
+    }
   }
+
   repeat {
-    lines <- readLines(con, n = 20000)
-    if (length(lines) == 0) break
-    first <- sub(paste0(sep, ".*$"), "", lines)
-    if (!nzchar(example)) example <- gsub('"', "", first[1])
+    b <- next_block()
+    if (is.null(b)) break
+    st <- b$start; en <- b$end
+    if (is.null(header)) {
+      header <- gsub('"', "", strsplit(rawToChar(b$bytes[seq.int(st[1], length.out = en[1] - st[1] + 1)]),
+                                       sep, fixed = TRUE)[[1]])
+      n_cells <- length(header) - 1
+      st <- st[-1]; en <- en[-1]
+      if (!length(st)) next
+    }
+    wide <- (sum(en - st) + length(st)) / length(st) > 4096
+    if (wide) {
+      first <- .denseFirstFields(b$bytes, st, en, sep_raw)
+    } else {
+      lines <- .denseLines(b$bytes, st, en)
+      first <- sub(paste0(sep, ".*$"), "", lines)
+    }
+    # The example name is taken from the same rows as in a line-by-line read
+    # of 20000 lines at a time: the first row of each such chunk
+    idx <- n_total + seq_along(first)
+    if (!nzchar(example)) {
+      for (i in which((idx - 1) %% 20000 == 0)) {
+        example <- gsub('"', "", first[i])
+        if (nzchar(example)) break
+      }
+    }
     co <- .parseFeatureCoords(first)
-    n_total <- n_total + length(lines)
+    n_total <- n_total + length(first)
     n_parsed <- n_parsed + sum(!is.na(co$chrom))
     chroms <- union(chroms, unique(stats::na.omit(co$chrom)))
     k <- .overlapsMarkers(co, regions)
     if (any(k)) {
       kept_coords[[length(kept_coords) + 1]] <- co[k, , drop = FALSE]
-      kept_rows[[length(kept_rows) + 1]] <- lines[k]
+      kept_rows[[length(kept_rows) + 1]] <- if (wide) .denseLines(b$bytes, st[k], en[k]) else lines[k]
     }
     if (nrow(ref)) {
       kr <- .overlapsMarkers(co, ref) & !k
       if (any(kr)) {
-        v <- parse_rows(lines[kr])
-        if (n_cells == 1) v <- matrix(v, ncol = 1)
-        ref_sum <- ref_sum + colSums(v, na.rm = TRUE)
         ref_coords[[length(ref_coords) + 1]] <- co[kr, , drop = FALSE]
+        add_to_ref(if (wide) lapply(which(kr), function(i) b$bytes[seq.int(st[i], length.out = en[i] - st[i] + 1)])
+                   else lines[kr])
       }
     }
   }
+  if (is.null(header)) header <- character(0)
+  if (is.na(n_cells)) n_cells <- 0L
   coords <- do.call(rbind, kept_coords)
   if (is.null(coords)) coords <- data.frame(chrom = character(0), start = numeric(0), end = numeric(0))
   rows <- unlist(kept_rows)
-  vals <- if (length(rows)) parse_rows(rows) else matrix(numeric(0), 0, n_cells)
-  if (n_cells == 1) vals <- matrix(vals, ncol = 1)
+  vals <- if (length(rows)) .parseDenseRows(rows, sep, sep_raw, n_cells) else matrix(numeric(0), 0, n_cells)
   ref_coords <- do.call(rbind, ref_coords)
   tiles <- if (nrow(ref)) .looksLikeTiles(ref_coords) else NA
-  if (!is.null(ref_coords)) {
+  add_ref <- !is.null(ref_coords)
+  if (add_ref) {
     # One row holding the reference-chromosome sum
     coords <- rbind(coords, data.frame(chrom = ref_coords$chrom[1], start = min(ref_coords$start),
                                        end = max(ref_coords$end), stringsAsFactors = FALSE))
@@ -596,15 +629,114 @@ extractATACMatrix <- function(object,
   # Each row counts once: marker rows for the marker regions, the summed row
   # for the reference
   A <- .markerFeatureMatrix(coords, markers)
-  if (!is.null(ref_coords) && nrow(ref)) {
+  if (add_ref && nrow(ref)) {
     n <- nrow(coords)
     A[markers$class == "reference", ] <- 0
     A[markers$class != "reference", n] <- 0
     A[which(markers$class == "reference"), n] <- 1
   }
-  rd <- list(coords = coords, counts = counts, cells = header[-1], meta = NULL, A = A,
-             n_features = n_total, n_parsed = n_parsed, chroms = chroms, example = example, tiles = tiles)
-  rd
+  list(coords = coords, counts = counts, cells = header[-1], meta = NULL, A = A,
+       n_features = n_total, n_parsed = n_parsed, chroms = chroms, example = example, tiles = tiles)
+}
+
+# Returns a function giving the next block of whole lines as raw bytes, with
+# the start and end byte of each line (line breaks and a final carriage
+# return excluded), or NULL at the end of the file
+.denseBlockReader <- function(con, block_bytes = 32 * 1024^2) {
+  nl <- as.raw(10L); cr <- as.raw(13L)
+  pending <- raw(0); done <- FALSE
+  function() {
+    if (done) return(NULL)
+    pieces <- if (length(pending)) list(pending) else list(); offset <- length(pending)
+    repeat {
+      x <- readBin(con, "raw", block_bytes)
+      if (!length(x)) {
+        # End of file: what is left is one last line without a line break
+        done <<- TRUE
+        bytes <- if (length(pieces) == 1) pieces[[1]] else do.call(c, pieces)
+        pending <<- raw(0)
+        if (!length(bytes)) return(NULL)
+        ends <- length(bytes) + 1L
+        break
+      }
+      p <- grepRaw(nl, x, all = TRUE, fixed = TRUE)
+      if (!length(p)) {
+        pieces[[length(pieces) + 1]] <- x; offset <- offset + length(x)
+        next
+      }
+      last <- p[length(p)]
+      pending <<- if (last < length(x)) x[(last + 1):length(x)] else raw(0)
+      pieces[[length(pieces) + 1]] <- x
+      bytes <- if (length(pieces) == 1) pieces[[1]] else do.call(c, pieces)
+      ends <- p + offset
+      break
+    }
+    starts <- c(1L, ends[-length(ends)] + 1L)
+    ends <- ends - 1L
+    has <- ends >= starts
+    has[has] <- bytes[ends[has]] == cr
+    ends[has] <- ends[has] - 1L
+    list(bytes = bytes, start = starts, end = ends)
+  }
+}
+
+# Lines as text
+.denseLines <- function(bytes, st, en) {
+  vapply(seq_along(st), function(i) {
+    if (en[i] < st[i]) "" else rawToChar(bytes[st[i]:en[i]])
+  }, character(1), USE.NAMES = FALSE)
+}
+
+# The text before the first separator of each line, read from the bytes
+.denseFirstFields <- function(bytes, st, en, sep_raw) {
+  vapply(seq_along(st), function(i) {
+    if (en[i] < st[i]) return("")
+    p <- grepRaw(sep_raw, bytes, offset = st[i], fixed = TRUE)
+    stop_at <- if (length(p) && p <= en[i]) p - 1L else en[i]
+    if (stop_at < st[i]) "" else rawToChar(bytes[st[i]:stop_at])
+  }, character(1), USE.NAMES = FALSE)
+}
+
+# Rows (text, or the bytes of one line each) -> numeric matrix, rows x cells,
+# with the first field dropped. Fields that are not numbers become NA.
+.parseDenseRows <- function(rows, sep, sep_raw, n_cells) {
+  if (is.character(rows)) {
+    v <- vapply(strsplit(rows, sep, fixed = TRUE), function(v) suppressWarnings(as.numeric(v[-1])),
+                numeric(n_cells))
+    return(if (n_cells == 1) matrix(v, ncol = 1) else t(v))
+  }
+  out <- matrix(NA_real_, length(rows), n_cells)
+  for (i in seq_along(rows)) {
+    out[i, ] <- if (is.character(rows[[i]])) .parseDenseRows(rows[[i]], sep, sep_raw, n_cells)[1, ]
+                else .parseDenseLineBytes(rows[[i]], sep, sep_raw, n_cells)
+  }
+  out
+}
+
+# One line's values from its bytes: single digits are read directly, other
+# fields as text. Lines that do not split cleanly go through the text route.
+.parseDenseLineBytes <- function(r, sep, sep_raw, n_cells) {
+  s <- grepRaw(sep_raw, r, all = TRUE, fixed = TRUE)
+  n <- length(r)
+  if (length(s) != n_cells || (n_cells > 0 && s[length(s)] == n)) {
+    return(.parseDenseRows(rawToChar(r), sep, sep_raw, n_cells)[1, ])
+  }
+  if (!n_cells) return(numeric(0))
+  starts <- s + 1L
+  ends <- c(s[-1] - 1L, n)
+  len <- ends - starts + 1L
+  out <- rep(NA_real_, n_cells)
+  one <- which(len == 1L)
+  code <- as.integer(r[starts[one]])
+  digit <- code >= 48L & code <= 57L
+  out[one[digit]] <- code[digit] - 48
+  more <- which(len > 1L)
+  if (length(more)) {
+    if (any(r > as.raw(127L))) return(.parseDenseRows(rawToChar(r), sep, sep_raw, n_cells)[1, ])
+    txt <- rawToChar(r)
+    out[more] <- suppressWarnings(as.numeric(substring(txt, starts[more], ends[more])))
+  }
+  out
 }
 
 # HDF5 ---------------------------

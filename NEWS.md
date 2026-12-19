@@ -1,3 +1,10 @@
+# seq2sex 0.3.3
+
+* Dense matrix tables (`.tsv`, `.csv`, gzipped or not; one feature per row, one column per cell) are read much faster
+  and with far less memory. Only the feature name of each row is decoded; the counts are read only for the rows
+  that are used. Large single-cell tables that previously ran out of memory can now be read, and results are
+  unchanged.
+
 # seq2sex 0.3.2
 
 * Mouse ATAC markers: two regions of the Firre lncRNA locus (open on the inactive X, like human FIRRE) join the Xist
