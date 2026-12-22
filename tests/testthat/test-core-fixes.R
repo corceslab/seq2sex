@@ -2,16 +2,16 @@
 
 # RNA count tables in a temporary folder: one column per replicate, male replicates
 # without female marker counts and female replicates without male marker counts
-write_count_table <- function(path, samples, male, seed = 1) {
+write_count_table <- function(path, replicates, male, seed = 1) {
   set.seed(seed)
   mk <- getSexMarkers("human", "RNA")
   genes <- c(mk$gene, paste0("G", 1:200))
-  m <- vapply(seq_along(samples), function(j) {
+  m <- vapply(seq_along(replicates), function(j) {
     v <- stats::rpois(length(genes), 50)
     v[genes %in% mk$gene[mk$class == if (male[j]) "female" else "male"]] <- 0
     as.numeric(v)
   }, numeric(length(genes)))
-  colnames(m) <- samples
+  colnames(m) <- replicates
   utils::write.table(data.frame(gene_id = genes, gene_name = genes, m, check.names = FALSE), path,
                      sep = "\t", quote = FALSE, row.names = FALSE)
   path
@@ -267,9 +267,9 @@ test_that("batch mode reports the thresholds before 'Done.'", {
   msgs <- character(0)
   withCallingHandlers(predictSex(c(a, b), modality = "RNA", verbose = TRUE),
                       message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })
-  expect_match(msgs[length(msgs)], "Done\\.")
+  expect_match(msgs[length(msgs)], "Done in")
   expect_match(msgs[length(msgs) - 1], "Thresholds \\(")
-  expect_equal(sum(grepl("Done\\.", msgs)), 1)
+  expect_equal(sum(grepl("Done in", msgs)), 1)
 })
 
 test_that("males and females about 10x apart in WGS are auto-detected, and labels do not move the thresholds", {

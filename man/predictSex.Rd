@@ -274,7 +274,7 @@ the marker regions, for RNA counts on the marker genes, for WGS mapped
 reads on chrX and chrY. \code{NULL} (default) uses 50 for ATAC, 20 for RNA and
 500 for WGS: with fewer, chance alone makes many calls ambiguous. Each
 replicate's count is in the \code{marker_reads} column. Not applied to
-normalized data, to an ATAC peak or tile matrix without chrY (which
+normalized data, to an ATAC peak matrix without chrY (which
 needs 50,000 counts on the reference chromosome instead, see
 \code{extractATACMatrix()}), or to RNA with a single marker class (see
 \code{male_threshold}).}
@@ -313,7 +313,8 @@ including how automatic thresholds were chosen and their values. Warnings
 are always given. Default \code{TRUE}.}
 }
 \value{
-a list with two elements (three with \code{donor_labels}):
+a list with \code{results}, \code{parameters}, \code{time} and, with
+\code{donor_labels}, \code{donors}:
 \describe{
 \item{results}{a tibble with one row per replicate: the extractor's
 columns (see \code{extractATAC()}, \code{extractRNA()}, \code{extractWGS()}), plus
@@ -340,7 +341,8 @@ to extract gets a row with \code{NA} signal and call and the error message
 in an \code{error} column.}
 \item{parameters}{a list of the values used: \code{modality}, \code{species},
 \code{genome_build}, \code{pseudocount}, \code{counts_type},
-\code{min_marker_reads_per_replicate} (\code{NA} for a signal table), \code{male_threshold},
+\code{min_marker_reads_per_replicate} (\code{NA} for a signal table, 0 for
+normalized data), \code{male_threshold},
 \code{female_threshold}, \code{threshold_method} (\code{"manual"}, \code{"auto_detected"},
 \code{"default"} or \code{"uncalibrated"}), \code{markers_used} (\code{"both"},
 \code{"male_only"} or \code{"female_only"}) and \code{threshold_note} (see
@@ -354,6 +356,13 @@ failed); \code{donor_sex}, the sex of the donor's \code{"M"}/\code{"F"} calls
 \code{calls_agree}, \code{FALSE} when the donor has replicates called both
 \code{"M"} and \code{"F"}, \code{TRUE} when two or more are called and all agree, and
 \code{NA} with fewer than two \code{"M"}/\code{"F"} calls.}
+\item{time}{a one-row data frame with the time each step took, in
+seconds (\code{difftime}): \code{total}, \code{step1_setup} (checking the inputs and
+resolving the markers), \code{step2_extraction} (reading the data and
+measuring the marker signal of each replicate, including
+pseudobulking; 0 for a signal table) and \code{step3_classification}
+(choosing the thresholds and calling sex). For a batch of files,
+\code{step2_extraction} covers all of them.}
 }
 }
 \description{

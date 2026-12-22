@@ -50,7 +50,9 @@
 #'   Barcodes must be unique.
 #' @param reported_sex optional reported sex per cell, in the same
 #'   column-name-or-vector form as `barcode_labels`. Reduced to one value per
-#'   replicate (the first one seen) and returned as a `reported_sex` column.
+#'   replicate (the first one seen, or `"mixed"`, with a warning, when the
+#'   replicate's cells carry more than one sex) and returned as a
+#'   `reported_sex` column.
 #'   If `NULL`, a `"reported_sex"` column in `cell_metadata` is used if there
 #'   is one. Ignored, with a warning, for a single-donor file: give it to
 #'   `predictSex()` instead.

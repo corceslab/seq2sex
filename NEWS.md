@@ -22,7 +22,7 @@ fixes, clearer messages and faster ATAC summaries. Some results can change; thes
     signal rests on a single gene.
   - WGS replicates with fewer than 500 reads on chrX and chrY are now `insufficient_evidence` (before: only those with
     no chrX reads).
-* `min_marker_reads_per_replicate` is not applied to normalized data, to ATAC peak or tile matrices without chrY (which still
+* `min_marker_reads_per_replicate` is not applied to normalized data, to ATAC peak matrices without chrY (which still
   need 50,000 counts on the reference chromosome) or to RNA with a single marker class (which still needs 10
   expected reads).
 
@@ -81,7 +81,8 @@ fixes, clearer messages and faster ATAC summaries. Some results can change; thes
   (6 tiles become 4).
 * ATAC matrix files read with `cell_metadata` now take the barcode, replicate and reported sex columns from that
   table, and cells that are not in it are left out.
-* A SummarizedExperiment with a `Sample` column is now pseudobulked to one replicate per `Sample` by default.
+* An ATAC SummarizedExperiment with a `Sample` column (e.g. from `ArchR::getMatrixFromProject()`) is now pseudobulked
+  to one replicate per `Sample` by default.
 * Replicate names from file paths: generic file names (for example `possorted_genome_bam.bam`, `Aligned.sortedByCoord.out.bam`)
   now take the folder name, and common endings (`.sorted`, `.dedup`, `.h5ad`, `.sam`, `.bed`, ...) are removed. Names
   are worked out before any file is read, and duplicate names stop the run.
@@ -93,6 +94,9 @@ fixes, clearer messages and faster ATAC summaries. Some results can change; thes
 
 ## New output
 
+* `predictSex()` returns a `time` table with the seconds each step took: `total`, `step1_setup`, `step2_extraction`
+  (reading the data, pseudobulking or counting) and `step3_classification`. With `verbose = TRUE` the progress
+  messages are numbered by step and end with the total time.
 * ATAC results (fragment files, BAM files, peak or tile matrices, and Signac, ArchR, MarchR and BPCells objects)
   have a new column `autosomal_reference_counts`: the fragments (or counts) on a whole small autosome (human chr21,
   mouse chr19) from the same cells. It measures

@@ -106,7 +106,7 @@ RNA_results <- predictSex(
 RNA_results$results
 ```
 
-`predictSex()` returns a list: `results` (the tibble above) and `parameters` (the thresholds and other settings used). `plotSexRatio()` and `plotSexSignal()` take the whole list and read the thresholds from `parameters`.
+`predictSex()` returns a list: `results` (the tibble above), `parameters` (the thresholds and other settings used) and `time` (the seconds each step took). `plotSexRatio()` and `plotSexSignal()` take the whole list and read the thresholds from `parameters`.
 
 The object type (plain matrix, Seurat, `SingleCellExperiment`) is detected automatically. A plain count matrix works the same way:
 
@@ -139,7 +139,7 @@ plotSexSignal(RNA_results)
 plotMarkerGenes(sample_data, results = RNA_results, replicate_labels = "replicate")
 ```
 
-For many replicates, `plot_type = "histogram"` gives one panel per gene instead. Points that overlap are spread out with the `ggbeeswarm` package and mismatches are labeled with `ggrepel`, when they are installed.
+Points that overlap are spread out with the `ggbeeswarm` package and mismatches are labeled with `ggrepel`, when they are installed. For many replicates, `plot_type = "histogram"` draws a histogram for each gene instead of points.
 
 ------
 

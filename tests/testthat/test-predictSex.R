@@ -44,7 +44,7 @@ test_that("predictSex returns a list with results and parameters elements", {
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
   )
 
-  expect_named(output, c("results", "parameters"))
+  expect_named(output, c("results", "parameters", "time"))
   expect_s3_class(output$results, "tbl_df")
   expect_type(output$parameters, "list")
 })
@@ -87,7 +87,7 @@ test_that("predictSex batch mode also returns list(results=, parameters=), with 
     species = "human", male_threshold = 0.5, female_threshold = 0.3
   )
 
-  expect_named(output, c("results", "parameters"))
+  expect_named(output, c("results", "parameters", "time"))
   expect_equal(nrow(output$results), 2)
   expect_equal(output$parameters$female_threshold, 0.3)
   expect_equal(output$parameters$male_threshold, 0.5)
@@ -1033,7 +1033,7 @@ test_that("predictSex on a female-only dataset missing all male markers warns an
   expect_equal(output$results$absent_marker_class, rep("male", 4))
 })
 
-test_that("a swapped sample in a single-sex dataset is flagged, not calibrated away", {
+test_that("a swapped replicate in a single-sex dataset is flagged, not calibrated away", {
   counts <- matrix(
     c(
       100, 120, 90,  110, 100, 105, # XIST

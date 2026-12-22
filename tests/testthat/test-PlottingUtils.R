@@ -1041,3 +1041,59 @@ test_that("plotSexSignal shades the zones and draws no lines for uncalibrated re
   expect_length(signal_threshold_lines(q), 0)
   expect_match(q$labels$subtitle, "uncalibrated")
 })
+
+# ---------------------------------------------------------------------------
+# Example data and plot inputs
+# ---------------------------------------------------------------------------
+
+test_that("sample_data has 12 donors whose calls all match the reported sex", {
+  skip_if_not_installed("SeuratObject")
+  data(sample_data, package = "seq2sex", envir = environment())
+  expect_equal(ncol(sample_data), 600)
+  expect_true("other-genes" %in% rownames(sample_data))
+  res <- predictSex(sample_data, modality = "RNA", species = "human", replicate_labels = "replicate",
+                    reported_sex = "reported_sex", verbose = FALSE)
+  expect_equal(nrow(res$results), 12)
+  expect_equal(sum(res$results$sex_mismatch), 0)
+  expect_setequal(res$results$predicted_sex, c("F", "M"))
+})
+
+test_that("plotMarkerGenes maps unnamed sex vectors to sorted replicate names and warns on unmatched names", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()[, c("s3", "s1", "s4", "s2")]
+  p <- plotMarkerGenes(counts, markers = makeTestMarkers(), replicate_labels = colnames(counts),
+                       predicted_sex = c("M", "M", "F", "F"), verbose = FALSE)
+  got <- unique(p$data[, c("replicate", "predicted_sex")])
+  expect_equal(got$predicted_sex[match(c("s1", "s2", "s3", "s4"), got$replicate)], c("M", "M", "F", "F"))
+  expect_warning(plotMarkerGenes(counts, markers = makeTestMarkers(), replicate_labels = colnames(counts),
+                                 predicted_sex = c(x1 = "M", s2 = "F"), verbose = FALSE),
+                 "3 of 4 replicates have no predicted_sex")
+})
+
+test_that("plotMarkerGenes adds no fill scale or legend title without any sex", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()
+  p <- plotMarkerGenes(counts, markers = makeTestMarkers(), replicate_labels = colnames(counts), verbose = FALSE)
+  expect_null(p$labels$fill)
+  expect_false(any(vapply(p$scales$scales, function(s) "fill" %in% s$aesthetics, logical(1))))
+  expect_silent(print(p))
+})
+
+test_that("plotMarkerGenes(verbose = FALSE) prints no messages", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()
+  expect_silent(plotMarkerGenes(counts, markers = makeTestMarkers(), replicate_labels = colnames(counts),
+                                verbose = FALSE))
+})
+
+test_that("plotSexSignal wraps long subtitle lines", {
+  testthat::skip_if_not_installed("ggplot2")
+  results <- classifySex(male_signal = c(500, 1, 400, 300), female_signal = c(10, 500, 1, 2))
+  results$replicate <- c("a_long_replicate_name", "b_long_replicate_name", "c_long_replicate_name", "d")
+  results$reported_sex <- c("F", "F", "F", "F")
+  lines <- strsplit(plotSexSignal(results)$labels$subtitle, "\n")[[1]]
+  expect_true(all(nchar(lines) <= 62))
+})

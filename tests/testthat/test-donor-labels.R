@@ -32,7 +32,7 @@ test_that("a named vector works, and unlisted replicates get an NA donor", {
 
 test_that("without donor_labels the output is unchanged", {
   r <- predictSex(donor_signal(), modality = "ATAC", verbose = FALSE)
-  expect_equal(names(r), c("results", "parameters"))
+  expect_equal(names(r), c("results", "parameters", "time"))
 })
 
 test_that("one replicate per donor is noted, not flagged", {

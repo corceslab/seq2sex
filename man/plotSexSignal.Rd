@@ -19,7 +19,7 @@ plotSexSignal(
 \code{male_signal}, \code{female_signal} and \code{predicted_sex} columns (e.g.
 \code{classifySex()} output, or \code{predictSex()$results}). With the list, the
 thresholds and pseudocount are taken from its \code{parameters} unless given
-below, and the axis titles give the unit of the signal. A \code{reported_sex}
+below. A \code{reported_sex}
 column adds mismatch coloring; with a \code{replicate} column too, the
 mismatches are listed and labeled.}
 

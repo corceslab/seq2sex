@@ -1,4 +1,4 @@
-# Checks added in the 0.4.0 review ---------------------------
+# Depth checks, missing evidence, counts_type and messages ---------------------------
 
 test_that("manual thresholds keep the depth check for a single marker class", {
   # No Y genes in the data: the call rests on XIST alone. r2 has no XIST and
@@ -64,4 +64,31 @@ test_that("normalized RNA count files are kept as normalized", {
                                    female_markers = "geneX1", male_markers = c("geneY1", "geneY2"),
                                    verbose = FALSE))
   expect_equal(r$parameters$counts_type, "normalized")
+})
+
+test_that("predictSex records the time of each step", {
+  counts <- makeTestCounts()
+  r <- suppressMessages(predictSex(counts, modality = "RNA", species = "human", replicate_labels = colnames(counts),
+                                   female_markers = "geneX1", male_markers = c("geneY1", "geneY2"),
+                                   male_threshold = 1, female_threshold = 0.1, verbose = FALSE))
+  expect_named(r$time, c("total", "step1_setup", "step2_extraction", "step3_classification"))
+  expect_equal(nrow(r$time), 1)
+  expect_true(all(vapply(r$time, inherits, logical(1), "difftime")))
+  steps <- sum(as.numeric(r$time[, -1]))
+  expect_equal(steps, as.numeric(r$time$total), tolerance = 1e-6)
+  # a signal table has no extraction to speak of; batch mode records time too
+  st <- data.frame(replicate = c("a", "b"), male_signal = c(100, 0), female_signal = c(0, 100))
+  expect_named(predictSex(st, modality = "RNA", species = "human", verbose = FALSE)$time,
+               c("total", "step1_setup", "step2_extraction", "step3_classification"))
+})
+
+test_that("verbose progress messages are numbered by step", {
+  st <- data.frame(replicate = c("a", "b"), male_signal = c(100, 0), female_signal = c(0, 100))
+  msgs <- character(0)
+  withCallingHandlers(predictSex(st, modality = "RNA", species = "human"),
+                      message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })
+  expect_true(any(grepl("\\(Step 1/3\\)", msgs)))
+  expect_true(any(grepl("\\(Step 2/3\\)", msgs)))
+  expect_true(any(grepl("\\(Step 3/3\\)", msgs)))
+  expect_true(any(grepl("Done in [0-9.]+ s", msgs)))
 })

@@ -9,8 +9,8 @@ A Seurat object with 11 features (the 10 human RNA marker genes
 and \code{other-genes}) and 600 cells (12 replicates of 50 cells):
 \describe{
 \item{counts}{raw counts (assay \code{"RNA"}, layer \code{"counts"})}
-\item{meta.data}{columns \code{replicate} (\code{"S1"} to \code{"S12"}, one per donor)
-and \code{reported_sex} (\code{"Male"} or \code{"Female"})}
+\item{meta.data}{includes columns \code{replicate} (\code{"S1"} to \code{"S12"}, one
+per donor) and \code{reported_sex} (\code{"Male"} or \code{"Female"})}
 }
 }
 \usage{

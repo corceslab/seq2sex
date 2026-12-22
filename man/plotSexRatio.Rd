@@ -20,7 +20,8 @@ plotSexRatio(
 \code{ratio} and \code{predicted_sex} columns (e.g. \code{classifySex()} output, or
 \code{predictSex()$results}). With the list, the thresholds are taken from
 its \code{parameters} unless given below. A \code{reported_sex} column splits the
-replicates by reported sex and adds mismatch coloring; with a
+replicates by reported sex (without it, or where it is missing, they are
+in a row labeled \code{"Unknown"}) and adds mismatch coloring; with a
 \code{replicate} column too, mismatches are listed and labeled.}
 
 \item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},

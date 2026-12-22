@@ -254,7 +254,7 @@
 #'   reads on chrX and chrY. `NULL` (default) uses 50 for ATAC, 20 for RNA and
 #'   500 for WGS: with fewer, chance alone makes many calls ambiguous. Each
 #'   replicate's count is in the `marker_reads` column. Not applied to
-#'   normalized data, to an ATAC peak or tile matrix without chrY (which
+#'   normalized data, to an ATAC peak matrix without chrY (which
 #'   needs 50,000 counts on the reference chromosome instead, see
 #'   `extractATACMatrix()`), or to RNA with a single marker class (see
 #'   `male_threshold`).
@@ -296,7 +296,8 @@
 #' `min_marker_reads_per_replicate` are ignored with a warning; apply them when
 #' extracting.
 #'
-#' @return a list with two elements (three with `donor_labels`):
+#' @return a list with `results`, `parameters`, `time` and, with
+#'   `donor_labels`, `donors`:
 #'   \describe{
 #'     \item{results}{a tibble with one row per replicate: the extractor's
 #'     columns (see `extractATAC()`, `extractRNA()`, `extractWGS()`), plus
@@ -323,7 +324,8 @@
 #'     in an `error` column.}
 #'     \item{parameters}{a list of the values used: `modality`, `species`,
 #'     `genome_build`, `pseudocount`, `counts_type`,
-#'     `min_marker_reads_per_replicate` (`NA` for a signal table), `male_threshold`,
+#'     `min_marker_reads_per_replicate` (`NA` for a signal table, 0 for
+#'     normalized data), `male_threshold`,
 #'     `female_threshold`, `threshold_method` (`"manual"`, `"auto_detected"`,
 #'     `"default"` or `"uncalibrated"`), `markers_used` (`"both"`,
 #'     `"male_only"` or `"female_only"`) and `threshold_note` (see
@@ -337,6 +339,13 @@
 #'     `calls_agree`, `FALSE` when the donor has replicates called both
 #'     `"M"` and `"F"`, `TRUE` when two or more are called and all agree, and
 #'     `NA` with fewer than two `"M"`/`"F"` calls.}
+#'     \item{time}{a one-row data frame with the time each step took, in
+#'     seconds (`difftime`): `total`, `step1_setup` (checking the inputs and
+#'     resolving the markers), `step2_extraction` (reading the data and
+#'     measuring the marker signal of each replicate, including
+#'     pseudobulking; 0 for a signal table) and `step3_classification`
+#'     (choosing the thresholds and calling sex). For a batch of files,
+#'     `step2_extraction` covers all of them.}
 #'   }
 #'
 #' @examples
@@ -379,6 +388,7 @@ predictSex <- function(input,
                        counts_type = c("raw", "normalized"),
                        n_cores = 1,
                        verbose = TRUE) {
+  time_start <- Sys.time()
   modality <- match.arg(modality)
   species <- match.arg(species)
   counts_type <- match.arg(counts_type)
@@ -545,9 +555,9 @@ predictSex <- function(input,
       markers <- .overrideMarkers(markers, modality, female_markers, male_markers, rna_bam = rna_bam,
                                   genome_build = genome_build)
     }
-    if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Resolved ", species,
-                          " ", modality, " sex markers..")
   }
+  if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : (Step 1/3) Checked inputs",
+                        if (!is_signal_table) paste0(" and resolved ", species, " ", modality, " sex markers"), ".")
   
   # Thresholds, threshold_method and threshold_note are added after calibration
   parameters <- list(
@@ -560,14 +570,28 @@ predictSex <- function(input,
       else min_marker_reads_per_replicate
   )
   
+  # Time of each step, in seconds: setup (until extraction starts), extraction
+  # and classification; time_extract is set where extraction starts
+  time_extract <- NULL
   finish <- function(results, n_files = NULL) {
-    .finishPrediction(results, parameters = parameters, auto_threshold = auto_threshold,
+    time_classify <- Sys.time()
+    if (verbose) message(format(time_classify, "%Y-%m-%d %X"), " : (Step 3/3) Choosing thresholds and classifying.")
+    out <- .finishPrediction(results, parameters = parameters, auto_threshold = auto_threshold,
                       male_threshold = male_threshold, female_threshold = female_threshold,
                       default_male = defaults[[modality]]$male, default_female = defaults[[modality]]$female,
                       counts_type = counts_type, species = species, atac_matrix = atac_matrix,
                       own_markers = !is.null(female_markers) || !is.null(male_markers),
                       donor_labels = donor_labels, input = input, replicate_labels = replicate_labels,
                       cell_metadata = cell_metadata, n_files = n_files, verbose = verbose)
+    time_end <- Sys.time()
+    secs <- function(from, to) as.difftime(as.numeric(difftime(to, from, units = "secs")), units = "secs")
+    out$time <- data.frame(total = secs(time_start, time_end),
+                           step1_setup = secs(time_start, time_extract),
+                           step2_extraction = secs(time_extract, time_classify),
+                           step3_classification = secs(time_classify, time_end))
+    if (verbose) message(format(time_end, "%Y-%m-%d %X"), " : Done in ",
+                         format(round(as.numeric(out$time$total), 1), nsmall = 1), " s.")
+    out
   }
 
   if (!is_batch) {
@@ -576,17 +600,18 @@ predictSex <- function(input,
            length(replicate_labels), " given). To run several files, pass a vector ",
            "of files as input.", call. = FALSE)
     }
+    time_extract <- Sys.time()
     if (is_signal_table) {
-      if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Classifying a ", modality,
-                            " signal table of ", nrow(input), " replicate(s)..")
+      if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : (Step 2/3) Reading a ", modality,
+                            " signal table of ", nrow(input), " replicate(s).")
       results <- .predictSexFromSignal(
         signal = input, male_threshold = resolved_male_threshold,
         female_threshold = resolved_female_threshold, pseudocount = pseudocount,
         reported_sex = reported_sex
       )
     } else {
-      if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Predicting sex for a single ",
-                            modality, " input..")
+      if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : (Step 2/3) Extracting marker signal from a single ",
+                            modality, " input.")
       results <- .quietUnless(verbose, .predictSexOne(
         input = input, modality = modality, markers = markers,
         male_threshold = resolved_male_threshold, female_threshold = resolved_female_threshold,
@@ -660,8 +685,9 @@ predictSex <- function(input,
     )
   }
   
-  if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Predicting sex for a batch of ",
-                        n, " ", modality, " file", ifelse(n == 1, "", "s"), "..")
+  time_extract <- Sys.time()
+  if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : (Step 2/3) Extracting marker signal from a batch of ",
+                        n, " ", modality, " file", ifelse(n == 1, "", "s"), ".")
   
   if (n_cores > 1) {
     if (!requireNamespace("pbmcapply", quietly = TRUE)) {
@@ -759,7 +785,6 @@ predictSex <- function(input,
     out$results <- d$results
     out$donors <- d$donors
   }
-  if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Done.")
   out
 }
 

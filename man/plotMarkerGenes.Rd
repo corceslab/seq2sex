@@ -65,10 +65,12 @@ value per cell, reduced to one value per replicate as in \code{predictSex()};
 it is read by its first letter, ignoring case. Values given here replace
 those from \code{results}.}
 
-\item{plot_type}{\code{"dotplot"} (default; one point per replicate) or
-\code{"histogram"} (one panel per gene; for many replicates). The dot plot
-spreads overlapping points with the \code{ggbeeswarm} package when it is
-installed, and labels mismatches with \code{ggrepel} when it is installed.}
+\item{plot_type}{\code{"dotplot"} (default; one point per replicate, split by
+reported sex, with replicates without one under \code{"Unknown"}) or
+\code{"histogram"} (a histogram for each gene instead of points; for many
+replicates). The dot plot spreads overlapping points with the
+\code{ggbeeswarm} package and labels mismatches with \code{ggrepel}, when they are
+installed. Marker genes missing from the data are named in the caption.}
 
 \item{log_scale}{plot \code{log10(CPM + 1)} (default) or CPM.}
 

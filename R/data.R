@@ -15,8 +15,8 @@
 #'   and `other-genes`) and 600 cells (12 replicates of 50 cells):
 #' \describe{
 #'   \item{counts}{raw counts (assay `"RNA"`, layer `"counts"`)}
-#'   \item{meta.data}{columns `replicate` (`"S1"` to `"S12"`, one per donor)
-#'   and `reported_sex` (`"Male"` or `"Female"`)}
+#'   \item{meta.data}{includes columns `replicate` (`"S1"` to `"S12"`, one
+#'   per donor) and `reported_sex` (`"Male"` or `"Female"`)}
 #' }
 #'
 #' @examples

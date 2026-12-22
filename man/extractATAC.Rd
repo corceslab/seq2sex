@@ -44,7 +44,9 @@ Barcodes must be unique.}
 
 \item{reported_sex}{optional reported sex per cell, in the same
 column-name-or-vector form as \code{barcode_labels}. Reduced to one value per
-replicate (the first one seen) and returned as a \code{reported_sex} column.
+replicate (the first one seen, or \code{"mixed"}, with a warning, when the
+replicate's cells carry more than one sex) and returned as a
+\code{reported_sex} column.
 If \code{NULL}, a \code{"reported_sex"} column in \code{cell_metadata} is used if there
 is one. Ignored, with a warning, for a single-donor file: give it to
 \code{predictSex()} instead.}

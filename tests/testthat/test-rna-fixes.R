@@ -1,4 +1,4 @@
-# RNA, WGS and naming fixes: one test per fixed problem.
+# RNA input, WGS and replicate naming.
 
 hs <- getSexMarkers(species = "human", assay = "RNA")
 
@@ -23,7 +23,7 @@ tmp_dir <- function() {
   d
 }
 
-# --- Sample names (B3) ---------------------------------------------------------
+# --- Replicate names -------------------------------------------------------
 
 test_that("standard aligner and Cell Ranger file names take the folder name", {
   nm <- seq2sex:::.replicateNameFromPath
@@ -48,7 +48,7 @@ test_that("standard aligner and Cell Ranger file names take the folder name", {
   expect_equal(nm("/x/HG00096.chrXY.subset.bam"), "HG00096.chrXY.subset")
 })
 
-# --- WGS (A10, D4) ---------------------------------------------------------------
+# --- WGS ---------------------------------------------------------------
 
 test_that("WGS markers match idxstats chromosome names without 'chr'", {
   idx <- data.frame(chrom = c("1", "X", "Y"), length = c(2e8, 1e6, 5e5),
@@ -71,7 +71,7 @@ test_that("extractWGS reads the shipped sample file and refuses a missing file",
                "File not found")
 })
 
-# --- RNA BAM (A12, B3, #13) ---------------------------------------------------------
+# --- RNA BAM ---------------------------------------------------------
 
 # Two marker genes on short chromosomes, so a reference for CRAM stays small
 mk_small <- tibble::tibble(chrom = c("chrX", "chrY"), start = c(1000, 1000), end = c(2000, 2000),
@@ -151,7 +151,7 @@ test_that("CRAM files are counted without the reference, and a failure names the
   expect_error(seq2sex:::.samtoolsCount(bad, "chrX", 0, 100, 10), "reference genome")
 })
 
-# --- SingleCellExperiment / SummarizedExperiment (A9, B8, B9) -----------------------------
+# --- SingleCellExperiment / SummarizedExperiment -----------------------------
 
 test_that("a SingleCellExperiment without a counts assay stops and lists the assays", {
   skip_if_not_installed("SingleCellExperiment")
@@ -225,7 +225,7 @@ test_that("plotMarkerGenes reduces reported_sex given as a column name or per ce
   check(plotMarkerGenes(so, hs, replicate_labels = "rep", reported_sex = expected, verbose = FALSE))
 })
 
-# --- Seurat (B5, B6) -------------------------------------------------------------
+# --- Seurat -------------------------------------------------------------
 
 test_that("Seurat v5 counts split over several layers are read together", {
   skip_if_not_installed("SeuratObject")
@@ -258,7 +258,7 @@ test_that("a replicate_labels name that is not a metadata column is an error", {
   expect_error(extractRNA(so, hs, replicate_labels = "donor"), "not a column of the cell metadata")
 })
 
-# --- Count tables with numeric gene IDs (#15) ------------------------------------------
+# --- Count tables with numeric gene IDs ------------------------------------------
 
 test_that("count tables with a numeric gene ID column read it as IDs, not as a replicate", {
   d <- tmp_dir()
