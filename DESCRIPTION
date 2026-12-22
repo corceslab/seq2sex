@@ -1,13 +1,15 @@
 Package: seq2sex
 Title: Predict sex from sequencing data
-Version: 0.3.4
+Version: 0.4.0
 Authors@R: 
   c(person("Cathrine", "Sant", , "cathrine.sant@gladstone.ucsf.edu", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-5821-9828")))
-Description: A shared framework for predicting sample sex from ATAC-seq
+Description: A shared framework for predicting the sex of each replicate from ATAC-seq
     fragment files, bulk/single-nucleus RNA-seq expression or alignments, and whole-genome
     sequencing alignments.
 License: MIT + file LICENSE
+URL: https://github.com/corceslab/seq2sex
+BugReports: https://github.com/corceslab/seq2sex/issues
 Encoding: UTF-8
 LazyData: true
 Roxygen: list(markdown = TRUE)
@@ -16,7 +18,6 @@ Imports:
     dplyr,
     tibble,
     stats,
-    tools,
     utils,
     Matrix,
     methods
@@ -33,8 +34,6 @@ Suggests:
     GenomicRanges,
     IRanges,
     S4Vectors,
-    parallel,
-    furrr,
     pbmcapply,
     ggplot2,
     tidyr,

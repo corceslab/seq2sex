@@ -59,11 +59,11 @@ test_that("getMarkerCPM returns correct long-format CPM values for a bulk matrix
 
   expect_s3_class(long, "tbl_df")
   expect_named(long, c("gene", "class", "replicate", "cpm"))
-  # 3 marker genes x 4 samples
+  # 3 marker genes x 4 replicates
   expect_equal(nrow(long), 12)
 
   # Spot-check exact values against the same hand-computed numbers used in
-  # test-extractRNA.R (library size is 1000 for every sample in this fixture)
+  # test-extractRNA.R (library size is 1000 for every replicate in this fixture)
   geneY1_s1 <- long$cpm[long$gene == "geneY1" & long$replicate == "s1"]
   geneX1_s3 <- long$cpm[long$gene == "geneX1" & long$replicate == "s3"]
   geneY1_s3 <- long$cpm[long$gene == "geneY1" & long$replicate == "s3"]
@@ -247,7 +247,7 @@ test_that(".mismatchSubtitleLines returns NULL when nothing is flagged", {
   expect_null(seq2sex:::.mismatchSubtitleLines(df))
 })
 
-test_that(".mismatchSubtitleLines formats one line per flagged sample", {
+test_that(".mismatchSubtitleLines formats one line per flagged replicate", {
   df <- data.frame(
     replicate = c("a", "b", "c"),
     reported_sex = c("F", "M", "F"),
@@ -260,7 +260,7 @@ test_that(".mismatchSubtitleLines formats one line per flagged sample", {
   expect_equal(lines, "a: F (reported), M (predicted)")
 })
 
-test_that(".mismatchSubtitleLines returns one line per sample when multiple are flagged", {
+test_that(".mismatchSubtitleLines returns one line per replicate when multiple are flagged", {
   df <- data.frame(
     replicate = c("a", "b", "c"),
     reported_sex = c("F", "M", "F"),
@@ -670,7 +670,7 @@ test_that("plotMarkerGenes dotplot adds a ggrepel label layer and the same subti
   # Base beeswarm layer + one ggrepel text layer -- labeling on the plot
   # itself is unchanged in dotplot mode
   expect_length(p$layers, 2)
-  # Non-flagged samples get a blank label, not omitted rows -- so the
+  # Non-flagged replicates get a blank label, not omitted rows -- so the
   # beeswarm jitter (computed from every row) matches between layers
   flagged_label <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$replicate == "s2"]
   expect_true(all(flagged_label == "s2"))
@@ -742,7 +742,7 @@ test_that("plotMarkerGenes dotplot draws mismatched points last (on top), per-ge
                         reported_sex = reported, predicted_sex = predicted,
                         plot_type = "dotplot")
 
-  # Within each gene's facet, the mismatched sample's row should be last
+  # Within each gene's facet, the mismatched replicate's row should be last
   by_gene <- split(p$data, p$data$gene)
   for (gene_data in by_gene) {
     expect_equal(gene_data$plot_category[nrow(gene_data)], "mismatch")
@@ -786,8 +786,8 @@ test_that("plotSexRatio colors by the combined category when reported_sex is pre
   testthat::skip_if_not_installed("ggplot2")
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
-  # Predicted M, F, ambiguous; the first sample's reported sex differs, so
-  # its category is "mismatch". The ambiguous sample keeps its own color,
+  # Predicted M, F, ambiguous; the first replicate's reported sex differs, so
+  # its category is "mismatch". The ambiguous replicate keeps its own color,
   # although the subtitle lists it as a mismatch (tested below).
   results$reported_sex <- c("F", "F", "M")
 
@@ -824,8 +824,8 @@ test_that("plotSexRatio lists a genuine mismatch in the subtitle, derived direct
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   results$replicate <- c("a", "b", "c")
-  # Predicted M, F, ambiguous; the first sample's reported sex is flipped.
-  # The ambiguous third sample is a mismatch too (reported "M"). Computed
+  # Predicted M, F, ambiguous; the first replicate's reported sex is flipped.
+  # The ambiguous third replicate is a mismatch too (reported "M"). Computed
   # from predicted_sex/reported_sex, without a sex_mismatch column.
   results$reported_sex <- c("F", "F", "M")
 
@@ -932,13 +932,13 @@ test_that("plotSexSignal colors by the combined category when reported_sex is pr
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   # Same fixture as the plotSexRatio tests: predicted M, F, ambiguous, first
-  # sample's reported sex differs. The ambiguous sample keeps its own color
+  # replicate's reported sex differs. The ambiguous replicate keeps its own color
   # (the subtitle test below lists it as a mismatch).
   results$reported_sex <- c("F", "F", "M")
 
   p <- plotSexSignal(results)
 
-  # Categories: mismatch (sample 1), F (sample 2), ambiguous (sample 3).
+  # Categories: mismatch (replicate 1), F (replicate 2), ambiguous (replicate 3).
   # .orderByCategoryPriority() (F, M, uncalibrated, insufficient_evidence,
   # ambiguous, mismatch) puts F first and mismatch last (drawn on top)
   expect_equal(p$data$plot_category, c("F", "ambiguous", "mismatch"))
@@ -963,7 +963,7 @@ test_that("plotSexSignal lists a genuine mismatch in the subtitle", {
 
   results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
   results$replicate <- c("a", "b", "c")
-  # Predicted here is M, F, ambiguous -- the third sample's ambiguous call
+  # Predicted here is M, F, ambiguous -- the third replicate's ambiguous call
   # is also a mismatch, since its reported sex ("M") is known.
   results$reported_sex <- c("F", "F", "M")
 
@@ -1003,12 +1003,23 @@ test_that("plotSexSignal draws threshold lines with slope = threshold on the raw
 
   results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
 
+  # (male + pc) / (female + pc) = t is male = t * female + pc * (t - 1)
   p <- plotSexSignal(results, male_threshold = 1, female_threshold = 0.1, log_scale = FALSE)
-
   geom_classes <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
   abline_layer <- p$layers[[which(geom_classes == "GeomAbline")]]
-  expect_equal(unique(abline_layer$data$intercept), 0)
-  expect_equal(sort(abline_layer$data$slope), sort(c(1, 0.1)))
+  expect_equal(abline_layer$data$slope, c(1, 0.1))
+  expect_equal(abline_layer$data$intercept, c(0, -0.9))
+
+  p0 <- plotSexSignal(results, male_threshold = 1, female_threshold = 0.1, pseudocount = 0, log_scale = FALSE)
+  abline0 <- p0$layers[[which(geom_classes == "GeomAbline")]]
+  expect_equal(abline0$data$intercept, c(0, 0))
+
+  # a point exactly on the female threshold line is on it in both scales
+  p5 <- plotSexSignal(results, male_threshold = 2, female_threshold = 0.5, pseudocount = 5, log_scale = FALSE)
+  l5 <- p5$layers[[which(geom_classes == "GeomAbline")]]$data
+  female <- 100
+  male <- l5$slope[2] * female + l5$intercept[2]
+  expect_equal((male + 5) / (female + 5), 0.5)
 })
 
 test_that("plotSexSignal respects an explicit subtitle override, skipping auto-generation", {
@@ -1171,7 +1182,7 @@ test_that("getMarkerCPM works, without error or warning, when a whole marker cla
 #
 # With the WGS pseudocount of 0, zero chrX signal gives an infinite ratio and
 # zero chrY signal a log ratio of -Inf. ggplot2 drops non-finite values, so
-# these samples stay in p$data and are listed in the subtitle as
+# these replicates stay in p$data and are listed in the subtitle as
 # "<replicate>: <predicted_sex> (not plotted)".
 
 wgs_zero_results <- function() {
@@ -1217,7 +1228,7 @@ test_that(".notPlottedSubtitleLines summarizes by call past the threshold, and w
                "2 replicates: insufficient_evidence (not plotted)")
 })
 
-test_that("plotSexRatio lists non-plottable WGS samples in the subtitle and keeps them in p$data", {
+test_that("plotSexRatio lists non-plottable WGS replicates in the subtitle and keeps them in p$data", {
   testthat::skip_if_not_installed("ggplot2")
 
   p <- plotSexRatio(wgs_zero_results())
@@ -1229,7 +1240,7 @@ test_that("plotSexRatio lists non-plottable WGS samples in the subtitle and keep
                      "d: F (not plotted)", sep = "\n"))
 })
 
-test_that("plotSexSignal lists non-plottable WGS samples in the subtitle and keeps them in p$data", {
+test_that("plotSexSignal lists non-plottable WGS replicates in the subtitle and keeps them in p$data", {
   testthat::skip_if_not_installed("ggplot2")
 
   p <- plotSexSignal(wgs_zero_results())

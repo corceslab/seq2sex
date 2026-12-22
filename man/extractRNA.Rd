@@ -10,12 +10,7 @@ extractRNA(
   replicate_labels = NULL,
   use_assay = NULL,
   use_layer = NULL,
-  min_cells = 10,
-  min_total_signal = 0,
-  min_male_markers_in_dataset = 2,
-  min_female_markers_in_dataset = 1,
-  min_markers_in_replicate = 1,
-  n_cells_per_replicate = NULL
+  min_marker_reads_per_replicate = 20
 )
 }
 \arguments{
@@ -35,7 +30,7 @@ through the project's gene annotation;
 (\code{ReadsPerGene.out.tab}), featureCounts, HTSeq, RSEM
 (\code{genes.results}), Salmon (\code{quant.sf}, \code{quant.genes.sf}) or kallisto
 (\code{abundance.tsv}), or a table with gene columns and one count column
-per sample (e.g. nf-core/rnaseq \code{salmon.merged.gene_counts.tsv}). See
+per replicate (e.g. nf-core/rnaseq \code{salmon.merged.gene_counts.tsv}). See
 Details.
 }}
 
@@ -44,56 +39,43 @@ Details.
 \item{replicate_labels}{which replicate each column belongs to. For
 \code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}: a metadata
 column name, or a vector of length \code{ncol(object)}. For a plain matrix: a
-vector of length \code{ncol(object)}. Required for cell-level data, except
-with \code{n_cells_per_replicate}, where it defaults to \code{colnames(object)}.
-For a \code{SummarizedExperiment} that is not a \code{SingleCellExperiment} (bulk
-samples), it defaults to \code{colnames(object)}. For a MarchR project: a
-cell metadata column name; default: one replicate per dataset. For a path: optional; by
-default the sample name comes from the file or folder name (the
-column names for a table with several samples). One value renames a
-single sample; for a Cell Ranger folder or file, a vector with one value
-per cell barcode splits it into replicates.}
+vector of length \code{ncol(object)} (for a matrix that already has one
+column per replicate, \code{colnames(object)}). Required for cell-level
+data. For a \code{SummarizedExperiment} that is not a \code{SingleCellExperiment}
+(bulk data), it defaults to \code{colnames(object)}. For a MarchR project: a
+cell metadata column name; default: one replicate per dataset. For a
+path: optional; by default the replicate name comes from the file or
+folder name (the column names for a table with several replicates). One
+value renames a single replicate; for a Cell Ranger folder or file, a
+vector with one value
+per cell barcode splits it into replicates. Columns (cells) whose label
+is \code{NA} are left out, with a message giving their number.}
 
-\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}: the assay to read
-counts from. Default \code{NULL} uses the active assay (Seurat) or
-\code{"counts"} (SingleCellExperiment).}
+\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}:
+the assay to read counts from. Default \code{NULL} uses the active assay
+(Seurat) or the \code{"counts"} assay (it stops if there is none, listing the
+assays, so that normalized values are never read by mistake).}
 
 \item{use_layer}{for \code{Seurat} only: the layer (formerly "slot") to read
-counts from. Default \code{NULL} uses \code{"counts"}.}
+counts from. Default \code{NULL} uses \code{"counts"}. Counts split over several
+layers (\code{counts.1}, \code{counts.2}, ..., e.g. after \code{split()}) are read
+together.}
 
-\item{min_cells}{minimum number of cells in a replicate. Default 10. Not
-applied to bulk data; see Details.}
-
-\item{min_total_signal}{minimum total counts in a replicate, summed over
-every gene (not only markers). Default 0 (off).}
-
-\item{min_male_markers_in_dataset, min_female_markers_in_dataset}{minimum
-number of male and female marker genes that must be present as features
-(rows) in \code{object}. Defaults 2 and 1. See Details for a class with no
-marker present.}
-
-\item{min_markers_in_replicate}{minimum number of marker genes (male and
-female combined) with nonzero counts in a replicate. Default 1. Not
-applied when a whole marker class is absent.}
-
-\item{n_cells_per_replicate}{optional, for an \code{object} whose columns are
-\strong{already pseudobulks}: the number of cells behind each column. A
-numeric vector with one value per column (named by column, or in column
-order), or for \code{Seurat}/\code{SingleCellExperiment} a metadata column name.
-\code{NA} marks a bulk column with no cell count. When given, \code{min_cells} is
-checked against these counts (summed per replicate if \code{replicate_labels}
-pools columns; a replicate containing an \code{NA} column is not checked)
-instead of the number of columns, and \code{replicate_labels} defaults to
-\code{colnames(object)}. Default \code{NULL} counts each column as one cell.}
+\item{min_marker_reads_per_replicate}{minimum number of counts on the marker genes (male
+and female together) for a replicate to be called; below it the
+replicate has \code{evidence_ok = FALSE}. Default 20. Not applied when a
+whole marker class is absent (see Details).}
 }
 \value{
 a tibble with one row per replicate: \code{replicate}, \code{male_signal}
 and \code{female_signal} (mean CPM over the marker genes of that class
-present as features; 0 for an absent class), \code{n_cells},
-\code{library_size} (total counts), \code{n_male_genes_present},
+present as features; 0 for an absent class), \code{n_cells} (\code{NA} for bulk
+input), \code{library_size} (total counts), \code{marker_reads} (counts on the
+marker genes, male and female together), \code{n_male_genes_present},
 \code{n_female_genes_present}, \code{n_total_genes_present} (marker genes with
 nonzero counts), \code{n_male_genes_measured}, \code{n_female_genes_measured}
-(marker genes present as features), \code{evidence_ok} (all minimums met) and
+(marker genes present as features), \code{evidence_ok} (\code{marker_reads} at
+least \code{min_marker_reads_per_replicate}) and
 \code{absent_marker_class} (\code{NA}, or \code{"male"}/\code{"female"} if no marker of that
 class is a feature of \code{object}; see Details).
 }
@@ -108,15 +90,18 @@ bulk matrix, pass \code{replicate_labels = colnames(object)} so each replicate
 is one column. For a cell matrix, pass one label per cell (e.g. donor ID)
 to pseudobulk.
 
-\strong{\code{min_cells} and bulk data.} When every replicate is exactly one column
-(the bulk case), \code{n_cells} is 1 everywhere and \code{min_cells} is not
-applied. For a matrix whose columns are pseudobulks you built yourself
-(e.g. streamed from a file too large to load), pass
-\code{n_cells_per_replicate} so the check still applies. Such a pseudobulk may
-hold only the marker genes plus one row with the rest of each column's
-counts (e.g. \code{"__other__"}), which keeps the CPM exact.
+\strong{Cells.} \code{n_cells} is the number of columns pooled into each
+replicate: cells for single-cell input, \code{NA} for bulk input. It is
+reported but does not decide whether a replicate is called: the marker
+counts do. When every replicate is a single column, the columns are taken
+to be replicates already rather than cells, and \code{n_cells} is \code{NA} (with a
+message). This is the case for a matrix whose columns are pseudobulks
+built outside seq2sex (e.g. streamed from a file too large to load), given
+with \code{replicate_labels = colnames(object)}; it may hold only the marker
+genes plus one row with the rest of each column's counts (e.g.
+\code{"__other__"}), which keeps the CPM exact.
 
-\strong{Single-sex datasets.} If \emph{no} marker of one class is a feature of
+\strong{Single marker class.} If \emph{no} marker of one class is a feature of
 \code{object} (e.g. no Y-linked genes in an all-female dataset), that class's
 signal is set to 0 with a warning, instead of an error. \code{predictSex()}
 then calls sex from the other class alone (see its \code{male_threshold}).
@@ -124,14 +109,16 @@ This is valid when the genes are truly unexpressed (a single-sex dataset
 whose zero-count genes were dropped) or missing from the species' gene
 models. If they are missing because of a gene symbol or species mismatch,
 or feature filtering, the calls will be wrong. If \emph{both} classes are
-absent, it stops. Fewer markers than \code{min_male_markers_in_dataset} or
-\code{min_female_markers_in_dataset} also stops, except that with the female
-markers absent one male marker is accepted (with a warning).
+absent, it stops. One marker gene is enough for a class to count as
+present; when only one of several male genes is present, a warning says
+that the male signal rests on that one gene. With one
+class absent, \code{min_marker_reads_per_replicate} is not
+applied (a replicate of the absent sex has almost no marker counts);
+\code{predictSex()} checks depth instead.
 
 \strong{Files.} A Cell Ranger folder or \code{.h5} file is read as one replicate
-(gene expression features only; rows named by gene symbol), and its cells
-count toward \code{min_cells}. A count file is read as bulk samples, one per
-count column. STAR files give three count columns (unstranded and each
+(gene expression features only; rows named by gene symbol). A count file is read as bulk data, one replicate
+per count column. STAR files give three count columns (unstranded and each
 strand); the one with the most reads is used. Salmon and kallisto count
 transcripts: their names must carry the gene (GENCODE-style names, e.g.
 \code{ENST...|ENSG...|...|XIST|...}), or use Salmon's \code{quant.genes.sf}. Reading
@@ -143,4 +130,10 @@ replicate, it stops. If all markers of one class are zero in every
 replicate (with at least two replicates), it warns: expected in a
 single-sex cohort, but also a sign that the genes were removed from the
 data.
+}
+\examples{
+data(sample_data)
+markers <- getSexMarkers(species = "human", assay = "RNA")
+extractRNA(sample_data, markers, replicate_labels = "replicate")
+
 }

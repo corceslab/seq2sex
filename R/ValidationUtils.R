@@ -75,10 +75,21 @@
 # Collapse a per-cell vector to one value per replicate ---------------------------
 #
 # Takes the first value in each replicate, in the order of replicate_order.
+# For reported sex: a replicate whose cells are reported as more than one
+# sex (M, F or mixed, see .standardizeReportedSex()) is "mixed", with one
+# warning. Values that are not a recognised sex are never compared.
 
 .collapsePerCellToReplicate <- function(per_cell_values, per_cell_reps, replicate_order) {
-  per_replicate <- tapply(per_cell_values, factor(per_cell_reps), function(x) x[1])
+  reps <- factor(per_cell_reps)
+  per_replicate <- tapply(per_cell_values, reps, function(x) x[1])
   per_replicate <- stats::setNames(as.character(per_replicate), names(per_replicate))
+  n_sexes <- tapply(.standardizeReportedSex(per_cell_values), reps, function(x) length(unique(x[!is.na(x)])))
+  several <- names(n_sexes)[!is.na(n_sexes) & n_sexes > 1]
+  if (length(several) > 0) {
+    per_replicate[several] <- "mixed"
+    warning(length(several), " replicate(s) have cells reported as more than one sex (e.g. '", several[1],
+            "'); their reported sex is set to 'mixed'.", call. = FALSE)
+  }
   unname(per_replicate[replicate_order])
 }
 
@@ -116,3 +127,32 @@
   invisible(NULL)
 }
 
+
+# Evidence for a call: reads in the sex markers ---------------------------
+#
+# A replicate is called only with at least this many reads (fragments for
+# ATAC) in the sex markers, male and female together. Defaults from the test
+# set: the fewest reads at which calls from downsampled replicates stop
+# becoming ambiguous by chance (ATAC needs more than RNA because its
+# pseudocount is one fragment; WGS more because ~3% of a female's chrX+chrY
+# reads map to chrY).
+.DEFAULT_MIN_MARKER_READS_PER_REPLICATE <- c(RNA = 20, ATAC = 50, WGS = 500)
+
+# Mapping quality below which a read is not counted (BAM files)
+.MIN_BAM_MAPPING_QUALITY <- 10
+
+# Longest ATAC fragment counted from a BAM file (bp): read pairs this far
+# outside a marker region are still read, so that a fragment overlapping the
+# region from outside is found
+.MAX_FRAGMENT_LENGTH <- 1000
+
+# Pooled ATAC fragment files: warn when fewer than this share of the marker
+# fragments come from barcodes in cell_metadata
+.MIN_BARCODE_MATCH_SHARE <- 0.1
+
+.checkMinMarkerReads <- function(x) {
+  if (!(is.numeric(x) && length(x) == 1 && !is.na(x) && x >= 0)) {
+    stop("min_marker_reads_per_replicate must be a single number, 0 or more.", call. = FALSE)
+  }
+  invisible(x)
+}

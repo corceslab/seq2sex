@@ -87,7 +87,7 @@ test_that("predictSex reads donor_labels from Seurat metadata", {
     meta.data = data.frame(replicate = makeTestCellReplicates(), donor = "D1", row.names = colnames(counts))))
   expect_warning(
     r <- predictSex(object, modality = "RNA", species = "human", replicate_labels = "replicate",
-                    donor_labels = "donor", min_cells = 1, male_markers = c("geneY1", "geneY2"),
+                    donor_labels = "donor", male_markers = c("geneY1", "geneY2"),
                     female_markers = "geneX1", male_threshold = 1, female_threshold = 0.1, verbose = FALSE),
     "D1")
   expect_equal(r$results$donor, c("D1", "D1"))

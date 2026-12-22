@@ -12,12 +12,11 @@ extractATACMatrix(
   cell_metadata = NULL,
   barcode_labels = NULL,
   use_assay = NULL,
-  min_total_signal = 50,
-  min_markers_in_replicate = 1
+  min_marker_reads_per_replicate = 50
 )
 }
 \arguments{
-\item{object}{the counts, features (peaks or tiles) x cells or samples, as
+\item{object}{the counts, features (peaks or tiles) x cells or replicates, as
 one of:
 \itemize{
 \item a path: a Cell Ranger ATAC or ARC matrix folder
@@ -30,7 +29,9 @@ per cell (\code{.tsv}, \code{.csv}, gzipped or not, e.g. a UCSC Cell Browser
 \item a \code{matrix}, \code{dgCMatrix} or BPCells \code{IterableMatrix};
 \item a \code{SummarizedExperiment} (e.g. from \code{ArchR::getMatrixFromProject()})
 or \code{SingleCellExperiment};
-\item a Seurat object (e.g. a Signac object without fragment files).
+\item a Seurat object (e.g. a Signac object without fragment files);
+the counts layer is read, and a Seurat v5 assay split into several
+counts layers is read as one.
 }
 Features are read from the region names (\code{chr1-1000-1500},
 \code{chr1:1000-1500}, \code{chr1_1000_1500}) or, for a \code{SummarizedExperiment},
@@ -42,28 +43,45 @@ match the one the matrix features use.}
 
 \item{replicate_labels}{which replicate each cell (column) belongs to: a
 cell metadata column name (object metadata, or \code{cell_metadata} for a
-path), or a vector with one value per column. Default \code{NULL}: for a path,
-one replicate named after the file or folder; for a Seurat object or
-\code{SingleCellExperiment}, one replicate for all cells (\code{"all_cells"}); for
-a plain matrix or other \code{SummarizedExperiment}, one replicate per column.}
+path), or a vector with one value per column (with \code{cell_metadata}: one
+value per row of it). Cells with a missing replicate are left out.
+Default \code{NULL}:
+\itemize{
+\item a path with \code{cell_metadata}: its \code{"replicate"} column, or one
+replicate named after the file or folder if it has none;
+\item a path without \code{cell_metadata}: one replicate named after the
+file or folder;
+\item a Seurat object or \code{SingleCellExperiment}: one replicate for all
+cells (\code{"all_cells"});
+\item a \code{SummarizedExperiment} with a \code{Sample} column (e.g. from
+\code{ArchR::getMatrixFromProject()}): one replicate per \code{Sample} value;
+\item a plain matrix or other \code{SummarizedExperiment}: one replicate
+per column.
+}}
 
 \item{reported_sex}{optional reported sex, given like \code{replicate_labels},
 reduced to one value per replicate and returned as a \code{reported_sex}
-column.}
+column. With \code{cell_metadata}, its \code{"reported_sex"} column is used if
+this is \code{NULL}.}
 
 \item{cell_metadata}{for a path only: optional data frame with one row per
-cell, holding the columns named by \code{barcode_labels}, \code{replicate_labels}
-and \code{reported_sex}.}
+cell, holding the cell barcodes and the columns named by
+\code{replicate_labels} and \code{reported_sex}, as for a pooled fragment file in
+\code{extractATAC()}. Matrix columns whose barcode is not in \code{cell_metadata}
+are left out.}
 
 \item{barcode_labels}{with \code{cell_metadata}: the column holding the cell
-barcodes, matched to the matrix column names. Default: the row names of
-\code{cell_metadata}.}
+barcodes, or a vector with one barcode per row of \code{cell_metadata},
+matched to the matrix column names. Default: the \code{"barcode"} column, or
+the row names of \code{cell_metadata} if there is no such column.}
 
 \item{use_assay}{for a Seurat object or \code{SummarizedExperiment}: the assay
 to read (default: the active assay, or \code{"counts"}, or the first one). For
 an \code{.h5ad} file: a layer name (default: \code{X}).}
 
-\item{min_total_signal, min_markers_in_replicate}{as in \code{extractATAC()}.}
+\item{min_marker_reads_per_replicate}{as in \code{extractATAC()}: counts in the marker
+regions needed for a call (default 50). Not used for a call from chrX
+alone; see below.}
 }
 \value{
 a tibble with one row per replicate, with the columns of
@@ -77,8 +95,9 @@ matrix is available, without fragment files.
 }
 \details{
 \strong{What is counted.} For each marker region, the counts of every feature
-that overlaps it are added up; a wide peak or tile also takes in signal
-next to the region. So the signal is on a different scale from fragment
+that overlaps it by at least one base are added up (feature names are
+read as BED coordinates: 0-based start, end not included); a wide peak or
+tile also takes in signal next to the region. So the signal is on a different scale from fragment
 counts: peak matrices from Signac count fragments, ArchR peak matrices
 count insertions (about two per fragment), and tile matrices are often
 binary (a cell has signal in a tile or not), so their signal is the number
@@ -86,12 +105,12 @@ of cells. \code{predictSex()} therefore sets the thresholds from the data where
 it can, and warns when it has to use the default thresholds.
 
 \strong{Tile matrices with filtered tiles.} Some pipelines remove the tiles with
-the highest coverage, treating them as artifacts. In female samples these
+the highest coverage, treating them as artifacts. In females these
 include the most female-specific tiles (the XIST promoter and parts of
 FIRRE), so the female signal of such a matrix is low and can even be higher
 in males than in females. The male signal (chrY) is not affected, so the
 calls still separate the sexes, mainly on the male signal. If the
-\code{female_signal} of known female samples is unexpectedly low, check whether
+\code{female_signal} of known female replicates is unexpectedly low, check whether
 the tiles holding the female regions are missing from the matrix.
 
 \strong{Matrices without chrY.} Some pipelines remove chrY, so the male signal
@@ -102,15 +121,18 @@ counts depend on depth, so they are scaled to the counts on a whole
 reference chromosome (human chr21, mouse chr19): \code{female_signal} is the
 female-region count per million reference counts, and \code{male_signal} is 0.
 Two columns are added: \code{female_counts} (the raw count) and
-\code{reference_counts} (the reference chromosome count), and
+\code{autosomal_reference_counts} (the reference chromosome count), and
 \code{absent_marker_class} is \code{"male"}. A replicate with fewer than 50,000
-reference counts is \code{"insufficient_evidence"}. \code{predictSex()} then uses its
+reference counts is \code{"insufficient_evidence"}; this replaces
+\code{min_marker_reads_per_replicate}, which is not used here. A minimum on the female-region counts would mark males (who have few
+such counts) as having too little evidence, while the reference count
+measures the depth of every replicate alike. \code{predictSex()} then uses its
 own cutoffs (see \code{male_threshold} there). This is not done for tile
 matrices, where the female regions do not separate the sexes well, for
 other species, or with your own markers.
 
 \strong{Checks.} It stops when the features are not genomic regions (e.g. a
-gene activity matrix), when the matrix has no features on the chromosome
+gene activity matrix; in a multiome file only the peaks are counted), when the matrix has no features on the chromosome
 of one marker class and no call from chrX alone is possible (see above),
 and when the values are not whole numbers (normalized data; give the raw
 counts).

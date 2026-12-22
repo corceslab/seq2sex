@@ -14,3 +14,7 @@ Fixed colors for every category the seq2sex plots use: \code{"M"}, \code{"F"},
 \code{"ambiguous"}, \code{"insufficient_evidence"}, \code{"uncalibrated"} (same grey as
 \code{"insufficient_evidence"}), \code{"mixed"} and \code{"mismatch"}.
 }
+\examples{
+seq2sexPalette()
+
+}

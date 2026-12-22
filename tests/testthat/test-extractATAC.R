@@ -136,7 +136,7 @@ test_that("extractATAC's cell_metadata path errors when no barcode column exists
   expect_error(
     seq2sex:::.extractATACByReplicate("nonexistent.frag.tsv.gz", markers, cell_metadata,
                                       barcode_labels = NULL, replicate_labels = NULL, reported_sex = NULL,
-                                      min_total_signal = 0, min_markers_in_replicate = 0),
+                                      min_marker_reads_per_replicate = 0),
     "no 'barcode' column"
   )
 })
@@ -148,7 +148,7 @@ test_that("extractATAC's cell_metadata path errors when no replicate column exis
   expect_error(
     seq2sex:::.extractATACByReplicate("nonexistent.frag.tsv.gz", markers, cell_metadata,
                                       barcode_labels = NULL, replicate_labels = NULL, reported_sex = NULL,
-                                      min_total_signal = 0, min_markers_in_replicate = 0),
+                                      min_marker_reads_per_replicate = 0),
     "no 'replicate' column"
   )
 })
@@ -163,7 +163,7 @@ test_that("extractATAC's cell_metadata path errors on duplicate barcodes", {
   expect_error(
     seq2sex:::.extractATACByReplicate("nonexistent.frag.tsv.gz", markers, cell_metadata,
                                       barcode_labels = NULL, replicate_labels = NULL, reported_sex = NULL,
-                                      min_total_signal = 0, min_markers_in_replicate = 0),
+                                      min_marker_reads_per_replicate = 0),
     "must be unique"
   )
 })
@@ -271,22 +271,23 @@ test_that("extractATAC warns when reported_sex is supplied without cell_metadata
 })
 
 # ---------------------------------------------------------------------------
-# .summariseATACByReplicate (internal helper, no external tools needed)
+# .regionCountsFromHits + .summariseATACCounts (internal helpers, no external
+# tools needed): the per-replicate summary of the pooled route
 # ---------------------------------------------------------------------------
 
-test_that(".summariseATACByReplicate computes per-replicate signal and region counts", {
-  hits <- data.frame(
-    barcode = c("a", "a", "b", "b", "b"),
-    region_id = c("chrY:1-10", "chrY:1-10", "chrX:1-10", "chrX:1-10", "chrX:20-30"),
-    class = c("male", "male", "female", "female", "female"),
-    replicate = c("donor1", "donor1", "donor2", "donor2", "donor2"),
-    stringsAsFactors = FALSE
-  )
+# Overlap hits (marker row, replicate) -> extractATAC()-style rows
+summarise_hits <- function(region, replicate, levels, markers, min_marker_reads_per_replicate) {
+  pb <- seq2sex:::.regionCountsFromHits(region, replicate, levels, nrow(markers))
+  seq2sex:::.summariseATACCounts(pb, markers, levels, min_marker_reads_per_replicate)
+}
+hit_markers <- data.frame(chrom = c("chrY", "chrX", "chrX"), start = c(1, 1, 20), end = c(10, 10, 30),
+                          class = c("male", "female", "female"), stringsAsFactors = FALSE)
 
-  result <- seq2sex:::.summariseATACByReplicate(
-    hits, replicate_labels = c("donor1", "donor2"),
-    min_total_signal = 0, min_markers_in_replicate = 0
-  )
+test_that("per-replicate signal and region counts are computed from overlap hits", {
+  result <- summarise_hits(region = c(1, 1, 2, 2, 3),
+                           replicate = c("donor1", "donor1", "donor2", "donor2", "donor2"),
+                           levels = c("donor1", "donor2"), hit_markers,
+                           min_marker_reads_per_replicate = 0)
 
   expect_equal(result$replicate, c("donor1", "donor2"))
   expect_equal(result$male_signal, c(2, 0))
@@ -296,18 +297,11 @@ test_that(".summariseATACByReplicate computes per-replicate signal and region co
   expect_equal(result$n_male_regions_detected, c(1, 0))
 })
 
-test_that(".summariseATACByReplicate gives a zero-signal row for a replicate with no hits at all", {
-  hits <- data.frame(
-    barcode = "a", region_id = "chrY:1-10", class = "male",
-    replicate = "donor1", stringsAsFactors = FALSE
-  )
-
-  # min_markers_in_replicate = 1 here (not 0) -- with 0, zero detected
-  # regions would trivially clear the gate (0 >= 0).
-  result <- seq2sex:::.summariseATACByReplicate(
-    hits, replicate_labels = c("donor1", "donor_with_no_fragments"),
-    min_total_signal = 0, min_markers_in_replicate = 1
-  )
+test_that("a replicate with no hits at all gets a zero-signal row", {
+  # A replicate with no marker fragments never has enough evidence, even
+  # with min_marker_reads_per_replicate = 0
+  result <- summarise_hits(1, "donor1", c("donor1", "donor_with_no_fragments"), hit_markers,
+                           min_marker_reads_per_replicate = 0)
 
   no_frags_row <- result[result$replicate == "donor_with_no_fragments", ]
   expect_equal(no_frags_row$male_signal, 0)
@@ -315,48 +309,16 @@ test_that(".summariseATACByReplicate gives a zero-signal row for a replicate wit
   expect_false(no_frags_row$evidence_ok)
 })
 
-test_that(".summariseATACByReplicate's evidence_ok fails when nothing is detected on either side", {
-  # min_markers_in_replicate = 1 here (not 0), for the same reason as
-  # above -- 0 would trivially pass regardless of real detection.
-  hits <- data.frame(barcode = character(0), region_id = character(0),
-                     class = character(0), replicate = character(0),
-                     stringsAsFactors = FALSE)
-
-  result <- seq2sex:::.summariseATACByReplicate(
-    hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_markers_in_replicate = 1
-  )
-
+test_that("evidence_ok fails when nothing is detected on either side", {
+  result <- summarise_hits(integer(0), character(0), "donor1", hit_markers,
+                           min_marker_reads_per_replicate = 0)
   expect_false(result$evidence_ok)
 })
 
-test_that(".summariseATACByReplicate's min_markers_in_replicate gates on combined region count", {
-  hits <- data.frame(
-    barcode = c("a", "b"), region_id = c("chrY:1-10", "chrX:1-10"),
-    class = c("male", "female"), replicate = c("donor1", "donor1"),
-    stringsAsFactors = FALSE
-  )
-
-  result <- seq2sex:::.summariseATACByReplicate(
-    hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_markers_in_replicate = 2
-  )
-
+test_that("min_marker_reads_per_replicate gates on fragments in the marker regions", {
+  result <- summarise_hits(c(1, 2), c("donor1", "donor1"), "donor1", hit_markers, min_marker_reads_per_replicate = 2)
   expect_true(result$evidence_ok)
-  expect_equal(result$n_total_regions_detected, 2)
-})
-
-test_that(".summariseATACByReplicate's min_markers_in_replicate fails when combined region count falls short", {
-  hits <- data.frame(
-    barcode = "a", region_id = "chrY:1-10", class = "male",
-    replicate = "donor1", stringsAsFactors = FALSE
-  )
-
-  result <- seq2sex:::.summariseATACByReplicate(
-    hits, replicate_labels = "donor1",
-    min_total_signal = 0, min_markers_in_replicate = 2
-  )
-
+  expect_equal(result$marker_reads, 2)
+  result <- summarise_hits(1, "donor1", "donor1", hit_markers, min_marker_reads_per_replicate = 2)
   expect_false(result$evidence_ok)
-  expect_equal(result$n_total_regions_detected, 1)
 })

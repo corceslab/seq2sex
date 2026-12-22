@@ -21,4 +21,16 @@ A small Seurat object downsampled from human renal cortex
 single-nucleus/single-cell RNA-seq (Acera-Mateos et al. 2025, bioRxiv),
 used in the tutorial.
 }
+\details{
+Only the marker genes are kept, so each cell's library size is the sum of
+its marker gene counts. CPM values are therefore much higher than they
+would be with every gene, and thresholds set from them are on another
+scale.
+}
+\examples{
+data(sample_data)
+if (requireNamespace("SeuratObject", quietly = TRUE)) {
+  table(sample_data$replicate, sample_data$reported_sex)
+}
+}
 \keyword{datasets}

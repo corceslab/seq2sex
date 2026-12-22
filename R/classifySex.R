@@ -14,7 +14,7 @@
 #'   `female_threshold` must be less than `male_threshold`. Defaults 1 and
 #'   0.1 (the RNA defaults).
 #' @param evidence_ok logical, recycled to the length of `male_signal`.
-#'   Values that are `FALSE` are labeled `"insufficient_evidence"`. Mainly
+#'   Values that are `FALSE` or `NA` are labeled `"insufficient_evidence"`. Mainly
 #'   used by `predictSex()`. Default `TRUE`.
 #'
 #' @return a tibble with columns `male_signal`, `female_signal`, `ratio`,
@@ -40,7 +40,11 @@ classifySex <- function(male_signal,
     stop("female_threshold must be strictly less than male_threshold", call. = FALSE)
   }
   
-  evidence_ok <- rep_len(evidence_ok, n)
+  if (any(male_signal < 0, na.rm = TRUE) || any(female_signal < 0, na.rm = TRUE)) {
+    stop("male_signal and female_signal must not be negative.", call. = FALSE)
+  }
+  
+  evidence_ok <- rep_len(evidence_ok, n) %in% TRUE
   ratio <- (male_signal + pseudocount) / (female_signal + pseudocount)
   
   predicted_sex <- dplyr::case_when(

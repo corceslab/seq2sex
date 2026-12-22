@@ -17,8 +17,8 @@ run <- function(input, ...) {
                               male_threshold = 1, female_threshold = 0.1, verbose = FALSE, ...))
 }
 
-test_that("sample names come from the file or the folder", {
-  nm <- seq2sex:::.sampleNameFromPath
+test_that("replicate names come from the file or the folder", {
+  nm <- seq2sex:::.replicateNameFromPath
   expect_equal(nm("/x/donor1.ReadsPerGene.out.tab"), "donor1")
   expect_equal(nm("/x/donor1/quant.sf"), "donor1")
   expect_equal(nm("/x/donor1/abundance.tsv"), "donor1")
@@ -45,7 +45,7 @@ test_that("STAR ReadsPerGene files are read with the strand column that has the 
   expect_equal(res$results$sex_mismatch, c(FALSE, FALSE))
 })
 
-test_that("featureCounts files with several samples give one replicate per column", {
+test_that("featureCounts files with several replicates give one replicate per column", {
   d <- tmp_dir()
   f <- file.path(d, "counts.txt")
   writeLines(c("# Program:featureCounts v2.0.6; Command:\"featureCounts\" ...",
@@ -55,7 +55,7 @@ test_that("featureCounts files with several samples give one replicate per colum
   expect_equal(res$results$replicate, c("f1", "m1"))
   expect_equal(calls(res), c("F", "M"))
   expect_error(suppressWarnings(predictSex(f, modality = "RNA", species = "human", replicate_labels = "x",
-                                           verbose = FALSE)), "holds 2 samples")
+                                           verbose = FALSE)), "holds 2 replicates")
 })
 
 test_that("HTSeq, RSEM, Salmon, kallisto and merged tables are read", {
@@ -145,7 +145,7 @@ test_that("Cell Ranger .h5 files are read", {
   fg[["name"]] <- c("XIST", "DDX3Y", "KDM5D", "RPS4Y1", "OTHER")
   fg[["feature_type"]] <- rep("Gene Expression", 5)
   h5$close_all()
-  sig <- extractRNA(f, hs, min_cells = 1)
+  sig <- extractRNA(f, hs)
   expect_equal(sig$replicate, "m1")
   expect_equal(sig$n_cells, 2)
   expect_equal(sig$library_size, sum(m))

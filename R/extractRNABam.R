@@ -12,21 +12,21 @@
 #' @param markers a markers tibble with gene coordinates, from
 #'   `getSexMarkers(assay = "RNA", genome_build = ...)`: columns `chrom`,
 #'   `start`, `end`, `class` (`"female"` or `"male"`) and `gene`.
-#' @param min_mapq minimum mapping quality of a counted read. Default 10,
-#'   which leaves out reads that align equally well elsewhere (several
-#'   Y-linked marker genes have a close copy on chrX).
-#' @param min_total_signal minimum number of mapped reads in the file.
-#'   Default 0 (off).
-#' @param min_markers_in_replicate minimum number of marker genes (male and
-#'   female combined) with at least one read. Default 1.
+#' @param min_marker_reads_per_replicate minimum number of reads on the marker genes (male
+#'   and female together) for the file to be called; below it the replicate is
+#'   `"insufficient_evidence"`. Default 20. Not applied when one marker class
+#'   has none of its chromosomes in the file (see Details).
 #'
-#' @return a one-row tibble: `replicate` (the file name without its
-#'   extension), `male_signal` and `female_signal` (mean CPM over the marker
-#'   genes of that class), `library_size` (mapped reads in the file),
+#' @return a one-row tibble: `replicate` (the replicate name, from the file
+#'   name, or from the folder name when the file has a standard aligner name
+#'   such as `possorted_genome_bam.bam`), `male_signal` and `female_signal`
+#'   (mean CPM over the marker genes of that class), `library_size` (reads in
+#'   the file that pass the same filters as the counted reads),
+#'   `marker_reads` (reads on the marker genes, male and female together),
 #'   `n_male_genes_present`, `n_female_genes_present`, `n_total_genes_present`
 #'   (marker genes with at least one read), `n_male_genes_measured`,
 #'   `n_female_genes_measured` (marker genes on a chromosome found in the
-#'   file), `evidence_ok` (all minimums met) and `absent_marker_class` (`NA`,
+#'   file), `evidence_ok` (`marker_reads` at least `min_marker_reads_per_replicate`) and `absent_marker_class` (`NA`,
 #'   or `"male"`/`"female"` if the file has none of that class's
 #'   chromosomes).
 #'
@@ -34,14 +34,21 @@
 #' **Counting.** A read is counted for a gene when it overlaps the gene's
 #' span (introns included, so nuclear RNA is counted too), on either strand.
 #' Unmapped, secondary, supplementary and duplicate-flagged reads are left
-#' out, and so are reads below `min_mapq`. Each mate of a read pair counts
-#' once. CPM is relative to all mapped reads in the file (from the index).
+#' out, and so are reads with mapping quality below 10. Each mate of a read pair counts
+#' once. CPM is relative to all reads in the file that pass the same
+#' filters, so `samtools` reads the whole file once to count them (a few
+#' minutes for a large file).
+#'
+#' **CRAM files.** The reads are only counted, never decoded, so the
+#' reference genome is not needed. If `samtools` still fails on a CRAM file,
+#' make the reference it was compressed with available (for example with
+#' the `REF_PATH` environment variable), or convert the file to BAM.
 #'
 #' **Chromosome names.** `"chrX"` in the markers also matches `"X"` in the
 #' file, and the other way round.
 #'
 #' **A chromosome missing from the file.** Some references leave out chrY
-#' for female samples. If none of one class's chromosomes are in the file,
+#' for female data. If none of one class's chromosomes are in the file,
 #' that class's signal is set to zero with a warning, and `predictSex()`
 #' calls sex from the other class alone (see `absent_marker_class` and
 #' `predictSex()`'s `male_threshold`).
@@ -52,6 +59,7 @@
 #'
 #' @examples
 #' \dontrun{
+#' # needs samtools and an indexed BAM file of RNA-seq reads
 #' markers <- getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
 #' extractRNABam("sample1.bam", markers)
 #' }
@@ -59,9 +67,8 @@
 #' @export
 extractRNABam <- function(bam_file,
                           markers,
-                          min_mapq = 10,
-                          min_total_signal = 0,
-                          min_markers_in_replicate = 1) {
+                          min_marker_reads_per_replicate = 20) {
+  .checkMinMarkerReads(min_marker_reads_per_replicate)
   checkDependencies("RNA")
   if (!all(c("chrom", "start", "end", "class") %in% names(markers))) {
     stop("For a BAM file, the markers need gene coordinates (chrom, start and end columns). ",
@@ -69,10 +76,12 @@ extractRNABam <- function(bam_file,
          "male_markers as data frames with chrom, start and end.", call. = FALSE)
   }
   if (!file.exists(bam_file)) stop("File not found: ", bam_file, call. = FALSE)
-  replicate_name <- tools::file_path_sans_ext(basename(bam_file))
+  replicate_name <- .replicateNameFromPath(bam_file)
 
   idx <- .samtoolsIdxstats(bam_file)
-  library_size <- sum(idx$n_mapped)
+  # CPM denominator: every read that passes the filters used for the marker
+  # genes (one pass over the file)
+  library_size <- .samtoolsCount(bam_file, NULL, NULL, NULL, .MIN_BAM_MAPPING_QUALITY)
 
   markers <- tibble::as_tibble(markers)
   if (!"gene" %in% names(markers)) {
@@ -82,18 +91,18 @@ extractRNABam <- function(bam_file,
 
   measured <- markers[!is.na(markers$bam_chrom), , drop = FALSE]
   reads <- vapply(seq_len(nrow(measured)), function(i) {
-    .samtoolsCount(bam_file, measured$bam_chrom[i], measured$start[i], measured$end[i], min_mapq)
+    .samtoolsCount(bam_file, measured$bam_chrom[i], measured$start[i], measured$end[i], .MIN_BAM_MAPPING_QUALITY)
   }, numeric(1))
   # A gene annotated at several places counts all of them
   gene_reads <- tapply(reads, measured$gene, sum)
 
   .summariseRNABam(gene_reads, library_size, markers, replicate_name, bam_file,
-                   min_total_signal = min_total_signal,
-                   min_markers_in_replicate = min_markers_in_replicate)
+                   min_marker_reads_per_replicate = min_marker_reads_per_replicate)
 }
 
 # Mapped reads per chromosome from the file's index
 .samtoolsIdxstats <- function(bam_file) {
+  if (!file.exists(bam_file)) stop("File not found: ", bam_file, call. = FALSE)
   out <- suppressWarnings(system2("samtools", c("idxstats", shQuote(bam_file)),
                                   stdout = TRUE, stderr = FALSE))
   status <- attr(out, "status")
@@ -107,19 +116,31 @@ extractRNABam <- function(bam_file,
   idx[idx$chrom != "*", , drop = FALSE]
 }
 
-# Reads overlapping one region (BED start, 0-based, end exclusive). Flags
-# left out: unmapped (0x4), secondary (0x100), duplicate (0x400),
-# supplementary (0x800).
-.samtoolsCount <- function(bam_file, chrom, start, end, min_mapq, flags = "0xD04") {
-  region <- sprintf("%s:%.0f-%.0f", chrom, start + 1, end)
+# Reads overlapping one region (BED start, 0-based, end exclusive), or in
+# the whole file when chrom is NULL. Flags left out: unmapped (0x4),
+# secondary (0x100), duplicate (0x400), supplementary (0x800). Only the
+# fields needed for counting are decoded (name, flag, position, mapping
+# quality, CIGAR), so a CRAM file needs no reference.
+.samtoolsCount <- function(bam_file, chrom, start, end, min_mapq) {
+  region <- if (is.null(chrom)) NULL else sprintf("%s:%.0f-%.0f", chrom, start + 1, end)
+  err <- tempfile()
+  on.exit(unlink(err), add = TRUE)
   out <- suppressWarnings(system2("samtools",
-                                  c("view", "-c", "-F", flags, "-q", min_mapq,
-                                    shQuote(bam_file), shQuote(region)),
-                                  stdout = TRUE, stderr = FALSE))
+                                  c("view", "-c", "-F", "0xD04", "-q", min_mapq,
+                                    "--input-fmt-option", "required_fields=0x3f",
+                                    shQuote(bam_file), if (!is.null(region)) shQuote(region)),
+                                  stdout = TRUE, stderr = err))
   status <- attr(out, "status")
   n <- suppressWarnings(as.numeric(out[1]))
   if ((!is.null(status) && status != 0) || is.na(n)) {
-    stop("samtools view failed for ", bam_file, " at ", region, ".", call. = FALSE)
+    msg <- if (file.exists(err)) utils::head(readLines(err, warn = FALSE), 3) else character(0)
+    stop("samtools view failed for ", bam_file, if (!is.null(region)) paste0(" at ", region), ".",
+         if (length(msg)) paste0(" samtools said: ", paste(msg, collapse = " ")),
+         if (grepl("\\.cram$", bam_file, ignore.case = TRUE))
+           paste0(" For a CRAM file, samtools may need the reference genome the file was compressed with: ",
+                  "make it available (for example with the REF_PATH environment variable), or convert the ",
+                  "file to BAM."),
+         call. = FALSE)
   }
   n
 }
@@ -136,16 +157,15 @@ extractRNABam <- function(bam_file,
 
 # Per-gene read counts of one file -> one row in the form of extractRNA()
 .summariseRNABam <- function(gene_reads, library_size, markers, replicate_name,
-                             bam_file = replicate_name, min_total_signal = 0,
-                             min_markers_in_replicate = 1) {
+                             bam_file = replicate_name, min_marker_reads_per_replicate = 20) {
   male_genes <- intersect(unique(markers$gene[markers$class == "male"]), names(gene_reads))
   female_genes <- intersect(unique(markers$gene[markers$class == "female"]), names(gene_reads))
   male_absent <- length(male_genes) == 0
   female_absent <- length(female_genes) == 0
   if (male_absent && female_absent) {
     stop("None of the marker chromosomes (", paste(unique(markers$chrom), collapse = ", "),
-         ") were found in ", bam_file, ". Check that genome_build matches the genome this file ",
-         "was aligned to.", call. = FALSE)
+         ") were found in ", bam_file, ". Check that the file was aligned to a genome of the ",
+         "species given, with the sex chromosomes included.", call. = FALSE)
   }
   absent_class <- NA_character_
   if (male_absent || female_absent) {
@@ -164,19 +184,22 @@ extractRNABam <- function(bam_file,
   n_male_present <- sum(gene_reads[male_genes] > 0)
   n_female_present <- sum(gene_reads[female_genes] > 0)
   n_total_present <- n_male_present + n_female_present
-  genes_ok <- if (male_absent || female_absent) TRUE else n_total_present >= min_markers_in_replicate
+  # With one class absent the minimum is not applied (see .summariseRNA())
+  marker_reads <- sum(gene_reads[c(male_genes, female_genes)])
+  reads_ok <- if (male_absent || female_absent) TRUE else marker_reads >= min_marker_reads_per_replicate && marker_reads > 0
 
   tibble::tibble(
     replicate = replicate_name,
     male_signal = if (male_absent) 0 else mean(cpm[male_genes]),
     female_signal = if (female_absent) 0 else mean(cpm[female_genes]),
     library_size = library_size,
+    marker_reads = marker_reads,
     n_male_genes_present = n_male_present,
     n_female_genes_present = n_female_present,
     n_total_genes_present = n_total_present,
     n_male_genes_measured = length(male_genes),
     n_female_genes_measured = length(female_genes),
-    evidence_ok = genes_ok && library_size > 0 && library_size >= min_total_signal,
+    evidence_ok = reads_ok && library_size > 0,
     absent_marker_class = absent_class
   )
 }

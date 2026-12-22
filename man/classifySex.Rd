@@ -26,7 +26,7 @@ length as \code{male_signal}.}
 0.1 (the RNA defaults).}
 
 \item{evidence_ok}{logical, recycled to the length of \code{male_signal}.
-Values that are \code{FALSE} are labeled \code{"insufficient_evidence"}. Mainly
+Values that are \code{FALSE} or \code{NA} are labeled \code{"insufficient_evidence"}. Mainly
 used by \code{predictSex()}. Default \code{TRUE}.}
 }
 \value{

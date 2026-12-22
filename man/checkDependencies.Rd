@@ -16,3 +16,8 @@ invisibly \code{TRUE} if all required tools are found; errors otherwise.
 ATAC extraction calls \code{bedtools} and \code{tabix}; WGS extraction and RNA
 extraction from BAM files call \code{samtools}. Stops with install hints if a tool is missing.
 }
+\examples{
+# TRUE if samtools is on PATH, otherwise an error with install hints
+try(checkDependencies("WGS"))
+
+}

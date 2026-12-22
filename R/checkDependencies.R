@@ -6,6 +6,11 @@
 #' @param modality one of `"ATAC"`, `"WGS"`, `"RNA"` (BAM input).
 #'
 #' @return invisibly `TRUE` if all required tools are found; errors otherwise.
+#'
+#' @examples
+#' # TRUE if samtools is on PATH, otherwise an error with install hints
+#' try(checkDependencies("WGS"))
+#'
 #' @export
 checkDependencies <- function(modality = c("ATAC", "WGS", "RNA")) {
   modality <- match.arg(modality)

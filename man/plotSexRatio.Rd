@@ -31,7 +31,7 @@ list, otherwise 1 and 0.1.}
 \item{bins}{number of histogram bins.}
 
 \item{title, subtitle}{optional. The default subtitle lists mismatches and
-any sample that cannot be plotted (non-finite ratio, e.g. zero female
+any replicate that cannot be plotted (non-finite ratio, e.g. zero female
 signal with \code{pseudocount = 0}) as
 \code{"<replicate>: <predicted_sex> (not plotted)"}.}
 }
@@ -43,4 +43,12 @@ Histogram of \code{ratio} with dashed lines at the two thresholds, for any
 modality. Bars are colored by predicted sex, or, if the results have a
 \code{reported_sex} column, by the combination of predicted and reported sex,
 with mismatches listed in the subtitle.
+}
+\examples{
+data(sample_data)
+res <- predictSex(sample_data, modality = "RNA", species = "human",
+                  replicate_labels = "replicate", reported_sex = "reported_sex",
+                  verbose = FALSE)
+if (requireNamespace("ggplot2", quietly = TRUE)) plotSexRatio(res)
+
 }

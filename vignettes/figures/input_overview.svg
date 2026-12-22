@@ -16,16 +16,16 @@
 <rect x="205" y="138" width="268" height="112" rx="8" fill="#e8f0fb" stroke="#4a74b0" stroke-width="1.5"/>
 <text x="339.0" y="170.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">BAM / CRAM files</text>
 <text x="339.0" y="189.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">reads on each marker gene,</text>
-<text x="339.0" y="208.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">one sample per file</text>
+<text x="339.0" y="208.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">one replicate per file</text>
 <text x="339.0" y="227.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">needs <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">genome_build</tspan></text>
 <rect x="485" y="138" width="268" height="112" rx="8" fill="#e6f4ea" stroke="#4c8a57" stroke-width="1.5"/>
 <text x="619.0" y="180.0" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">BAM / CRAM files</text>
 <text x="619.0" y="199.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">read pairs in marker regions,</text>
-<text x="619.0" y="218.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">one sample per file</text>
+<text x="619.0" y="218.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">one replicate per file</text>
 <rect x="765" y="138" width="268" height="112" rx="8" fill="#fdf0e3" stroke="#c27c2c" stroke-width="1.5"/>
 <text x="899.0" y="180.0" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">BAM / CRAM files</text>
 <text x="899.0" y="199.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">mapped reads on chrX and chrY,</text>
-<text x="899.0" y="218.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">one sample per file</text>
+<text x="899.0" y="218.0" font-size="12" font-weight="400" fill="#555" text-anchor="middle">one replicate per file</text>
 <text x="180" y="335.0" font-size="14" font-weight="700" fill="#1a1a1a" text-anchor="end">Quantified data</text>
 <text x="180" y="353.0" font-size="12" font-weight="400" fill="#666" text-anchor="end">pipeline output files</text>
 <rect x="205" y="262" width="268" height="150" rx="8" fill="#e8f0fb" stroke="#4a74b0" stroke-width="1.5"/>
@@ -37,7 +37,7 @@
 <text x="339.0" y="389.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">merged count tables</text>
 <rect x="485" y="262" width="268" height="150" rx="8" fill="#e6f4ea" stroke="#4c8a57" stroke-width="1.5"/>
 <text x="619.0" y="294.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Fragment files</text>
-<text x="619.0" y="313.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle"><tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">fragments.tsv.gz</tspan>, one sample per file,</text>
+<text x="619.0" y="313.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle"><tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">fragments.tsv.gz</tspan>, one replicate per file,</text>
 <text x="619.0" y="332.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">or a pooled file split by donor</text>
 <text x="619.0" y="351.5" font-size="12" font-weight="400" fill="#555" text-anchor="middle">with <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">cell_metadata</tspan></text>
 <text x="619.0" y="370.5" font-size="13" font-weight="700" fill="#1a1a1a" text-anchor="middle">Peak or tile matrices</text>
@@ -71,5 +71,5 @@
 <text x="619.0" y="654" font-size="13" font-weight="400" fill="#222" text-anchor="middle">Data frame with <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">replicate</tspan>, <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">male_signal</tspan>, <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">female_signal</tspan></text>
 <text x="619.0" y="674" font-size="12" font-weight="400" fill="#555" text-anchor="middle">e.g. the row-bound output of several extract calls, classified together</text>
 <text x="20" y="714" font-size="12" font-weight="400" fill="#444" text-anchor="start">Also needed: <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">samtools</tspan> for BAM/CRAM files; <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">bedtools</tspan> and <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">tabix</tspan> for ATAC fragment files; the R package <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">hdf5r</tspan> for <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">.h5</tspan> and <tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">.h5ad</tspan> files; Signac, ArchR, MarchR or BPCells for their objects.</text>
-<text x="20" y="734" font-size="12" font-weight="400" fill="#444" text-anchor="start">A vector of file paths is run as a batch and classified together. Sample names come from the file or folder names (<tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">replicate_labels</tspan> renames them).</text>
+<text x="20" y="734" font-size="12" font-weight="400" fill="#444" text-anchor="start">A vector of file paths is run as a batch and classified together. Replicate names come from the file or folder names (<tspan font-family="Menlo, Consolas, monospace" font-size="0.92em" fill="#7a2e8a">replicate_labels</tspan> renames them).</text>
 </svg>

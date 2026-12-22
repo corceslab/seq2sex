@@ -25,23 +25,23 @@ chrx_matrix <- function(sex, tiles = FALSE, ref_rate = 15, seed = 1) {
 test_that("a peak matrix without chrY is called from chrX alone", {
   x <- chrx_matrix(rep(c("F", "M"), each = 4))
   sig <- extractATACMatrix(x$counts, atac_markers, replicate_labels = x$donor)
-  expect_true(all(c("female_counts", "reference_counts") %in% names(sig)))
+  expect_true(all(c("female_counts", "autosomal_reference_counts") %in% names(sig)))
   expect_equal(sig$absent_marker_class, rep("male", 8))
-  expect_equal(sig$female_signal, 1e6 * sig$female_counts / sig$reference_counts)
+  expect_equal(sig$female_signal, 1e6 * sig$female_counts / sig$autosomal_reference_counts)
 
   r <- predictSex(x$counts, modality = "ATAC", species = "human", genome_build = "hg38",
                   replicate_labels = x$donor, reported_sex = setNames(x$sex, paste0("d", 1:8)), verbose = FALSE)
   expect_equal(r$results$predicted_sex, x$sex)
   expect_false(any(r$results$sex_mismatch))
-  expect_equal(r$parameters$threshold_method, "chrX_only_two_groups")
-  expect_match(r$parameters$threshold_note, "chrX alone")
+  expect_equal(r$parameters$threshold_method, "auto_detected")
+  expect_match(r$parameters$threshold_note, "female regions alone")
 })
 
 test_that("few replicates use the default chrX-only cutoffs, conservatively", {
   x <- chrx_matrix(c("F", "M"))
   r <- predictSex(x$counts, modality = "ATAC", species = "human", genome_build = "hg38",
                   replicate_labels = x$donor, verbose = FALSE)
-  expect_equal(r$parameters$threshold_method, "chrX_only_default")
+  expect_equal(r$parameters$threshold_method, "default")
   sig <- r$results$female_signal
   expected <- ifelse(sig >= 5500, "F", ifelse(sig < 1500, "M", "ambiguous"))
   expect_equal(r$results$predicted_sex, expected)
@@ -58,7 +58,7 @@ test_that("one sex only is not split into two groups", {
   x <- chrx_matrix(rep("M", 8))
   r <- predictSex(x$counts, modality = "ATAC", species = "human", genome_build = "hg38",
                   replicate_labels = x$donor, verbose = FALSE)
-  expect_equal(r$parameters$threshold_method, "chrX_only_default")
+  expect_equal(r$parameters$threshold_method, "default")
   expect_true(all(r$results$predicted_sex == "M"))
 })
 
@@ -81,13 +81,14 @@ test_that("chrX-only calls are refused where they are not supported", {
   expect_error(extractATACMatrix(x$counts, mm, replicate_labels = x$donor), "no features on chrY")
 })
 
-test_that("a matrix with chrY is not changed by the chr21 reference", {
+test_that("a matrix with chrY is called as before and reports the chr21 counts", {
   x <- chrx_matrix(rep(c("F", "M"), each = 4))
   y <- x$counts
   rownames(y)[nrow(y)] <- sprintf("chrY-%d-%d", atac_markers$start[atac_markers$class == "male"][1],
                                   atac_markers$end[atac_markers$class == "male"][1])
   sig <- extractATACMatrix(y, atac_markers, replicate_labels = x$donor)
-  expect_false("reference_counts" %in% names(sig))
+  expect_true("autosomal_reference_counts" %in% names(sig))
+  expect_true(all(sig$autosomal_reference_counts > 0))
   expect_false("absent_marker_class" %in% names(sig))
 })
 
@@ -102,7 +103,7 @@ test_that("a dense table without chrY gives the same chrX-only signal", {
   meta <- data.frame(donor = x$donor, row.names = colnames(m))
   a <- extractATACMatrix(f, atac_markers, replicate_labels = "donor", cell_metadata = meta)
   b <- extractATACMatrix(x$counts, atac_markers, replicate_labels = x$donor)
-  expect_equal(a$reference_counts, b$reference_counts)
+  expect_equal(a$autosomal_reference_counts, b$autosomal_reference_counts)
   expect_equal(a$female_signal, b$female_signal)
 })
 
@@ -124,10 +125,24 @@ test_that("a mouse peak matrix without chrY is called from chrX alone, against c
   r <- predictSex(x, modality = "ATAC", species = "mouse", genome_build = "mm10", replicate_labels = donor,
                   verbose = FALSE)
   expect_equal(r$results$predicted_sex, sex)
-  expect_equal(r$parameters$threshold_method, "chrX_only_two_groups")
+  expect_equal(r$parameters$threshold_method, "auto_detected")
   # two replicates only: default mouse cutoffs (M below 200, F from 1,000)
   r2 <- predictSex(x[, 1:80], modality = "ATAC", species = "mouse", genome_build = "mm10",
                    replicate_labels = donor[1:80], verbose = FALSE)
   s <- r2$results$female_signal
   expect_equal(r2$results$predicted_sex, ifelse(s >= 1000, "F", ifelse(s < 200, "M", "ambiguous")))
+})
+
+test_that("a matrix without chrY needs 50,000 reference counts per replicate", {
+  mk <- .withChrXOnlyReference(atac_markers)
+  ref <- which(mk$class == "reference")
+  fem <- which(mk$class == "female")
+  # one cell per replicate: just under and just at the minimum
+  m <- matrix(0, nrow(mk), 2, dimnames = list(NULL, c("c1", "c2")))
+  m[fem, ] <- 10
+  m[ref, ] <- c(49999, 50000)
+  out <- .summariseChrXOnly(Matrix::Matrix(m, sparse = TRUE), mk, c("under", "at"))
+  expect_equal(out$replicate, c("under", "at"))
+  expect_equal(out$autosomal_reference_counts, c(49999, 50000))
+  expect_equal(out$evidence_ok, c(FALSE, TRUE))
 })

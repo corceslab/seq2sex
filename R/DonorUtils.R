@@ -122,7 +122,7 @@
     if (length(conflict)) {
       warning(length(conflict), " donor(s) have replicates called both M and F: ",
               paste(utils::head(conflict, 10), collapse = ", "), if (length(conflict) > 10) ", ...",
-              ". This can mean mislabeled samples, or samples that mix cells of several donors. See the donors ",
+              ". This can mean mislabeled replicates, or replicates that mix cells of several donors. See the donors ",
               "table and the donor column of the results.", call. = FALSE)
     } else if (verbose) {
       message(format(Sys.time(), "%Y-%m-%d %X"), " : ", sum(multi), " donor(s) with more than one replicate; ",

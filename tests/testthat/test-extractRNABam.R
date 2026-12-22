@@ -27,11 +27,14 @@ test_that(".summariseRNABam gives mean CPM per class and evidence", {
   expect_true(is.na(out$absent_marker_class))
 })
 
-test_that(".summariseRNABam flags no marker reads and low depth", {
+test_that(".summariseRNABam flags too few marker reads", {
   out <- seq2sex:::.summariseRNABam(c(XIST = 0, DDX3Y = 0), 1e6, hg38, "s1")
   expect_false(out$evidence_ok)
-  out <- seq2sex:::.summariseRNABam(c(XIST = 10, DDX3Y = 0), 1000, hg38, "s1", min_total_signal = 5000)
+  out <- seq2sex:::.summariseRNABam(c(XIST = 10, DDX3Y = 0), 1000, hg38, "s1")
+  expect_equal(out$marker_reads, 10)
   expect_false(out$evidence_ok)
+  out <- seq2sex:::.summariseRNABam(c(XIST = 10, DDX3Y = 0), 1000, hg38, "s1", min_marker_reads_per_replicate = 5)
+  expect_true(out$evidence_ok)
 })
 
 test_that(".summariseRNABam sets a class missing from the file to zero, with a warning", {

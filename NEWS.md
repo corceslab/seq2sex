@@ -1,3 +1,157 @@
+# seq2sex 0.4.0
+
+A clean-up release: a simpler way of choosing the thresholds, a flag for replicates with both sexes' signal, many
+fixes, clearer messages and faster ATAC summaries. Some results can change; these are listed first.
+
+## One minimum for the evidence behind a call
+
+* A replicate is now called only with enough reads in the sex markers, male and female together:
+  `min_marker_reads_per_replicate` in `predictSex()` and every `extract*()` function. Defaults: ATAC 50 fragments (as before), RNA
+  20 counts, WGS 500 reads on chrX and chrY. Each replicate's count is in a new `marker_reads` column (for ATAC this
+  replaces `total_signal`). The defaults were measured on public datasets: below them, chance alone makes many
+  calls ambiguous.
+* It replaces `min_total_signal`, `min_markers_in_replicate`, `min_cells`, `min_female_markers_in_dataset`,
+  `min_male_markers_in_dataset` and `min_mapq`:
+  - RNA no longer needs 10 cells per replicate. Marker reads measure the evidence more directly than cells: the new
+    rule leaves out shallow pseudobulks of many cells and calls deep ones of few cells, with slightly more right
+    and fewer wrong calls on public datasets.
+    `n_cells` is still reported.
+  - Reads with mapping quality below 10 are still not counted; this is no longer a setting.
+  - An RNA marker class now counts as present with one of its genes. Before, a dataset with fewer than 2 male
+    marker genes stopped (unless the female markers were absent). Now it is called, with a warning when the male
+    signal rests on a single gene.
+  - WGS replicates with fewer than 500 reads on chrX and chrY are now `insufficient_evidence` (before: only those with
+    no chrX reads).
+* `min_marker_reads_per_replicate` is not applied to normalized data, to ATAC peak or tile matrices without chrY (which still
+  need 50,000 counts on the reference chromosome) or to RNA with a single marker class (which still needs 10
+  expected reads).
+
+## Simpler arguments
+
+* Everything about a call is now named per replicate (the unit a call is made for: a sample, library or donor), in
+  messages and documentation as well as in `min_marker_reads_per_replicate`.
+* `counts_type` now takes `"raw"` or `"normalized"`. `"raw_fractional"` is now `"raw"` (non-integer counts were
+  already treated as raw counts), and `"linear_normalized"` and `"log_normalized"` are now `"normalized"` (they were
+  already treated alike; log values must still be transformed back first).
+* `n_cells_per_replicate` is removed. A matrix that already has one column per replicate is given with
+  `replicate_labels = colnames(<matrix>)`. When every replicate is a single column, `n_cells` is `NA`, with
+  a message.
+
+## Thresholds
+
+* One rule replaces the earlier steps. `parameters$threshold_method` is now one of:
+  - `"manual"`: set by the user.
+  - `"auto_detected"`: the replicates split into a clear male and a clear female group (at least 2 replicates in
+    each, at least 70% as far apart as males and females usually are, one group on each side of the defaults). The
+    thresholds sit in the middle of the gap between the two groups, and the middle 30% of the gap is ambiguous.
+  - `"default"`: the built-in thresholds, for the built-in markers on raw counts (unchanged values).
+  - `"uncalibrated"`: neither applies (normalized data or user-supplied markers that do not split). No M/F calls.
+* The reported sex no longer sets thresholds; it only checks the calls. The fit to the reported sex and the naming
+  of a single group by the reported sex are removed.
+* With user-supplied markers, a run that does not split into two groups is now `"uncalibrated"` instead of using
+  the default thresholds (which were set for the built-in markers).
+* The old names map as follows: `two_groups` and `chrX_only_two_groups` are now `"auto_detected"`;
+  `single_class_default` and `chrX_only_default` are now `"default"`; `reported_sex_calibration` and
+  `one_group_reported` are gone.
+* New `parameters$markers_used`: what the call rests on, `"both"`, `"male_only"` or `"female_only"` (one RNA
+  marker class absent, or an ATAC peak matrix without chrY).
+* `parameters$threshold_note` now always describes the thresholds in full: what the call rests on, how they were
+  chosen (for the defaults, why the data did not set them) and the cutoffs on the scale of the call.
+* Thresholds set from the data now sit in the middle of the gap between the groups, not at each group's edge. In
+  tests on datasets with a reported sex, thresholds at the group edges made more wrong calls. Groups need 2 replicates each instead of
+  6 replicates in all.
+* A warning when most replicates are ambiguous with the default thresholds.
+
+## Replicates with both sexes' signal
+
+* New results column `mixed_signal`: `TRUE` when a replicate carries both male and female marker signal, each at
+  least a share of its usual level in males and in females (RNA 10%, ATAC 25%). This happens with replicates
+  pooled from more than one donor, ambient RNA or DNA from other replicates, tumours, and sex-chromosome variants such
+  as XXY. A warning names the flagged replicates; the call is not changed. Given for human and mouse RNA and human
+  ATAC (with `autosomal_reference_counts`) with the built-in markers on raw counts.
+
+## Changes that can alter results
+
+* BAM input for ATAC: fragments are now counted once per properly paired read pair (by insert), so counts from BAM
+  files are higher than before. Calls are unaffected for replicates with enough evidence.
+* RNA from BAM files (`extractRNABam()`): the total used for CPM now counts reads with the same filters as the marker
+  genes, so CPM values change slightly.
+* ATAC region overlaps are now strict (a fragment or tile that only touches a marker region's end no longer counts).
+  Tile matrices: ArchR tiles end at start + tile size. Only the mouse mm39 Firre regions change for 500 bp tiles
+  (6 tiles become 4).
+* ATAC matrix files read with `cell_metadata` now take the barcode, replicate and reported sex columns from that
+  table, and cells that are not in it are left out.
+* A SummarizedExperiment with a `Sample` column is now pseudobulked to one replicate per `Sample` by default.
+* Replicate names from file paths: generic file names (for example `possorted_genome_bam.bam`, `Aligned.sortedByCoord.out.bam`)
+  now take the folder name, and common endings (`.sorted`, `.dedup`, `.h5ad`, `.sam`, `.bed`, ...) are removed. Names
+  are worked out before any file is read, and duplicate names stop the run.
+* Replicates whose cells carry more than one reported sex now get reported sex `"mixed"` (with a warning) instead of
+  the first value. Replicates reported `"mixed"` are not used to set thresholds.
+* RNA count files and bulk SummarizedExperiments now give `n_cells` as `NA` (they have no cells to count).
+* Replicates with a ratio of 0 (no male signal with pseudocount 0, as in some WGS females) were left out when setting
+  thresholds from the data; they are now kept, placed below the smallest ratio in the data.
+
+## New output
+
+* ATAC results (fragment files, BAM files, peak or tile matrices, and Signac, ArchR, MarchR and BPCells objects)
+  have a new column `autosomal_reference_counts`: the fragments (or counts) on a whole small autosome (human chr21,
+  mouse chr19) from the same cells. It measures
+  sequencing depth, so that marker counts can be compared between replicates. It is given for the built-in human and
+  mouse markers, and is `NA` when the file has no such chromosome. Calls are unchanged.
+
+## New checks and messages
+
+* Files whose chromosomes are named differently (`chrX` / `X`, `chrY` / `Y`) now work for ATAC fragment files and WGS
+  BAMs; the run stops if none of the marker chromosomes are found.
+* ATAC fragment files: the run stops if no cell barcode matches the file, and warns if fewer than 10% of fragments
+  belong to the given barcodes.
+* A batch that mixes files with and without one sex's markers (for example ATAC peak matrices with and without chrY)
+  now stops and asks for separate runs, instead of mixing two kinds of evidence.
+* A SingleCellExperiment or SummarizedExperiment without a `counts` assay now stops with a clear message.
+* Manual `male_threshold` / `female_threshold` are checked before any data is read.
+* The pseudocount and `min_marker_reads_per_replicate` actually used are recorded in `parameters`.
+* A warning when `use_layer` is given for input that is not a Seurat object.
+* Cells (columns) with a missing (`NA`) replicate label are left out, with a message.
+
+## Fixes
+
+* Manual `male_threshold` / `female_threshold` with a single marker class now keep the depth check for calls that
+  rest on the absence of one class's signal (before, shallow replicates could be called). Replicates with and
+  without a marker class now stop with manual thresholds too, as they already did with automatic ones.
+* A missing (`NA`) `evidence_ok` value now gives `insufficient_evidence` instead of an error (`predictSex()`) or a
+  call (`classifySex()`). `classifySex()` refuses negative signal values.
+* `counts_type = "normalized"` is now kept for RNA count files (it was set to `"raw"`), and is ignored with a warning
+  for all ATAC, WGS and BAM input (ATAC matrices must hold raw counts).
+* `verbose = FALSE` now also hides information messages (warnings are still given). `n_cores` is checked.
+* ATAC fragment files with an index but no chrY now give a warning instead of calling from chrX silently.
+* `plotSexRatio()` and `plotSexSignal()` draw no threshold lines for `"uncalibrated"` results, and say so in the
+  subtitle, instead of giving a ggplot2 warning.
+* Errors in one file of a parallel batch now give an error row for that file instead of stopping the batch.
+  Error rows keep their reported sex.
+* `reported_sex` given as a named vector in batch mode is matched by replicate name.
+* `replicate_labels` only renames the replicate when the input gives a single replicate.
+* Batches of ATAC peak matrices without chrY are no longer stopped by files that failed to read.
+* Normalized counts are no longer used for fragment-based ATAC objects (raw counts are always used).
+* User-supplied ATAC marker regions may now share a chromosome with the other sex's markers; only overlapping regions are
+  refused.
+* Split Seurat v5 layers (`counts.1`, `counts.2`, ...) are joined for RNA and ATAC.
+* Signac objects without a cell list now use the object's cell names.
+* Multiome files: the ATAC reader checks that peaks are present before reading.
+* CRAM files are decoded correctly when counting reads.
+* Count tables: the gene ID column is found even when it is not the first column.
+* `plotMarkerGenes()` and `getMarkerCPM()` pseudobulk exactly as `extractRNA()` does.
+* Plots on the linear scale draw the threshold lines at the right place.
+
+## Speed
+
+* ATAC summaries per replicate are much faster for many replicates (for example 5,000 replicates: 8 s to under 0.1 s),
+  and ATAC metadata tables read only the columns that are needed.
+* Fragment files are read in one pipeline per file.
+
+## Documentation
+
+* Examples for the main functions, a dependencies section in the vignette, and links to the issue tracker.
+
 # seq2sex 0.3.4
 
 * New `predictSex()` argument `donor_labels`: the donor of each replicate. When some donors have more than one

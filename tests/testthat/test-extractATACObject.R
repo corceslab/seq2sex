@@ -11,7 +11,7 @@ test_that("fragment overlaps are counted per region (ArchR fragment form)", {
                                   RG = c("s1#A", "s1#B", "s2#C", "s1#A"))
   hits <- seq2sex:::.hitsFromFragments(frags, m)
   expect_equal(sort(hits$cell), c("s1#A", "s1#B", "s2#C"))
-  expect_equal(sum(hits$class == "female"), 2)
+  expect_equal(sum(m$class[hits$region] == "female"), 2)
 })
 
 test_that("a Signac object gives the same calls as its fragment file", {
@@ -30,7 +30,7 @@ test_that("a Signac object gives the same calls as its fragment file", {
 
   sig <- extractATACObject(obj, atac_markers, replicate_labels = "donor", reported_sex = "sex")
   expect_setequal(sig$replicate, unique(meta$replicate))
-  expect_true(all(sig$total_signal > 0))
+  expect_true(all(sig$marker_reads > 0))
 
   res <- predictSex(obj, modality = "ATAC", species = "human", genome_build = "hg38",
                     replicate_labels = "donor", reported_sex = "sex", male_threshold = 0.5,
@@ -41,7 +41,7 @@ test_that("a Signac object gives the same calls as its fragment file", {
   # without replicate_labels: one replicate per fragment file
   one <- suppressWarnings(extractATACObject(obj, atac_markers))
   expect_equal(one$replicate, "ATAC")
-  expect_equal(one$total_signal, sum(sig$total_signal))
+  expect_equal(one$marker_reads, sum(sig$marker_reads))
 })
 
 test_that("objects that are not Signac, ArchR, MarchR or BPCells are refused", {
@@ -87,7 +87,7 @@ test_that("BPCells fragments give the same counts as the fragment file read by S
   # without replicate_labels: all cells as one replicate
   one <- extractATACObject(frags, atac_markers)
   expect_equal(one$replicate, "all_cells")
-  expect_equal(one$total_signal, sum(sig$total_signal))
+  expect_equal(one$marker_reads, sum(sig$marker_reads))
 })
 
 # A stand-in for a MarchR project: two datasets, each with BPCells fragments
@@ -123,11 +123,69 @@ test_that("a MarchR project is read dataset by dataset", {
   # default: one replicate per dataset
   by_ds <- extractATACObject(proj, atac_markers)
   expect_setequal(by_ds$replicate, c("run1", "run2"))
-  expect_equal(sum(by_ds$total_signal), sum(sig$total_signal))
+  expect_equal(sum(by_ds$marker_reads), sum(sig$marker_reads))
 
   res <- predictSex(proj, modality = "ATAC", species = "human", genome_build = "hg38",
                     replicate_labels = "replicate", reported_sex = "reported_sex",
                     male_threshold = 0.5, female_threshold = 0.1, verbose = FALSE)
   expect_equal(sum(res$results$sex_mismatch, na.rm = TRUE), 0)
   expect_error(extractATACObject(proj, atac_markers, replicate_labels = "nope"), "not found in the MarchR")
+})
+
+# Autosomal reference counts ---------------------------
+
+# Fragments: two cells with marker fragments, and chr21 fragments (one
+# crossing a 10 Mb window boundary, counted once)
+ref_frags <- function() {
+  fem <- atac_markers[atac_markers$class == "female", ][1, ]
+  data.frame(chr = c(fem$chrom, fem$chrom, "chr21", "chr21", "chr21", "chr21"),
+             start = c(fem$start + 10, fem$start + 10, 100, 9999900, 20000000, 30000000),
+             end = c(fem$start + 200, fem$start + 200, 300, 10000100, 20000200, 30000200),
+             cell_id = c("c1", "c2", "c1", "c1", "c2", "c3"), stringsAsFactors = FALSE)
+}
+
+test_that("BPCells fragments report the chr21 fragments as autosomal_reference_counts", {
+  skip_if_not_installed("BPCells")
+  fr <- ref_frags()
+  frags <- BPCells::convert_to_fragments(fr[order(fr$chr, fr$start), ], zero_based_coords = TRUE)
+  sig <- extractATACObject(frags, atac_markers, replicate_labels = c(c1 = "a", c2 = "b", c3 = "b")[BPCells::cellNames(frags)],
+                           min_marker_reads_per_replicate = 0)
+  expect_equal(sig$autosomal_reference_counts[match(c("a", "b"), sig$replicate)], c(2, 2))
+  # no chr21 in the fragments: NA
+  no_ref <- fr[fr$chr != "chr21", ]
+  frags2 <- BPCells::convert_to_fragments(no_ref, zero_based_coords = TRUE)
+  expect_true(is.na(extractATACObject(frags2, atac_markers, min_marker_reads_per_replicate = 0)$autosomal_reference_counts))
+})
+
+test_that("Signac fragment files are counted on chr21 cell by cell, window by window", {
+  skip_if_not_installed("Rsamtools")
+  skip_if(Sys.which("tabix") == "" || Sys.which("bgzip") == "", "tabix/bgzip not found")
+  write_frags <- function(fr) {
+    f <- tempfile(fileext = ".tsv")
+    fr <- fr[order(fr$chr, fr$start), ]
+    fr$start <- as.integer(fr$start); fr$end <- as.integer(fr$end)  # no 1e+07 in the file
+    utils::write.table(cbind(fr, n = 1L), f, sep = "\t", quote = FALSE, row.names = FALSE, col.names = FALSE)
+    system2("bgzip", c("-f", shQuote(f)))
+    system2("tabix", c("-p", "bed", shQuote(paste0(f, ".gz"))))
+    paste0(f, ".gz")
+  }
+  fr <- ref_frags()
+  # object cell names differ from the file's barcodes
+  sig <- list(list(path = write_frags(fr), cells = c(A = "c1", B = "c2", C = "c3")))
+  expect_equal(.signacReferenceCounts(sig, "chr21", c("A", "B", "C")), c(A = 2, B = 1, C = 1))
+  sig2 <- list(list(path = write_frags(fr[fr$chr != "chr21", ]), cells = c(A = "c1", B = "c2")))
+  expect_true(all(is.na(.signacReferenceCounts(sig2, "chr21", c("A", "B")))))
+})
+
+test_that("ArchR-style fragments are counted on chr21 cell by cell, window by window", {
+  skip_if_not_installed("GenomicRanges")
+  fr <- ref_frags()
+  gr <- GenomicRanges::GRanges(fr$chr, IRanges::IRanges(fr$start + 1, fr$end), RG = fr$cell_id)
+  read_window <- function(w) suppressWarnings(IRanges::subsetByOverlaps(gr, w))
+  expect_equal(.grangesWindowCounts(read_window, "chr21", c("c1", "c2", "c3")), c(c1 = 2, c2 = 1, c3 = 1))
+  expect_true(all(is.na(.grangesWindowCounts(read_window, "chr19", c("c1", "c2")))))
+})
+
+test_that("per-cell values are summed per replicate, NA if any cell is NA", {
+  expect_equal(.sumByReplicate(c(1, 2, NA, 4), c("a", "a", "b", "c"), c("a", "b", "c")), c(3, NA, 4))
 })

@@ -49,3 +49,11 @@ a \code{ggplot2} theme.
 The ggplot2 theme used by the seq2sex plotting functions, adapted from
 \code{permuteDEtheme()} in the permuteDE package.
 }
+\examples{
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  ggplot2::ggplot(data.frame(x = 1:3, y = 1:3), ggplot2::aes(x, y)) +
+    ggplot2::geom_point() +
+    seq2sexTheme()
+}
+
+}

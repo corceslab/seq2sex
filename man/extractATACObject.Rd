@@ -10,8 +10,7 @@ extractATACObject(
   replicate_labels = NULL,
   reported_sex = NULL,
   use_assay = NULL,
-  min_total_signal = 50,
-  min_markers_in_replicate = 1
+  min_marker_reads_per_replicate = 50
 )
 }
 \arguments{
@@ -41,11 +40,14 @@ uses the default assay if it is a \code{ChromatinAssay}, otherwise the first
 one. For MarchR: the fragments name (default: the first fragments of
 each dataset).}
 
-\item{min_total_signal, min_markers_in_replicate}{as in \code{extractATAC()}.}
+\item{min_marker_reads_per_replicate}{as in \code{extractATAC()}: fragments in the marker
+regions needed for a call (default 50).}
 }
 \value{
 a tibble with one row per replicate, with the columns of
-\code{extractATAC()}.
+\code{extractATAC()}, including \code{autosomal_reference_counts} (the fragments on
+human chr21 or mouse chr19 from the same cells, for the built-in markers;
+\code{NA} when the fragments have no such chromosome).
 }
 \description{
 Counts fragments in the male and female marker regions for the cells of a
@@ -58,7 +60,8 @@ row per replicate in the same form as \code{extractATAC()}.
 object, with their tabix index (\code{.tbi}). They are read with the
 Rsamtools package (installed with Signac), so \code{bedtools} and \code{tabix} are
 not needed. Only the object's cells are counted, so cells removed during
-quality control are left out.
+quality control are left out. A fragment object made without a cell list
+is read with the object's cell names as the barcodes in the file.
 
 \strong{ArchR.} Fragments are read from the project's Arrow files with
 \code{ArchR::getFragmentsFromProject()}, so the ArchR package must be

@@ -75,8 +75,6 @@ getSexMarkers <- function(species = c("human", "mouse", "chimp", "macaque",
     attr(out, "species") <- species
     out
   } else {
-    m <- tibble::as_tibble(utils::read.delim(path, colClasses = "character", na.strings = ""))
-    if ("aliases" %in% names(m)) m$aliases[is.na(m$aliases)] <- NA_character_
-    m
+    tibble::as_tibble(utils::read.delim(path, colClasses = "character", na.strings = ""))
   }
 }

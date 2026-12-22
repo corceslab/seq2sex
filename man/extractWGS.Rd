@@ -4,25 +4,48 @@
 \alias{extractWGS}
 \title{Extract WGS signal}
 \usage{
-extractWGS(bam_file, markers)
+extractWGS(bam_file, markers, min_marker_reads_per_replicate = 500)
 }
 \arguments{
 \item{bam_file}{path to an indexed BAM or CRAM file.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "WGS", ...)},
 with columns \code{chrom} and \code{class} (\code{"female"} or \code{"male"}).}
+
+\item{min_marker_reads_per_replicate}{minimum number of mapped reads on the marker
+chromosomes (chrX and chrY together) for the replicate to be called.
+Default 500. Real whole-genome data has far more, so this only catches
+almost empty files.}
 }
 \value{
-a one-row tibble: \code{replicate} (the file name without its
-extension), \code{male_signal} and \code{female_signal} (mapped reads per base,
-averaged over the chromosomes of that class, so chromosome length does
-not bias the ratio), and \code{evidence_ok}. chrX signal should never be zero
-in real WGS data, so \code{evidence_ok} is \code{FALSE} when \code{female_signal} is 0,
-and \code{predictSex()} labels the sample \code{"insufficient_evidence"}.
+a one-row tibble: \code{replicate} (the replicate name, from the file
+name, or from the folder name when the file has a standard aligner name
+such as \code{possorted_bam.bam}), \code{male_signal} and \code{female_signal} (mapped
+reads per base, averaged over the chromosomes of that class, so
+chromosome length does not bias the ratio), \code{marker_reads} (mapped reads
+on the marker chromosomes) and \code{evidence_ok}. chrX signal should never
+be zero in real WGS data, so \code{evidence_ok} is \code{FALSE} when
+\code{female_signal} is 0 or \code{marker_reads} is below \code{min_marker_reads_per_replicate}, and \code{predictSex()} labels the replicate
+\code{"insufficient_evidence"}.
 }
 \description{
 Gets mapped-read counts per chromosome from a BAM/CRAM index with
 \verb{samtools idxstats}, so no reads are scanned. The file must be indexed
 (\code{.bai}/\code{.crai}) and \code{samtools} must be on \code{PATH} (see
 \code{checkDependencies()}).
+}
+\details{
+\strong{Chromosome names.} \code{"chrX"} in the markers also matches \code{"X"} in the
+file, and the other way round.
+}
+\examples{
+# needs samtools
+if (nzchar(Sys.which("samtools"))) {
+  bam <- system.file("extdata", "sample_data", "WGS", "HG00096.chrXY.subset.bam",
+                     package = "seq2sex")
+  # the example files hold only a small subset of reads, so the minimum is lowered
+  extractWGS(bam, getSexMarkers(species = "human", assay = "WGS"),
+             min_marker_reads_per_replicate = 100)
+}
+
 }

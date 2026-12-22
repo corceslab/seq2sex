@@ -1,153 +1,180 @@
-# Automatic thresholds (0.3.0): two groups from the data, then a fit to the
-# reported sex, then one group named by the defaults or the reported sex.
+# Automatic thresholds (0.4.0): auto_detected from a clear male and female
+# group, else the defaults for the built-in markers on raw counts, else
+# uncalibrated. The reported sex only checks the calls.
 
 bimodal <- function(n = 10, seed = 3) {
   set.seed(seed)
   list(male = pmax(c(rnorm(n, 500, 20), rnorm(n, 5, 1)), 0.01),
        female = pmax(c(rnorm(n, 5, 1), rnorm(n, 500, 20)), 0.01))
 }
-auto <- function(m, f, rs = NULL, direction = FALSE) {
-  seq2sex:::.autoThresholds(m, f, rs, pseudocount = 1, default_male = 1, default_female = 0.1,
-                            check_direction = direction)
+# Ratio as male_signal with female_signal 1 and pseudocount 0
+choose <- function(ratio, rs = rep(NA, length(ratio)), defaults = c(male = 1, female = 0.1), usual = 3.5,
+                   defaults_apply = TRUE, markers_used = "both", m = ratio, f = rep(1, length(ratio)), pc = 0) {
+  seq2sex:::.chooseThresholds(m, f, seq2sex:::.standardizeReportedSex(rs), pc, defaults, defaults_apply, usual,
+                              markers_used, no_defaults_why = "user-supplied markers were given")
 }
 
+test_that("a clear male and female group sets the thresholds in the middle of the gap", {
+  r <- choose(c(rep(0.01, 5), rep(100, 5)))
+  expect_equal(r$method, "auto_detected")
+  # midpoint 1 (log 0), gap 10,000-fold (4 on the log10 scale), h = 0.6
+  expect_equal(log10(r$male_threshold), 0.6)
+  expect_equal(log10(r$female_threshold), -0.6)
+  expect_match(r$note, "5 replicate\\(s\\) around ratio 0.01 and 5 around ratio 100")
+  expect_match(r$note, "middle 30%")
+})
+
+test_that("two replicates per group are enough, one is not", {
+  expect_equal(choose(c(0.01, 0.012, 100, 120))$method, "auto_detected")
+  r <- choose(c(0.01, 0.012, 0.011, 100))
+  expect_equal(r$method, "default")
+  expect_match(r$note, "two groups of at least 2")
+  r <- choose(c(0.01, 100, 120))
+  expect_match(r$note, "too few")
+})
+
+test_that("groups closer than 70% of the usual distance are not used", {
+  # 100-fold apart; RNA usually ~3,200-fold, so ~280-fold needed
+  r <- choose(c(rep(0.03, 4), rep(3, 4)))
+  expect_equal(r$method, "default")
+  expect_match(r$note, "100-fold apart; 280-fold needed, where males and females are usually 3,200-fold apart")
+  # WGS: usually 10-fold, so 5-fold is enough
+  expect_equal(choose(c(rep(0.1, 4), rep(0.95, 4)), defaults = c(male = 0.5, female = 0.2), usual = 1)$method,
+               "auto_detected")
+})
+
+test_that("two groups on one side of the defaults are not called male and female", {
+  # two female-looking groups, far apart
+  r <- choose(c(rep(1e-6, 4), rep(0.01, 4)), usual = 1)
+  expect_equal(r$method, "default")
+  expect_match(r$note, "not on either side of the default thresholds")
+})
+
+test_that("the reported sex never moves the thresholds, and disagreement warns", {
+  x <- c(rep(0.01, 5), rep(100, 5))
+  a <- choose(x)
+  b <- suppressWarnings(choose(x, rs = c(rep("M", 5), rep("F", 5))))
+  expect_equal(c(a$male_threshold, a$female_threshold), c(b$male_threshold, b$female_threshold))
+  expect_warning(choose(x, rs = c(rep("M", 5), rep("F", 5))), "only 0 of 10")
+  expect_silent(choose(x, rs = c(rep("F", 5), rep("M", 5))))
+  # a single group with labels of the other sex stays on the defaults
+  r <- choose(rep(0.01, 8), rs = rep("M", 8))
+  expect_equal(r$method, "default")
+})
+
 test_that("replicates reported 'mixed' are left out of the groups", {
-  s <- bimodal()
-  # a pool halfway between, reported mixed, must not stop the split
-  r <- auto(c(s$male, 200), c(s$female, 200), c(rep(NA, 20), "mixed"))
-  expect_equal(r$method, "two_groups")
+  x <- c(0.01, 0.012, 100, 120, rep(1, 6))
+  r <- choose(x, rs = c(rep(NA, 4), rep("mixed", 6)))
+  expect_equal(r$method, "auto_detected")
 })
 
-test_that("a few labels never stop the two-group method", {
-  s <- bimodal()
-  r <- auto(s$male, s$female, c("M", rep(NA, 10), "F", rep(NA, 8)))
-  expect_equal(r$method, "two_groups")
-  expect_true(is.na(r$note))
+test_that("without defaults: groups need 10x, a clear gap, and the expected direction", {
+  m <- c(rep(500, 4), rep(5, 4)); f <- c(rep(5, 4), rep(500, 4))
+  r <- choose(m / f, defaults_apply = FALSE, m = m, f = f, pc = 1)
+  expect_equal(r$method, "auto_detected")
+  expect_false(grepl("usually", r$note))
+  # two male groups (one with little Y signal): the low group lacks female signal
+  m2 <- c(rep(500, 4), rep(5, 4)); f2 <- rep(5, 8)
+  r2 <- choose(m2 / f2, defaults_apply = FALSE, m = m2, f = f2, pc = 1)
+  expect_equal(r2$method, "uncalibrated")
+  expect_match(r2$note, "user-supplied markers were given.*do not differ as males and females do")
+  expect_true(is.na(r2$male_threshold))
 })
 
-test_that("a lone male among females gets its own group", {
-  set.seed(8)
-  r <- auto(c(pmax(rnorm(20, 0.5, 0.2), 0), 300), c(rnorm(20, 800, 50), 2))
-  expect_equal(r$method, "two_groups")
-  expect_true((300 + 1) / 3 > r$male_threshold)
-})
-
-test_that("two male groups (one with little Y signal) are not called male and female in RNA", {
-  # Normal males (Y 100, XIST 2) and males with little Y (Y 0.5, XIST 2):
-  # the ratio splits, but the low group has no more XIST, so it is not female
-  set.seed(9)
-  m <- c(rnorm(10, 100, 5), rnorm(10, 0.5, 0.05)); f <- rep(2, 20)
-  rna <- suppressWarnings(auto(m, f, direction = TRUE))
-  expect_false(rna$method == "two_groups")
-  # Without the RNA check (ATAC/WGS), only the 10x check on the defaults applies
-  other <- auto(m, f, direction = FALSE)
-  expect_equal(other$method, "two_groups")
-})
-
-test_that("reported sex can confirm groups that fail the naming check", {
-  set.seed(9)
-  m <- c(rnorm(10, 100, 5), rnorm(10, 0.5, 0.05)); f <- rep(2, 20)
-  r <- auto(m, f, rep(c("M", "F"), each = 10), direction = TRUE)
-  expect_equal(r$method, "two_groups")
-  expect_match(r$note, "confirmed by the reported sex")
-})
-
-test_that("one group between the default thresholds warns and keeps the defaults", {
-  set.seed(10)
-  expect_warning(r <- auto(rnorm(12, 30, 2), rnorm(12, 100, 5)), "between the default thresholds")
+test_that("defaults: the note says why the data did not set the thresholds", {
+  r <- choose(rep(0.01, 6))
   expect_equal(r$method, "default")
+  expect_match(r$note, "^Default thresholds for the built-in markers: male if ratio > 1, female if ratio <= 0.1\\. Not auto-detected")
 })
 
-test_that("one group between the defaults is named by the reported sex", {
-  set.seed(10)
-  r <- auto(rnorm(12, 30, 2), rnorm(12, 100, 5), c("F", rep(NA, 11)))
-  expect_equal(r$method, "one_group_reported")
-  expect_gt(r$female_threshold, 0.3)
+test_that("single-marker-class and chrX-only thresholds are described on their own scale", {
+  expect_equal(seq2sex:::.describeThresholds("male_only", 6, 2, 1), "male if male_signal > 5, female if male_signal <= 1")
+  expect_equal(seq2sex:::.describeThresholds("female_only", 1 / 1501, 1 / 5501, 1),
+               "male if female_signal < 1,500, female if female_signal >= 5,500")
 })
 
-test_that("one group: two unanimous labels override clear defaults, one label does not", {
-  set.seed(11)
-  m <- rnorm(12, 1, 0.1); f <- rnorm(12, 800, 20)          # called female by the defaults
-  expect_warning(r2 <- auto(m, f, c("M", "M", rep(NA, 10))), "named by the reported sex")
-  expect_equal(r2$method, "one_group_reported")
-  r1 <- auto(m, f, c("M", rep(NA, 11)))
-  expect_equal(r1$method, "default")
-})
-
-test_that("too few replicates are noted", {
-  r <- auto(c(500, 5, 400), c(5, 500, 6))
-  expect_equal(r$method, "default")
-  expect_match(r$note, "3 replicate\\(s\\) are too few \\(need 6\\)")
-})
-
-test_that("calibrated thresholds near the defaults pass without a warning", {
-  cal <- list(male_threshold = 0.8, female_threshold = 0.15, method = "two_groups")
-  expect_silent(out <- seq2sex:::.checkCalibratedThresholds(cal, 1, 0.1))
-  expect_equal(out$male_threshold, 0.8)
-  expect_true(is.na(out$note))
-})
-
-test_that("an extreme female threshold is kept but warned about and noted", {
-  cal <- list(male_threshold = 0.5, female_threshold = 0.0049, method = "reported_sex_calibration")
-  expect_warning(out <- seq2sex:::.checkCalibratedThresholds(cal, 0.5, 0.1), "female threshold 0.0049")
-  expect_equal(out$female_threshold, 0.0049)
-  expect_equal(out$method, "reported_sex_calibration")
-  expect_match(out$note, "unusual")
-})
-
-test_that("an extreme male threshold and a too-wide zone are both reported", {
-  cal <- list(male_threshold = 20, female_threshold = 0.1, method = "reported_sex_calibration")
-  expect_warning(out <- seq2sex:::.checkCalibratedThresholds(cal, 1, 0.1), "male threshold 20")
-  expect_match(out$note, "200x the female threshold")
-})
-
-test_that("two groups are only flagged 100x from the defaults, and never for a wide zone", {
-  expect_silent(seq2sex:::.checkCalibratedThresholds(list(male_threshold = 20, female_threshold = 0.005,
-                                                          method = "two_groups"), 1, 0.1))
-  expect_warning(seq2sex:::.checkCalibratedThresholds(list(male_threshold = 500, female_threshold = 0.05,
-                                                           method = "two_groups"), 1, 0.1), "more than 100x")
-})
-
-test_that("an invalid pair (male <= female) falls back to the defaults with a warning", {
-  cal <- list(male_threshold = 0.1, female_threshold = 0.3, method = "two_groups")
-  expect_warning(out <- seq2sex:::.checkCalibratedThresholds(cal, 1, 0.1), "were invalid")
-  expect_equal(out[c("male_threshold", "female_threshold", "method")],
-               list(male_threshold = 1, female_threshold = 0.1, method = "default"))
-})
-
-test_that("default and manual results are not checked", {
-  cal <- list(male_threshold = 100, female_threshold = 0.001, method = "default", note = "x")
-  expect_silent(out <- seq2sex:::.checkCalibratedThresholds(cal, 1, 0.1))
-  expect_identical(out, cal)
-})
-
-test_that("predictSex records threshold_note in parameters", {
-  sig <- data.frame(replicate = c("a", "b", "c"), male_signal = c(100, 0, 50), female_signal = c(0, 100, 50),
-                    reported_sex = c("mixed", "mixed", NA))
-  res <- suppressWarnings(predictSex(input = sig, modality = "RNA", species = "human", verbose = FALSE))
-  expect_equal(res$parameters$threshold_method, "default")
-  expect_match(res$parameters$threshold_note, "too few")
-
-  res2 <- suppressWarnings(predictSex(input = sig, modality = "RNA", species = "human",
-                                      male_threshold = 1, female_threshold = 0.1, verbose = FALSE))
+test_that("predictSex records method, markers_used and a full note", {
+  s <- bimodal()
+  sig <- data.frame(replicate = paste0("r", 1:20), male_signal = s$male, female_signal = s$female)
+  res <- predictSex(sig, modality = "RNA", species = "human", verbose = FALSE)
+  expect_equal(res$parameters$threshold_method, "auto_detected")
+  expect_equal(res$parameters$markers_used, "both")
+  expect_match(res$parameters$threshold_note, "Thresholds auto-detected from the data")
+  res2 <- predictSex(sig, modality = "RNA", species = "human", male_threshold = 1, female_threshold = 0.1,
+                     verbose = FALSE)
   expect_equal(res2$parameters$threshold_method, "manual")
-  expect_true(is.na(res2$parameters$threshold_note))
+  expect_equal(res2$parameters$threshold_note,
+               "Thresholds set by the user: male if ratio > 1, female if ratio <= 0.1.")
 })
 
-test_that("reported sex of one sex cannot confirm a split inside that sex", {
-  # 7 females, one with a higher ratio: the split fails the 10x check, and
-  # labels that are all "F" do not name a male group, so no two groups
-  r <- auto(c(0.01, 0.02, 0.015, 0.01, 0.02, 0.012, 9), rep(800, 7), rep("F", 7))
-  expect_false(r$method == "two_groups")
+test_that("own markers with no split are uncalibrated, with a warning", {
+  sig <- data.frame(replicate = paste0("r", 1:3), male_signal = c(100, 0, 50), female_signal = c(0, 100, 50))
+  testthat::local_mocked_bindings(.predictSexFromSignal = function(signal, ...) {
+    out <- tibble::as_tibble(signal); out$evidence_ok <- TRUE; out$ratio <- NA_real_
+    out$predicted_sex <- NA_character_; out
+  }, .package = "seq2sex")
+  expect_warning(res <- seq2sex:::.finishPrediction(
+    tibble::tibble(replicate = sig$replicate, male_signal = sig$male_signal, female_signal = sig$female_signal,
+                   evidence_ok = TRUE, ratio = NA_real_, predicted_sex = NA_character_),
+    parameters = list(modality = "RNA", pseudocount = 1), auto_threshold = TRUE, male_threshold = NULL,
+    female_threshold = NULL, default_male = 1, default_female = 0.1, counts_type = "raw", species = "human",
+    atac_matrix = FALSE, own_markers = TRUE, donor_labels = NULL, input = NULL, replicate_labels = NULL,
+    cell_metadata = NULL, n_files = NULL, verbose = FALSE), "uncalibrated")
+  expect_equal(res$parameters$threshold_method, "uncalibrated")
+  expect_equal(res$results$predicted_sex, rep("uncalibrated", 3))
+  expect_false("mixed_signal" %in% names(res$results))
+})
+
+test_that("most replicates ambiguous with the defaults gives a warning", {
+  sig <- data.frame(replicate = paste0("r", 1:5), male_signal = 50, female_signal = c(100, 120, 90, 110, 100))
+  w <- testthat::capture_warnings(predictSex(sig, modality = "RNA", species = "human", verbose = FALSE))
+  expect_true(any(grepl("Most replicates \\(5 of 5\\) are ambiguous", w)))
 })
 
 test_that("automatic thresholds are reported in a message, hand-set ones are not", {
   s <- bimodal()
   sig <- data.frame(replicate = paste0("r", 1:20), male_signal = s$male, female_signal = s$female)
   msgs <- testthat::capture_messages(predictSex(sig, modality = "RNA", species = "human"))
-  expect_true(any(grepl("Thresholds: set from the male and female groups", msgs)))
+  expect_true(any(grepl("Thresholds \\(auto_detected\\)", msgs)))
   msgs <- testthat::capture_messages(
     predictSex(sig, modality = "RNA", species = "human", male_threshold = 1, female_threshold = 0.1))
-  expect_false(any(grepl("Thresholds:", msgs)))
+  expect_false(any(grepl("Thresholds", msgs)))
   expect_silent(predictSex(sig, modality = "RNA", species = "human", verbose = FALSE))
+})
+
+# mixed_signal ---------------------------
+
+test_that("RNA replicates with both sexes' signal are flagged, with a warning, and calls unchanged", {
+  sig <- data.frame(replicate = paste0("r", 1:6), male_signal = c(80, 90, 0.1, 0.2, 40, 9),
+                    female_signal = c(0.1, 0.2, 90, 100, 40, 12))
+  expect_warning(res <- predictSex(sig, modality = "RNA", species = "human", male_threshold = 1,
+                                   female_threshold = 0.1, verbose = FALSE),
+                 "2 of 6 replicate\\(s\\) carry both male and female marker signal")
+  expect_equal(res$results$mixed_signal, c(FALSE, FALSE, FALSE, FALSE, TRUE, TRUE))
+  expect_equal(res$results$predicted_sex, c("M", "M", "F", "F", "ambiguous", "ambiguous"))
+})
+
+test_that("mixed_signal: dataset-wide wording, NA without evidence, none for inflated levels", {
+  sig <- data.frame(replicate = paste0("r", 1:5), male_signal = c(40, 50, 30, 45, 40),
+                    female_signal = c(40, 30, 50, 45, 40), evidence_ok = c(TRUE, TRUE, TRUE, TRUE, FALSE))
+  w <- testthat::capture_warnings(res <- predictSex(sig, modality = "RNA", species = "human", male_threshold = 1,
+                                                     female_threshold = 0.1, verbose = FALSE))
+  expect_true(any(grepl("whole dataset", w)))
+  expect_true(is.na(res$results$mixed_signal[5]))
+  # CPM over the marker genes alone (e.g. an object holding only them): no flag
+  big <- data.frame(replicate = paste0("r", 1:4), male_signal = c(1e5, 1e5, 500, 400),
+                    female_signal = c(1e4, 1e4, 4e5, 4e5))
+  res <- predictSex(big, modality = "RNA", species = "human", verbose = FALSE)
+  expect_false("mixed_signal" %in% names(res$results))
+})
+
+test_that("ATAC mixed_signal uses autosomal_reference_counts and is skipped without them", {
+  sig <- data.frame(replicate = paste0("r", 1:3), male_signal = c(900, 5, 400), female_signal = c(100, 1600, 600),
+                    autosomal_reference_counts = 1e5)
+  res <- suppressWarnings(predictSex(sig, modality = "ATAC", species = "human", verbose = FALSE))
+  # per million chr21: male 9,000 / 50 / 4,000; female 1,000 / 16,000 / 6,000
+  expect_equal(res$results$mixed_signal, c(FALSE, FALSE, TRUE))
+  sig$autosomal_reference_counts <- NULL
+  res <- suppressWarnings(predictSex(sig, modality = "ATAC", species = "human", verbose = FALSE))
+  expect_false("mixed_signal" %in% names(res$results))
 })

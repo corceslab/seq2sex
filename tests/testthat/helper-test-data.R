@@ -6,8 +6,7 @@
 # Marker reference used across tests ---------------------------
 #
 # Two male genes and one female gene, in getSexMarkers()'s layout (gene,
-# class): the defaults min_male_markers_in_dataset = 2 and
-# min_female_markers_in_dataset = 1 are just met.
+# class).
 makeTestMarkers <- function() {
   tibble::tibble(
     gene = c("geneY1", "geneY2", "geneX1"),
@@ -17,9 +16,9 @@ makeTestMarkers <- function() {
 
 # Small deterministic bulk-like count matrix ---------------------------
 #
-# 4 samples x 4 genes (2 markers, geneOther (a non-marker that counts toward
+# 4 replicates x 4 genes (2 markers, geneOther (a non-marker that counts toward
 # library size) and geneZero (all zero)). Every column sums to 1000, so CPM
-# is easy to check by hand. Samples 1-2 are male-like, 3-4 female-like.
+# is easy to check by hand. Replicates 1-2 are male-like, 3-4 female-like.
 makeTestCounts <- function() {
   matrix(
     c(

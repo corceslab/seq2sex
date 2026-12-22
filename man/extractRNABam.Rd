@@ -4,13 +4,7 @@
 \alias{extractRNABam}
 \title{Extract RNA signal from a BAM file}
 \usage{
-extractRNABam(
-  bam_file,
-  markers,
-  min_mapq = 10,
-  min_total_signal = 0,
-  min_markers_in_replicate = 1
-)
+extractRNABam(bam_file, markers, min_marker_reads_per_replicate = 20)
 }
 \arguments{
 \item{bam_file}{path to an indexed BAM or CRAM file of RNA-seq reads
@@ -21,24 +15,22 @@ replicate).}
 \code{getSexMarkers(assay = "RNA", genome_build = ...)}: columns \code{chrom},
 \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"}) and \code{gene}.}
 
-\item{min_mapq}{minimum mapping quality of a counted read. Default 10,
-which leaves out reads that align equally well elsewhere (several
-Y-linked marker genes have a close copy on chrX).}
-
-\item{min_total_signal}{minimum number of mapped reads in the file.
-Default 0 (off).}
-
-\item{min_markers_in_replicate}{minimum number of marker genes (male and
-female combined) with at least one read. Default 1.}
+\item{min_marker_reads_per_replicate}{minimum number of reads on the marker genes (male
+and female together) for the file to be called; below it the replicate is
+\code{"insufficient_evidence"}. Default 20. Not applied when one marker class
+has none of its chromosomes in the file (see Details).}
 }
 \value{
-a one-row tibble: \code{replicate} (the file name without its
-extension), \code{male_signal} and \code{female_signal} (mean CPM over the marker
-genes of that class), \code{library_size} (mapped reads in the file),
+a one-row tibble: \code{replicate} (the replicate name, from the file
+name, or from the folder name when the file has a standard aligner name
+such as \code{possorted_genome_bam.bam}), \code{male_signal} and \code{female_signal}
+(mean CPM over the marker genes of that class), \code{library_size} (reads in
+the file that pass the same filters as the counted reads),
+\code{marker_reads} (reads on the marker genes, male and female together),
 \code{n_male_genes_present}, \code{n_female_genes_present}, \code{n_total_genes_present}
 (marker genes with at least one read), \code{n_male_genes_measured},
 \code{n_female_genes_measured} (marker genes on a chromosome found in the
-file), \code{evidence_ok} (all minimums met) and \code{absent_marker_class} (\code{NA},
+file), \code{evidence_ok} (\code{marker_reads} at least \code{min_marker_reads_per_replicate}) and \code{absent_marker_class} (\code{NA},
 or \code{"male"}/\code{"female"} if the file has none of that class's
 chromosomes).
 }
@@ -53,14 +45,21 @@ on \code{PATH} (see \code{checkDependencies()}).
 \strong{Counting.} A read is counted for a gene when it overlaps the gene's
 span (introns included, so nuclear RNA is counted too), on either strand.
 Unmapped, secondary, supplementary and duplicate-flagged reads are left
-out, and so are reads below \code{min_mapq}. Each mate of a read pair counts
-once. CPM is relative to all mapped reads in the file (from the index).
+out, and so are reads with mapping quality below 10. Each mate of a read pair counts
+once. CPM is relative to all reads in the file that pass the same
+filters, so \code{samtools} reads the whole file once to count them (a few
+minutes for a large file).
+
+\strong{CRAM files.} The reads are only counted, never decoded, so the
+reference genome is not needed. If \code{samtools} still fails on a CRAM file,
+make the reference it was compressed with available (for example with
+the \code{REF_PATH} environment variable), or convert the file to BAM.
 
 \strong{Chromosome names.} \code{"chrX"} in the markers also matches \code{"X"} in the
 file, and the other way round.
 
 \strong{A chromosome missing from the file.} Some references leave out chrY
-for female samples. If none of one class's chromosomes are in the file,
+for female data. If none of one class's chromosomes are in the file,
 that class's signal is set to zero with a warning, and \code{predictSex()}
 calls sex from the other class alone (see \code{absent_marker_class} and
 \code{predictSex()}'s \code{male_threshold}).
@@ -71,6 +70,7 @@ donor first, or count from a cell-by-gene matrix with \code{extractRNA()}.
 }
 \examples{
 \dontrun{
+# needs samtools and an indexed BAM file of RNA-seq reads
 markers <- getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
 extractRNABam("sample1.bam", markers)
 }

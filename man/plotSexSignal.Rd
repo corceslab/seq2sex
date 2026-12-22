@@ -35,7 +35,7 @@ when available, otherwise 1.}
 linear scale.}
 
 \item{title, subtitle}{optional. The default subtitle lists mismatches and
-any sample that cannot be plotted (non-finite value on the log scale,
+any replicate that cannot be plotted (non-finite value on the log scale,
 e.g. zero signal with \code{pseudocount = 0}) as
 \code{"<replicate>: <predicted_sex> (not plotted)"}.}
 }
@@ -46,4 +46,12 @@ a \code{ggplot2} object.
 Scatter plot of \code{female_signal} (x) against \code{male_signal} (y), one point
 per replicate, with dashed lines for the two thresholds, for any
 modality. Points are colored as in \code{plotSexRatio()}.
+}
+\examples{
+data(sample_data)
+res <- predictSex(sample_data, modality = "RNA", species = "human",
+                  replicate_labels = "replicate", reported_sex = "reported_sex",
+                  verbose = FALSE)
+if (requireNamespace("ggplot2", quietly = TRUE)) plotSexSignal(res)
+
 }

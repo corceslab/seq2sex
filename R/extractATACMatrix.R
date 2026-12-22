@@ -5,7 +5,7 @@
 #' per replicate in the same form as `extractATAC()`. Use it when only a count
 #' matrix is available, without fragment files.
 #'
-#' @param object the counts, features (peaks or tiles) x cells or samples, as
+#' @param object the counts, features (peaks or tiles) x cells or replicates, as
 #'   one of:
 #'   \itemize{
 #'     \item a path: a Cell Ranger ATAC or ARC matrix folder
@@ -18,7 +18,9 @@
 #'     \item a `matrix`, `dgCMatrix` or BPCells `IterableMatrix`;
 #'     \item a `SummarizedExperiment` (e.g. from `ArchR::getMatrixFromProject()`)
 #'     or `SingleCellExperiment`;
-#'     \item a Seurat object (e.g. a Signac object without fragment files).
+#'     \item a Seurat object (e.g. a Signac object without fragment files);
+#'     the counts layer is read, and a Seurat v5 assay split into several
+#'     counts layers is read as one.
 #'   }
 #'   Features are read from the region names (`chr1-1000-1500`,
 #'   `chr1:1000-1500`, `chr1_1000_1500`) or, for a `SummarizedExperiment`,
@@ -28,31 +30,49 @@
 #'   match the one the matrix features use.
 #' @param replicate_labels which replicate each cell (column) belongs to: a
 #'   cell metadata column name (object metadata, or `cell_metadata` for a
-#'   path), or a vector with one value per column. Default `NULL`: for a path,
-#'   one replicate named after the file or folder; for a Seurat object or
-#'   `SingleCellExperiment`, one replicate for all cells (`"all_cells"`); for
-#'   a plain matrix or other `SummarizedExperiment`, one replicate per column.
+#'   path), or a vector with one value per column (with `cell_metadata`: one
+#'   value per row of it). Cells with a missing replicate are left out.
+#'   Default `NULL`:
+#'   \itemize{
+#'     \item a path with `cell_metadata`: its `"replicate"` column, or one
+#'     replicate named after the file or folder if it has none;
+#'     \item a path without `cell_metadata`: one replicate named after the
+#'     file or folder;
+#'     \item a Seurat object or `SingleCellExperiment`: one replicate for all
+#'     cells (`"all_cells"`);
+#'     \item a `SummarizedExperiment` with a `Sample` column (e.g. from
+#'     `ArchR::getMatrixFromProject()`): one replicate per `Sample` value;
+#'     \item a plain matrix or other `SummarizedExperiment`: one replicate
+#'     per column.
+#'   }
 #' @param reported_sex optional reported sex, given like `replicate_labels`,
 #'   reduced to one value per replicate and returned as a `reported_sex`
-#'   column.
+#'   column. With `cell_metadata`, its `"reported_sex"` column is used if
+#'   this is `NULL`.
 #' @param cell_metadata for a path only: optional data frame with one row per
-#'   cell, holding the columns named by `barcode_labels`, `replicate_labels`
-#'   and `reported_sex`.
+#'   cell, holding the cell barcodes and the columns named by
+#'   `replicate_labels` and `reported_sex`, as for a pooled fragment file in
+#'   `extractATAC()`. Matrix columns whose barcode is not in `cell_metadata`
+#'   are left out.
 #' @param barcode_labels with `cell_metadata`: the column holding the cell
-#'   barcodes, matched to the matrix column names. Default: the row names of
-#'   `cell_metadata`.
+#'   barcodes, or a vector with one barcode per row of `cell_metadata`,
+#'   matched to the matrix column names. Default: the `"barcode"` column, or
+#'   the row names of `cell_metadata` if there is no such column.
 #' @param use_assay for a Seurat object or `SummarizedExperiment`: the assay
 #'   to read (default: the active assay, or `"counts"`, or the first one). For
 #'   an `.h5ad` file: a layer name (default: `X`).
-#' @param min_total_signal,min_markers_in_replicate as in `extractATAC()`.
+#' @param min_marker_reads_per_replicate as in `extractATAC()`: counts in the marker
+#'   regions needed for a call (default 50). Not used for a call from chrX
+#'   alone; see below.
 #'
 #' @return a tibble with one row per replicate, with the columns of
 #'   `extractATAC()`.
 #'
 #' @details
 #' **What is counted.** For each marker region, the counts of every feature
-#' that overlaps it are added up; a wide peak or tile also takes in signal
-#' next to the region. So the signal is on a different scale from fragment
+#' that overlaps it by at least one base are added up (feature names are
+#' read as BED coordinates: 0-based start, end not included); a wide peak or
+#' tile also takes in signal next to the region. So the signal is on a different scale from fragment
 #' counts: peak matrices from Signac count fragments, ArchR peak matrices
 #' count insertions (about two per fragment), and tile matrices are often
 #' binary (a cell has signal in a tile or not), so their signal is the number
@@ -60,12 +80,12 @@
 #' it can, and warns when it has to use the default thresholds.
 #'
 #' **Tile matrices with filtered tiles.** Some pipelines remove the tiles with
-#' the highest coverage, treating them as artifacts. In female samples these
+#' the highest coverage, treating them as artifacts. In females these
 #' include the most female-specific tiles (the XIST promoter and parts of
 #' FIRRE), so the female signal of such a matrix is low and can even be higher
 #' in males than in females. The male signal (chrY) is not affected, so the
 #' calls still separate the sexes, mainly on the male signal. If the
-#' `female_signal` of known female samples is unexpectedly low, check whether
+#' `female_signal` of known female replicates is unexpectedly low, check whether
 #' the tiles holding the female regions are missing from the matrix.
 #'
 #' **Matrices without chrY.** Some pipelines remove chrY, so the male signal
@@ -76,15 +96,18 @@
 #' reference chromosome (human chr21, mouse chr19): `female_signal` is the
 #' female-region count per million reference counts, and `male_signal` is 0.
 #' Two columns are added: `female_counts` (the raw count) and
-#' `reference_counts` (the reference chromosome count), and
+#' `autosomal_reference_counts` (the reference chromosome count), and
 #' `absent_marker_class` is `"male"`. A replicate with fewer than 50,000
-#' reference counts is `"insufficient_evidence"`. `predictSex()` then uses its
+#' reference counts is `"insufficient_evidence"`; this replaces
+#' `min_marker_reads_per_replicate`, which is not used here. A minimum on the female-region counts would mark males (who have few
+#' such counts) as having too little evidence, while the reference count
+#' measures the depth of every replicate alike. `predictSex()` then uses its
 #' own cutoffs (see `male_threshold` there). This is not done for tile
 #' matrices, where the female regions do not separate the sexes well, for
 #' other species, or with your own markers.
 #'
 #' **Checks.** It stops when the features are not genomic regions (e.g. a
-#' gene activity matrix), when the matrix has no features on the chromosome
+#' gene activity matrix; in a multiome file only the peaks are counted), when the matrix has no features on the chromosome
 #' of one marker class and no call from chrX alone is possible (see above),
 #' and when the values are not whole numbers (normalized data; give the raw
 #' counts).
@@ -107,44 +130,66 @@ extractATACMatrix <- function(object,
                               cell_metadata = NULL,
                               barcode_labels = NULL,
                               use_assay = NULL,
-                              min_total_signal = 50,
-                              min_markers_in_replicate = 1) {
+                              min_marker_reads_per_replicate = 50) {
+  .checkMinMarkerReads(min_marker_reads_per_replicate)
   # The reference chromosome is read too, for a call from chrX alone when the
   # matrix has no chrY features
   read_markers <- .withChrXOnlyReference(markers)
   if (is.character(object)) {
     if (length(object) != 1) stop("Give one matrix file or folder at a time.", call. = FALSE)
     rd <- .readATACMatrixFile(object, read_markers, use_assay)
-    name <- .sampleNameFromPath(object)
-    meta <- .matrixCellMetadata(rd$cells, cell_metadata, barcode_labels)
-    if (is.null(cell_metadata)) {
+    name <- .replicateNameFromPath(object)
+    if (!is.null(cell_metadata)) {
+      # Same rules as a pooled fragment file; cells not in cell_metadata are
+      # left out
+      cells <- .atacCellTable(NULL, cell_metadata, replicate_labels, reported_sex, default_replicates = name,
+                              barcode_labels = barcode_labels, from_cell_metadata = TRUE)
+      cm <- as.data.frame(cell_metadata)
+      if (!any(cells$cell %in% rd$cells) && is.null(barcode_labels) && .row_names_info(cm) > 0 &&
+          any(rownames(cm) %in% rd$cells)) {
+        # The barcodes are the row names, not the "barcode" column
+        cells <- .atacCellTable(NULL, cm, replicate_labels, reported_sex, default_replicates = name,
+                                barcode_labels = rownames(cm), from_cell_metadata = TRUE)
+      }
+      if (!any(cells$cell %in% rd$cells)) {
+        stop("None of the matrix cell barcodes (e.g. '", rd$cells[1], "') match the barcodes in cell_metadata ",
+             "(e.g. '", cells$cell[1], "').", call. = FALSE)
+      }
+      cells <- cells[cells$cell %in% rd$cells, , drop = FALSE]
+      cells <- cells[order(match(cells$cell, rd$cells)), , drop = FALSE]
+    } else {
       for (x in list(replicate_labels, reported_sex)) {
         if (is.character(x) && length(x) == 1 && length(rd$cells) != 1) {
           stop("A column name was given for replicate_labels or reported_sex, but no cell_metadata.",
                call. = FALSE)
         }
       }
+      cells <- .atacCellTable(rd$cells, data.frame(row.names = seq_along(rd$cells)), replicate_labels,
+                              reported_sex, name)
     }
-    default <- rep(name, length(rd$cells))
   } else {
     rd <- .readATACMatrixObject(object, read_markers, use_assay)
-    meta <- rd$meta
     default <- if (methods::is(object, "Seurat") || methods::is(object, "SingleCellExperiment")) {
-      rep("all_cells", length(rd$cells))
+      "all_cells"
+    } else if (methods::is(object, "SummarizedExperiment") && "Sample" %in% names(rd$meta) &&
+               !anyNA(rd$meta$Sample)) {
+      # e.g. ArchR getMatrixFromProject(): one replicate per Sample value, not per cell
+      as.character(rd$meta$Sample)
     } else {
       rd$cells
     }
+    cells <- .atacCellTable(rd$cells, rd$meta, replicate_labels, reported_sex, default)
   }
   chrX_only <- .checkMatrixFeatures(rd, read_markers)
-  cells <- .cellTable(rd$cells, meta, replicate_labels, reported_sex, default)
-  keep <- match(cells$cell, rd$cells)
-  region_counts <- rd$A %*% rd$counts[, keep, drop = FALSE]
+  region_counts <- rd$A %*% rd$counts[, match(cells$cell, rd$cells), drop = FALSE]
   is_ref <- read_markers$class == "reference"
   result <- if (chrX_only) {
     .summariseChrXOnly(region_counts, read_markers, cells$replicate)
   } else {
-    .summariseRegionCounts(region_counts[!is_ref, , drop = FALSE], read_markers[!is_ref, , drop = FALSE],
-                           cells$replicate, min_total_signal, min_markers_in_replicate)
+    levels <- unique(cells$replicate)
+    .summariseWithReference(.pseudobulkRegions(region_counts, cells$replicate, levels), read_markers, levels,
+                            min_marker_reads_per_replicate,
+                            reference_found = any(is_ref) && .plainChrom(read_markers$chrom[is_ref][1]) %in% rd$chroms)
   }
   if ("reported_sex" %in% names(cells)) {
     result$reported_sex <- .collapsePerCellToReplicate(cells$reported_sex, cells$replicate, result$replicate)
@@ -183,6 +228,10 @@ extractATACMatrix <- function(object,
              stringsAsFactors = FALSE)
 }
 
+# Feature and marker coordinates are BED-like (0-based start, end not
+# included), so a feature overlaps a region when it shares at least one base
+# with it; features that only touch it do not count.
+
 # Features overlapping any marker region (logical, one per feature)
 .overlapsMarkers <- function(coords, markers) {
   keep <- logical(nrow(coords))
@@ -191,7 +240,7 @@ extractATACMatrix <- function(object,
     on <- which(coords$chrom == ch)
     if (!length(on)) next
     for (i in which(mchrom == ch)) {
-      keep[on] <- keep[on] | (coords$start[on] <= markers$end[i] & coords$end[on] >= markers$start[i])
+      keep[on] <- keep[on] | (coords$start[on] < markers$end[i] & coords$end[on] > markers$start[i])
     }
   }
   keep
@@ -201,7 +250,7 @@ extractATACMatrix <- function(object,
 .markerFeatureMatrix <- function(coords, markers) {
   mchrom <- .plainChrom(markers$chrom)
   ij <- lapply(seq_len(nrow(markers)), function(i) {
-    j <- which(coords$chrom == mchrom[i] & coords$start <= markers$end[i] & coords$end >= markers$start[i])
+    j <- which(coords$chrom == mchrom[i] & coords$start < markers$end[i] & coords$end > markers$start[i])
     if (length(j)) cbind(i, j) else NULL
   })
   ij <- do.call(rbind, ij)
@@ -211,13 +260,16 @@ extractATACMatrix <- function(object,
 
 # What a reader returns: the kept features (coords, counts: kept features x
 # cells, sparse), the cell names, and facts about all features for the checks
-.matrixResult <- function(coords_all, keep, counts, cells, markers, meta = NULL) {
+# is_region: which features are regions (peaks or tiles; NULL: all); a
+# multiome file also holds genes, which are left out of the checks
+.matrixResult <- function(coords_all, keep, counts, cells, markers, meta = NULL, is_region = NULL) {
   coords <- coords_all[keep, , drop = FALSE]
   ref <- markers[markers$class == "reference", , drop = FALSE]
   tiles <- if (nrow(ref)) .looksLikeTiles(coords[.overlapsMarkers(coords, ref), , drop = FALSE]) else NA
   list(coords = coords, counts = counts, cells = cells, meta = meta, tiles = tiles,
        A = .markerFeatureMatrix(coords, markers),
-       n_features = nrow(coords_all), n_parsed = sum(!is.na(coords_all$chrom)),
+       n_features = if (is.null(is_region)) nrow(coords_all) else sum(is_region),
+       n_parsed = sum(!is.na(coords_all$chrom)),
        chroms = unique(stats::na.omit(coords_all$chrom)),
        example = "")
 }
@@ -268,16 +320,13 @@ extractATACMatrix <- function(object,
 # whole small autosome (human chr21, mouse chr19): female_signal =
 # female-region counts per million reference counts. Peak matrices: human
 # females about 20x males (524 donors with reported sex); mouse 2,000 vs 70
-# (one kidney dataset, 2 F / 3 M samples), so the mouse cutoffs are set wide.
+# (one kidney dataset, 2 F / 3 M replicates), so the mouse cutoffs are set wide.
 # Tile matrices do not separate this way and are refused.
 #   min_reference_counts: fewer reference counts -> insufficient_evidence
-#   male_below / female_from: default cutoffs on female_signal
-#   min_female_centre, offset: two-group calibration (ThresholdUtils.R)
+#   male_cutoff / female_cutoff: default cutoffs on female_signal
 .CHRX_ONLY <- list(
-  human = list(reference = "chr21", min_reference_counts = 50000, male_below = 1500, female_from = 5500,
-               min_female_centre = 3000, offset = 100),
-  mouse = list(reference = "chr19", min_reference_counts = 50000, male_below = 200, female_from = 1000,
-               min_female_centre = 500, offset = 10)
+  human = list(reference = "chr21", min_reference_counts = 50000, male_cutoff = 1500, female_cutoff = 5500),
+  mouse = list(reference = "chr19", min_reference_counts = 50000, male_cutoff = 200, female_cutoff = 1000)
 )
 
 # Species whose reference chromosome is in the markers (from getSexMarkers())
@@ -304,25 +353,24 @@ extractATACMatrix <- function(object,
 # One row per replicate, in the form of .summariseATAC(), with the male
 # class marked absent and female_signal scaled to the reference chromosome
 .summariseChrXOnly <- function(mat, markers, reps) {
+  min_reference_counts <- .CHRX_ONLY[[.chrXOnlySpecies(markers)]]$min_reference_counts
   levels <- unique(reps)
-  ind <- Matrix::sparseMatrix(i = seq_along(reps), j = match(reps, levels), x = 1,
-                              dims = c(length(reps), length(levels)))
-  pb <- as.matrix(mat %*% ind)
+  pb <- .pseudobulkRegions(mat, reps, levels)
   fem <- markers$class == "female"
   female_counts <- colSums(pb[fem, , drop = FALSE])
-  reference_counts <- pb[markers$class == "reference", ]
-  n_female <- colSums(pb[fem, , drop = FALSE] > 0)
+  autosomal_reference_counts <- pb[which(markers$class == "reference")[1], ]
+  n_female <- as.integer(colSums(pb[fem, , drop = FALSE] > 0))
   tibble::tibble(
     replicate = levels,
     male_signal = 0,
-    female_signal = ifelse(reference_counts > 0, 1e6 * female_counts / reference_counts, NA_real_),
-    total_signal = female_counts,
-    n_female_regions_detected = as.integer(n_female),
+    female_signal = ifelse(autosomal_reference_counts > 0, 1e6 * female_counts / autosomal_reference_counts, NA_real_),
+    marker_reads = female_counts,
+    n_female_regions_detected = n_female,
     n_male_regions_detected = 0L,
-    n_total_regions_detected = as.integer(n_female),
+    n_total_regions_detected = n_female,
     female_counts = female_counts,
-    reference_counts = reference_counts,
-    evidence_ok = reference_counts >= .CHRX_ONLY[[.chrXOnlySpecies(markers)]]$min_reference_counts,
+    autosomal_reference_counts = autosomal_reference_counts,
+    evidence_ok = autosomal_reference_counts >= min_reference_counts,
     absent_marker_class = "male"
   )
 }
@@ -346,7 +394,7 @@ extractATACMatrix <- function(object,
   coords_all <- NULL
   if (methods::is(object, "Seurat")) {
     assay <- .seuratMatrixAssay(object, use_assay)
-    counts <- SeuratObject::GetAssayData(object, assay = assay, layer = "counts")
+    counts <- .seuratCounts(object, assay)
     meta <- object[[]]
   } else if (methods::is(object, "SummarizedExperiment")) {
     an <- SummarizedExperiment::assayNames(object)
@@ -373,6 +421,27 @@ extractATACMatrix <- function(object,
   rd
 }
 
+# Counts of a Seurat assay. A Seurat v5 assay split into parts (split(),
+# integration) holds one counts layer per part (counts.1, counts.2, ...);
+# these are joined, in the object's cell order.
+.seuratCounts <- function(object, assay) {
+  a <- object[[assay]]
+  layers <- if (methods::is(a, "Assay5")) SeuratObject::Layers(a, search = "counts") else character(0)
+  if (length(layers) <= 1) return(SeuratObject::GetAssayData(object, assay = assay, layer = "counts"))
+  parts <- lapply(layers, function(l) SeuratObject::LayerData(a, layer = l))
+  features <- unique(unlist(lapply(parts, rownames)))
+  parts <- lapply(parts, function(m) {
+    if (identical(rownames(m), features)) return(m)
+    m <- methods::as(m, "CsparseMatrix")
+    full <- Matrix::sparseMatrix(i = integer(0), j = integer(0), x = numeric(0),
+                                 dims = c(length(features), ncol(m)), dimnames = list(features, colnames(m)))
+    full[match(rownames(m), features), ] <- m
+    full
+  })
+  counts <- do.call(cbind, parts)
+  counts[, intersect(colnames(object), colnames(counts)), drop = FALSE]
+}
+
 # Seurat assay for the matrix: use_assay, else a ChromatinAssay, else the
 # active assay
 .seuratMatrixAssay <- function(object, use_assay) {
@@ -391,15 +460,16 @@ extractATACMatrix <- function(object,
   methods::is(object[[assay]], "ChromatinAssay") && length(Signac::Fragments(object[[assay]])) > 0
 }
 
-# Regions of a SummarizedExperiment: row ranges, or chrom/start/end columns
-# of the row data (ArchR tile matrices: seqnames and start), or NULL to fall
-# back to the row names
+# Regions of a SummarizedExperiment, as 0-based starts: row ranges (1-based,
+# so 1 is taken off the start), or chrom/start/end columns of the row data
+# (ArchR tile matrices: seqnames and a 0-based start, each tile running to the
+# next start), or NULL to fall back to the row names
 .coordsFromRowData <- function(object) {
   if (methods::is(object, "RangedSummarizedExperiment")) {
     rr <- SummarizedExperiment::rowRanges(object)
     if (methods::is(rr, "GRanges") && length(rr) == nrow(object) &&
         any(nzchar(as.character(GenomicRanges::seqnames(rr))))) {
-      return(data.frame(chrom = .plainChrom(GenomicRanges::seqnames(rr)), start = GenomicRanges::start(rr),
+      return(data.frame(chrom = .plainChrom(GenomicRanges::seqnames(rr)), start = GenomicRanges::start(rr) - 1,
                         end = GenomicRanges::end(rr), stringsAsFactors = FALSE))
     }
   }
@@ -409,31 +479,11 @@ extractATACMatrix <- function(object,
     start <- as.numeric(rd$start)
     end <- if ("end" %in% names(rd)) as.numeric(rd$end) else {
       step <- stats::median(diff(start)[diff(start) > 0])
-      start + step - 1
+      start + step
     }
     return(data.frame(chrom = .plainChrom(rd[[chrom_col[1]]]), start = start, end = end, stringsAsFactors = FALSE))
   }
   NULL
-}
-
-# Cell metadata for a matrix file, one row per matrix column
-.matrixCellMetadata <- function(cells, cell_metadata, barcode_labels) {
-  if (is.null(cell_metadata)) return(data.frame(row.names = seq_along(cells)))
-  cell_metadata <- as.data.frame(cell_metadata)
-  bc <- if (is.null(barcode_labels)) rownames(cell_metadata) else if (length(barcode_labels) == 1 &&
-                                                                       barcode_labels %in% names(cell_metadata)) {
-    as.character(cell_metadata[[barcode_labels]])
-  } else {
-    stop("barcode_labels must be a column of cell_metadata (or NULL to use its row names).", call. = FALSE)
-  }
-  row <- match(cells, bc)
-  if (all(is.na(row))) {
-    stop("None of the matrix cell barcodes (e.g. '", cells[1], "') match the barcodes in cell_metadata (e.g. '",
-         bc[1], "').", call. = FALSE)
-  }
-  out <- cell_metadata[row, , drop = FALSE]
-  rownames(out) <- NULL
-  out
 }
 
 # Files ---------------------------
@@ -512,8 +562,9 @@ extractATACMatrix <- function(object,
          call. = FALSE)
   }
   n_cells <- if (by_row) dims[2] else dims[1]
+  is_peak <- if (!is.null(feat$types) && any(feat$types == "Peaks")) feat$types == "Peaks" else NULL
+  if (!is.null(is_peak)) feat$coords[!is_peak, ] <- NA
   keep <- .overlapsMarkers(feat$coords, markers)
-  if (!is.null(feat$types) && any(feat$types == "Peaks")) keep <- keep & feat$types == "Peaks"
   kept_idx <- which(keep)
   new_row <- integer(n_feat); new_row[kept_idx] <- seq_along(kept_idx)
   what <- if (pattern) list(0L, 0L) else list(0L, 0L, 0)
@@ -532,8 +583,8 @@ extractATACMatrix <- function(object,
                                                    colClasses = "character", comment.char = "")[[1]]
            else paste0("cell_", seq_len(n_cells))
   if (length(cells) != n_cells) cells <- paste0("cell_", seq_len(n_cells))
-  rd <- .matrixResult(feat$coords, keep, counts, cells, markers)
-  rd$example <- feat$names[1]
+  rd <- .matrixResult(feat$coords, keep, counts, cells, markers, is_region = is_peak)
+  rd$example <- if (is.null(is_peak)) feat$names[1] else feat$names[is_peak][1]
   rd
 }
 
@@ -782,18 +833,16 @@ extractATACMatrix <- function(object,
   ids <- f[["id"]][]
   types <- if (f$exists("feature_type")) f[["feature_type"]][] else NULL
   coords <- .parseFeatureCoords(ids)
+  is_peak <- if (!is.null(types) && any(types == "Peaks")) types == "Peaks" else NULL
+  if (!is.null(is_peak)) coords[!is_peak, ] <- NA
   keep <- .overlapsMarkers(coords, markers)
-  if (!is.null(types) && any(types == "Peaks")) {
-    coords[types != "Peaks", ] <- NA
-    keep <- keep & types == "Peaks"
-  }
   shape <- g[["shape"]][]
   kept_idx <- which(keep)
   s <- .sparseH5Select(g, kept_idx - 1)
   counts <- Matrix::sparseMatrix(i = match(s$minor + 1, kept_idx), j = s$major, x = s$val,
                                  dims = c(length(kept_idx), shape[2]))
-  rd <- .matrixResult(coords, keep, counts, g[["barcodes"]][], markers)
-  rd$example <- ids[1]
+  rd <- .matrixResult(coords, keep, counts, g[["barcodes"]][], markers, is_region = is_peak)
+  rd$example <- if (is.null(is_peak)) ids[1] else ids[is_peak][1]
   rd
 }
 

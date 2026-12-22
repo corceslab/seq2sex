@@ -28,8 +28,7 @@ test_that("every supported species ships a well-formed RNA marker file", {
     expect_true(all(m$class %in% c("female", "male")), info = sp)
     expect_false(anyNA(m$gene) || any(m$gene == ""), info = sp)
     expect_false(anyDuplicated(m$gene) > 0, info = sp)
-    # Enough markers of each class to satisfy extractRNA()'s default
-    # min_female_markers_in_dataset = 1 / min_male_markers_in_dataset = 2
+    # At least one female and two male marker genes per species
     expect_gte(sum(m$class == "female"), 1)
     expect_gte(sum(m$class == "male"), 2)
   }

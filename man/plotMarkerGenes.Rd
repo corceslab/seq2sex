@@ -22,8 +22,10 @@ plotMarkerGenes(
 )
 }
 \arguments{
-\item{object}{a \code{Seurat} or \code{SingleCellExperiment} object, or a plain
-feature (gene) x cell/replicate matrix of raw counts.}
+\item{object}{any RNA input that \code{extractRNA()} accepts: a \code{Seurat},
+\code{SingleCellExperiment} or \code{SummarizedExperiment} object, a MarchR
+project, a plain feature (gene) x cell/replicate matrix of raw counts, or
+the path to a count file or Cell Ranger output.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.
 If \code{NULL} (default), the shipped RNA markers for \code{species} are used;
@@ -33,23 +35,29 @@ give \code{markers} for a custom marker set.}
 shipped RNA markers to use (see \code{predictSex()}). Default \code{NULL} means
 \code{"human"}.}
 
-\item{replicate_labels}{which replicate each column belongs to (required).
-For \code{Seurat}/\code{SingleCellExperiment}: a metadata column name, or a vector
-of length \code{ncol(object)}. For a plain matrix: a vector of length
-\code{ncol(object)}.}
+\item{replicate_labels}{which replicate each column belongs to, as for
+\code{extractRNA()}: a metadata column name, or a vector of length
+\code{ncol(object)}. Required for cell-level data; bulk
+\code{SummarizedExperiment} objects and count files default to one replicate
+per column or file.}
 
-\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}: the assay to read
-counts from. Default \code{NULL} uses the active assay (Seurat) or
-\code{"counts"} (SingleCellExperiment).}
+\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}:
+the assay to read counts from. Default \code{NULL} uses the active assay
+(Seurat) or the \code{"counts"} assay (it stops if there is none, listing the
+assays, so that normalized values are never read by mistake).}
 
 \item{use_layer}{for \code{Seurat} only: the layer (formerly "slot") to read
-counts from. Default \code{NULL} uses \code{"counts"}.}
+counts from. Default \code{NULL} uses \code{"counts"}. Counts split over several
+layers (\code{counts.1}, \code{counts.2}, ..., e.g. after \code{split()}) are read
+together.}
 
 \item{reported_sex, predicted_sex}{optional vectors with one value per
 replicate. A named vector is matched by replicate; an unnamed one is
-taken in the sorted order of the replicate labels. \code{reported_sex} is
-read by its first letter, ignoring case (\code{"mixed"} is recognized as
-for \code{predictSex()}); \code{predicted_sex} is used as given.}
+taken in the sorted order of the replicate labels. \code{reported_sex} can
+also be a metadata column name or a vector with one value per cell,
+reduced to one value per replicate as in \code{predictSex()}. It is read by
+its first letter, ignoring case (\code{"mixed"} is recognized as for
+\code{predictSex()}); \code{predicted_sex} is used as given.}
 
 \item{plot_type}{\code{"histogram"} (default) or \code{"dotplot"} (one point per
 replicate; needs \code{ggbeeswarm}, and \code{ggrepel} to label mismatches).}
@@ -71,4 +79,12 @@ Plots the CPM of each marker gene across replicates, one panel per gene,
 as a histogram or a dot plot. Colored by predicted sex, by reported sex,
 or (when both are given) by their combination, with mismatches listed in
 the subtitle and, in the dot plot, labeled on the plot.
+}
+\examples{
+data(sample_data)
+if (requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)) {
+  plotMarkerGenes(sample_data, species = "human", replicate_labels = "replicate",
+                  reported_sex = "reported_sex", verbose = FALSE)
+}
+
 }

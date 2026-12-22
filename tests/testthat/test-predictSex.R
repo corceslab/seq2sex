@@ -59,8 +59,9 @@ test_that("predictSex's parameters element records resolved, not NULL, threshold
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
   )
 
-  expect_equal(output$parameters$male_threshold, 1)
-  expect_equal(output$parameters$female_threshold, 0.1)
+  expect_true(is.numeric(output$parameters$male_threshold) && is.finite(output$parameters$male_threshold))
+  expect_true(output$parameters$male_threshold > output$parameters$female_threshold)
+  expect_equal(output$parameters$threshold_method, "auto_detected")
   expect_equal(output$parameters$pseudocount, 1)
   expect_equal(output$parameters$modality, "RNA")
 })
@@ -262,7 +263,7 @@ test_that("predictSex errors when RNA's unnamed reported_sex vector doesn't matc
   )
 })
 
-test_that("predictSex matches a named reported_sex vector by sample, regardless of order", {
+test_that("predictSex matches a named reported_sex vector by replicate, regardless of order", {
   counts <- makeTestCounts()
   results <- predictSex(verbose = FALSE, 
     input = counts, modality = "RNA", species = "human",
@@ -298,6 +299,7 @@ test_that("predictSex marks sex_mismatch NA, not TRUE, when the call is insuffic
     input = counts, modality = "RNA", species = "human",
     replicate_labels = colnames(counts),
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    male_threshold = 1, female_threshold = 0.1, # own markers: set by hand
     reported_sex = c("M", "M", "F", "F")
   )$results
 
@@ -325,8 +327,9 @@ test_that("predictSex resolves reported_sex from a Seurat metadata column, colla
 
   results <- predictSex(verbose = FALSE, 
     input = object, modality = "RNA", species = "human",
-    replicate_labels = "replicate", min_cells = 1,
+    replicate_labels = "replicate",
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    male_threshold = 1, female_threshold = 0.1, # own markers: set by hand
     reported_sex = "reported"
   )$results
 
@@ -359,8 +362,9 @@ test_that("predictSex resolves reported_sex from an unnamed per-cell vector, col
 
   results <- predictSex(verbose = FALSE, 
     input = object, modality = "RNA", species = "human",
-    replicate_labels = "replicate", min_cells = 1,
+    replicate_labels = "replicate",
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    male_threshold = 1, female_threshold = 0.1, # own markers: set by hand
     reported_sex = reported_per_cell
   )$results
 
@@ -386,7 +390,7 @@ test_that("predictSex errors when RNA's unnamed reported_sex vector is per-repli
   expect_error(
     predictSex(verbose = FALSE, 
       input = object, modality = "RNA", species = "human",
-      replicate_labels = "replicate", min_cells = 1,
+      replicate_labels = "replicate",
       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
       reported_sex = c("M", "F")
     ),
@@ -416,8 +420,9 @@ test_that("predictSex correctly pairs reported_sex with the right replicate even
 
   results <- predictSex(verbose = FALSE, 
     input = object, modality = "RNA", species = "human",
-    replicate_labels = "replicate", min_cells = 1,
+    replicate_labels = "replicate",
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"),
+    male_threshold = 1, female_threshold = 0.1, # own markers: set by hand
     reported_sex = reported_per_cell
   )$results
 
@@ -442,16 +447,25 @@ test_that(".collapsePerCellToReplicate collapses per-cell values to one per repl
   expect_equal(result, c("M", "F"))
 })
 
-test_that(".collapsePerCellToReplicate takes the first value seen within a replicate, ignoring later ones", {
-  # Second cell in rep1 disagrees on purpose -- only the first should be
-  # used, matching tapply(..., function(x) x[1])
-  result <- seq2sex:::.collapsePerCellToReplicate(
-    per_cell_values = c("M", "F", "F"),
-    per_cell_reps = c("rep1", "rep1", "rep2"),
-    replicate_order = c("rep1", "rep2")
+test_that(".collapsePerCellToReplicate marks a replicate whose cells report more than one sex as mixed", {
+  expect_warning(
+    result <- seq2sex:::.collapsePerCellToReplicate(
+      per_cell_values = c("M", "F", "F", "male", "M"),
+      per_cell_reps = c("rep1", "rep1", "rep2", "rep3", "rep3"),
+      replicate_order = c("rep1", "rep2", "rep3")
+    ),
+    "1 replicate\\(s\\) have cells reported as more than one sex"
   )
+  expect_equal(result, c("mixed", "F", "male"))
+})
 
-  expect_equal(result, c("M", "F"))
+test_that(".collapsePerCellToReplicate takes the first value for values that are not a sex", {
+  expect_no_warning(result <- seq2sex:::.collapsePerCellToReplicate(
+    per_cell_values = c("unknown", "M", NA, "F"),
+    per_cell_reps = c("rep1", "rep1", "rep2", "rep2"),
+    replicate_order = c("rep1", "rep2")
+  ))
+  expect_equal(result, c("unknown", NA))
 })
 
 test_that(".collapsePerCellToReplicate re-orders to match replicate_order, not tapply()'s alphabetical default", {
@@ -613,7 +627,7 @@ test_that("predictSex batch mode errors when reported_sex length doesn't match i
       input = c("a.bam", "b.bam", "c.bam"), modality = "WGS", species = "human",
       reported_sex = c("M", "F")
     ),
-    "same length as input"
+    "one value per file"
   )
 })
 
@@ -639,7 +653,7 @@ test_that("predictSex batch mode returns one row per file, with NA values and an
   expect_true(all(!is.na(results$error)))
 })
 
-test_that("predictSex batch mode uses replicate_labels for the sample name, even on failure", {
+test_that("predictSex batch mode uses replicate_labels for the replicate name, even on failure", {
   results <- predictSex(verbose = FALSE, 
     input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
     species = "human",
@@ -649,7 +663,7 @@ test_that("predictSex batch mode uses replicate_labels for the sample name, even
   expect_equal(results$replicate, c("donor1", "donor2"))
 })
 
-test_that("predictSex batch mode falls back to file-derived sample names when replicate_labels is absent", {
+test_that("predictSex batch mode falls back to file-derived replicate names when replicate_labels is absent", {
   results <- predictSex(verbose = FALSE, 
     input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
     species = "human"
@@ -903,7 +917,7 @@ test_that("predictSex does not warn about n_cores when actually in batch mode", 
 
 test_that("predictSex overrides a WGS extractor's basename-derived replicate afterward, when replicate_labels is given", {
   testthat::local_mocked_bindings(
-    extractWGS = function(bam_file, markers) {
+    extractWGS = function(bam_file, markers, ...) {
       tibble::tibble(replicate = tools::file_path_sans_ext(basename(bam_file)),
                     male_signal = 500, female_signal = 10, evidence_ok = TRUE)
     },
@@ -920,7 +934,7 @@ test_that("predictSex overrides a WGS extractor's basename-derived replicate aft
 
 test_that("predictSex keeps the WGS extractor's basename-derived replicate when replicate_labels is not given", {
   testthat::local_mocked_bindings(
-    extractWGS = function(bam_file, markers) {
+    extractWGS = function(bam_file, markers, ...) {
       tibble::tibble(replicate = tools::file_path_sans_ext(basename(bam_file)),
                     male_signal = 500, female_signal = 10, evidence_ok = TRUE)
     },
@@ -955,18 +969,17 @@ test_that("predictSex overrides a non-pooled ATAC extractor's basename-derived r
 # predictSex()'s newly-explicit, modality-specific parameters
 # ---------------------------------------------------------------------------
 #
-# RNA-only (use_assay, use_layer, min_cells, min_*_markers_in_dataset),
-# ATAC-only (cell_metadata, barcode_labels) and ATAC/RNA
-# (min_total_signal, min_markers_in_replicate) arguments warn when given for
-# another modality. Spot-checked; all use .warnIfUnused().
+# RNA-only (use_assay, use_layer) and ATAC-only
+# (cell_metadata, barcode_labels) arguments warn when given for another
+# modality. Spot-checked; all use .warnIfUnused().
 
 test_that("predictSex warns when an RNA-only parameter is supplied for a non-RNA modality", {
   expect_warning(
     predictSex(verbose = FALSE, 
       input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
-      species = "human", min_cells = 5
+      species = "human", use_layer = "counts"
     ),
-    "min_cells"
+    "use_layer"
   )
 })
 
@@ -989,151 +1002,29 @@ test_that("predictSex does not warn about RNA-only parameters for modality = 'RN
   expect_warning(
     predictSex(verbose = FALSE, 
       input = counts, modality = "RNA", species = "human",
-      replicate_labels = colnames(counts), min_cells = 1,
-      male_threshold = 1, female_threshold = 0.1,
-      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
-    ),
-    regexp = NA
-  )
-})
-
-# ---------------------------------------------------------------------------
-# min_total_signal and min_markers_in_replicate apply to ATAC and RNA, so
-# they warn only for WGS
-# ---------------------------------------------------------------------------
-
-test_that("predictSex warns about min_total_signal for modality = 'WGS'", {
-  expect_warning(
-    predictSex(verbose = FALSE, 
-      input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
-      species = "human", min_total_signal = 5
-    ),
-    "min_total_signal"
-  )
-})
-
-test_that("predictSex does not warn about min_total_signal for modality = 'RNA'", {
-  counts <- makeTestCounts()
-
-  expect_warning(
-    predictSex(verbose = FALSE, 
-      input = counts, modality = "RNA", species = "human",
-      replicate_labels = colnames(counts), min_total_signal = 500,
-      male_threshold = 1, female_threshold = 0.1,
-      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
-    ),
-    regexp = NA
-  )
-})
-
-test_that("predictSex warns about min_markers_in_replicate for modality = 'WGS'", {
-  expect_warning(
-    predictSex(verbose = FALSE, 
-      input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
-      species = "human", min_markers_in_replicate = 2
-    ),
-    "min_markers_in_replicate"
-  )
-})
-
-test_that("predictSex does not warn about min_markers_in_replicate for modality = 'RNA'", {
-  counts <- makeTestCounts()
-
-  expect_warning(
-    predictSex(verbose = FALSE, 
-      input = counts, modality = "RNA", species = "human",
-      replicate_labels = colnames(counts), min_markers_in_replicate = 1,
-      male_threshold = 1, female_threshold = 0.1,
-      male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
-    ),
-    regexp = NA
-  )
-})
-
-test_that("predictSex does not warn about min_markers_in_replicate for modality = 'ATAC'", {
-  # min_markers_in_replicate is used for ATAC, so no warning
-  expect_warning(
-    tryCatch(
-      predictSex(verbose = FALSE, 
-        input = "nonexistent.frag.tsv.gz", modality = "ATAC", species = "human",
-        genome_build = "hg38", min_markers_in_replicate = 1
-      ),
-      error = function(e) NULL
-    ),
-    regexp = NA
-  )
-})
-
-# ---------------------------------------------------------------------------
-# min_*_markers_in_dataset are RNA-only (a dataset-wide gene check), so they
-# warn for both ATAC and WGS
-# ---------------------------------------------------------------------------
-
-test_that("predictSex warns about min_female_markers_in_dataset for modality = 'WGS'", {
-  expect_warning(
-    predictSex(verbose = FALSE, 
-      input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
-      species = "human", min_female_markers_in_dataset = 2
-    ),
-    "min_female_markers_in_dataset"
-  )
-})
-
-test_that("predictSex warns about min_male_markers_in_dataset for modality = 'WGS'", {
-  expect_warning(
-    predictSex(verbose = FALSE, 
-      input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
-      species = "human", min_male_markers_in_dataset = 2
-    ),
-    "min_male_markers_in_dataset"
-  )
-})
-
-test_that("predictSex warns about min_female_markers_in_dataset/min_male_markers_in_dataset for modality = 'ATAC'", {
-  expect_warning(
-    tryCatch(
-      predictSex(verbose = FALSE, 
-        input = "nonexistent.frag.tsv.gz", modality = "ATAC", species = "human",
-        genome_build = "hg38", min_female_markers_in_dataset = 1
-      ),
-      error = function(e) NULL
-    ),
-    "min_female_markers_in_dataset"
-  )
-})
-
-test_that("predictSex does not warn about min_female_markers_in_dataset/min_male_markers_in_dataset for modality = 'RNA'", {
-  counts <- makeTestCounts()
-
-  expect_warning(
-    predictSex(verbose = FALSE, 
-      input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts),
-      min_female_markers_in_dataset = 1, min_male_markers_in_dataset = 2,
       male_threshold = 1, female_threshold = 0.1,
       male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
     ),
     regexp = NA
   )
 })
-
 
 # Single-sex datasets (a whole marker class absent from the object) ---------------------------
 
 test_that("predictSex on a female-only dataset missing all male markers warns and calls F", {
   counts <- matrix(
     c(
-      100, 120, 90,  110,  # geneX1
+      100, 120, 90,  110,  # XIST
       900, 880, 910, 890   # geneOther
     ),
     nrow = 2, byrow = TRUE,
-    dimnames = list(c("geneX1", "geneOther"), paste0("f", 1:4))
+    dimnames = list(c("XIST", "geneOther"), paste0("f", 1:4))
   )
   expect_warning(
     output <- predictSex(
       input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts),
-      male_markers = c("geneY1", "geneY2"), female_markers = "geneX1",
       verbose = FALSE
     ),
     "male-associated"
@@ -1145,24 +1036,23 @@ test_that("predictSex on a female-only dataset missing all male markers warns an
 test_that("a swapped sample in a single-sex dataset is flagged, not calibrated away", {
   counts <- matrix(
     c(
-      100, 120, 90,  110, 100, 105, # geneX1
+      100, 120, 90,  110, 100, 105, # XIST
       900, 880, 910, 890, 900, 895  # geneOther
     ),
     nrow = 2, byrow = TRUE,
-    dimnames = list(c("geneX1", "geneOther"), paste0("f", 1:6))
+    dimnames = list(c("XIST", "geneOther"), paste0("f", 1:6))
   )
-  # Mixed reported sex (3 M, 3 F) would normally trigger reported-sex
-  # calibration; with a class absent it must be skipped
+  # The reported sex (3 M, 3 F) never moves the thresholds
   reported <- c(f1 = "F", f2 = "F", f3 = "F", f4 = "M", f5 = "M", f6 = "M")
   suppressWarnings(
     output <- predictSex(
       input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts), reported_sex = reported,
-      male_markers = c("geneY1", "geneY2"), female_markers = "geneX1",
       verbose = FALSE
     )
   )
-  expect_equal(output$parameters$threshold_method, "single_class_default")
+  expect_equal(output$parameters$threshold_method, "default")
+  expect_equal(output$parameters$markers_used, "female_only")
   expect_equal(output$results$predicted_sex, rep("F", 6))
   expect_equal(output$results$sex_mismatch, c(FALSE, FALSE, FALSE, TRUE, TRUE, TRUE))
 })
@@ -1172,7 +1062,7 @@ test_that("a swapped sample in a single-sex dataset is flagged, not calibrated a
 
 test_that("predictSex defaults pseudocount to 0 for WGS and records it", {
   testthat::local_mocked_bindings(
-    extractWGS = function(bam_file, markers) {
+    extractWGS = function(bam_file, markers, ...) {
       tibble::tibble(replicate = "s1", male_signal = 500, female_signal = 10, evidence_ok = TRUE)
     },
     .package = "seq2sex"
@@ -1184,7 +1074,7 @@ test_that("predictSex defaults pseudocount to 0 for WGS and records it", {
 
 test_that("an explicit pseudocount overrides the WGS default", {
   testthat::local_mocked_bindings(
-    extractWGS = function(bam_file, markers) {
+    extractWGS = function(bam_file, markers, ...) {
       tibble::tibble(replicate = "s1", male_signal = 500, female_signal = 10, evidence_ok = TRUE)
     },
     .package = "seq2sex"
@@ -1208,9 +1098,9 @@ test_that("predictSex rejects an invalid pseudocount", {
   )
 })
 
-test_that("a WGS sample flagged evidence_ok = FALSE (zero female signal) is insufficient_evidence", {
+test_that("a WGS replicate flagged evidence_ok = FALSE (zero female signal) is insufficient_evidence", {
   testthat::local_mocked_bindings(
-    extractWGS = function(bam_file, markers) {
+    extractWGS = function(bam_file, markers, ...) {
       tibble::tibble(replicate = "s1", male_signal = 500, female_signal = 0, evidence_ok = FALSE)
     },
     .package = "seq2sex"
@@ -1224,18 +1114,17 @@ test_that("predictSex on a mixed-sex matrix without the female markers calls bot
   other <- rep(2e6, 6)
   y1 <- c(300, 280, 320, 0, 1, 0)
   y2 <- c(150, 160, 140, 0, 0, 1)
-  counts <- rbind(geneY1 = y1, geneY2 = y2, geneOther = other)
+  counts <- rbind(RPS4Y1 = y1, DDX3Y = y2, geneOther = other)
   colnames(counts) <- paste0("s", 1:6)
   expect_warning(
     output <- predictSex(
       input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts),
-      male_markers = c("geneY1", "geneY2"), female_markers = "XIST_missing",
       verbose = FALSE
     ),
     "female-associated"
   )
-  expect_equal(output$parameters$threshold_method, "single_class_default")
+  expect_equal(output$parameters$markers_used, "male_only")
   expect_equal(output$results$predicted_sex, c("M", "M", "M", "F", "F", "F"))
   expect_equal(output$results$n_male_genes_measured, rep(2L, 6))
 })
@@ -1248,33 +1137,34 @@ test_that("one male marker and no female markers: classified on that gene, with 
       2e6, 2e6, 2e6, 2e6  # geneOther (depth)
     ),
     nrow = 2, byrow = TRUE,
-    dimnames = list(c("geneY1", "geneOther"), c("m1", "f1", "m2", "f2"))
+    dimnames = list(c("RPS4Y1", "geneOther"), c("m1", "f1", "m2", "f2"))
   )
   w <- character(0)
   output <- withCallingHandlers(
     predictSex(
       input = counts, modality = "RNA", species = "human",
       replicate_labels = colnames(counts),
-      male_markers = c("geneY1", "geneY2"), female_markers = "geneX1",
       verbose = FALSE
     ),
     warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") }
   )
-  expect_true(any(grepl("Only 1 of 2 male-associated marker gene\\(s\\) \\(geneY1\\)", w)))
-  expect_equal(output$parameters$threshold_method, "single_class_default")
+  expect_true(any(grepl("Only 1 of \\d+ male-associated marker genes \\(RPS4Y1\\)", w)))
+  expect_equal(output$parameters$markers_used, "male_only")
   calls <- setNames(output$results$predicted_sex, output$results$replicate)
   expect_equal(unname(calls[c("m1", "f1", "m2", "f2")]), c("M", "F", "M", "F"))
 })
 
-test_that("one male marker with female markers present still errors", {
+test_that("one male marker with female markers present is used, with a warning", {
   counts <- makeTestCounts()
   counts_partial <- counts[rownames(counts) != "geneY2", , drop = FALSE]
-  expect_error(
-    suppressWarnings(predictSex(
+  expect_warning(
+    out <- predictSex(
       input = counts_partial, modality = "RNA", species = "human",
       replicate_labels = colnames(counts_partial),
-      male_markers = c("geneY1", "geneY2"), female_markers = "geneX1", verbose = FALSE
-    )),
+      male_markers = c("geneY1", "geneY2"), female_markers = "geneX1",
+      male_threshold = 1, female_threshold = 0.1, verbose = FALSE
+    ),
     "Only 1 of 2 male-associated"
   )
+  expect_equal(out$parameters$markers_used, "both")
 })

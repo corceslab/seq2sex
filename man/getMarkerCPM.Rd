@@ -13,22 +13,28 @@ getMarkerCPM(
 )
 }
 \arguments{
-\item{object}{a \code{Seurat} or \code{SingleCellExperiment} object, or a plain
-feature (gene) x cell/replicate matrix of raw counts.}
+\item{object}{any RNA input that \code{extractRNA()} accepts: a \code{Seurat},
+\code{SingleCellExperiment} or \code{SummarizedExperiment} object, a MarchR
+project, a plain feature (gene) x cell/replicate matrix of raw counts, or
+the path to a count file or Cell Ranger output.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
-\item{replicate_labels}{which replicate each column belongs to (required).
-For \code{Seurat}/\code{SingleCellExperiment}: a metadata column name, or a vector
-of length \code{ncol(object)}. For a plain matrix: a vector of length
-\code{ncol(object)}.}
+\item{replicate_labels}{which replicate each column belongs to, as for
+\code{extractRNA()}: a metadata column name, or a vector of length
+\code{ncol(object)}. Required for cell-level data; bulk
+\code{SummarizedExperiment} objects and count files default to one replicate
+per column or file.}
 
-\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}: the assay to read
-counts from. Default \code{NULL} uses the active assay (Seurat) or
-\code{"counts"} (SingleCellExperiment).}
+\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}:
+the assay to read counts from. Default \code{NULL} uses the active assay
+(Seurat) or the \code{"counts"} assay (it stops if there is none, listing the
+assays, so that normalized values are never read by mistake).}
 
 \item{use_layer}{for \code{Seurat} only: the layer (formerly "slot") to read
-counts from. Default \code{NULL} uses \code{"counts"}.}
+counts from. Default \code{NULL} uses \code{"counts"}. Counts split over several
+layers (\code{counts.1}, \code{counts.2}, ..., e.g. after \code{split()}) are read
+together.}
 }
 \value{
 a long-format tibble with columns \code{gene}, \code{class}, \code{replicate},
@@ -38,4 +44,10 @@ a long-format tibble with columns \code{gene}, \code{class}, \code{replicate},
 Pseudobulks \code{object} by replicate and returns the CPM of each marker gene
 that is present: the per-gene values that \code{extractRNA()} averages into
 \code{male_signal} and \code{female_signal}.
+}
+\examples{
+data(sample_data)
+markers <- getSexMarkers(species = "human", assay = "RNA")
+head(getMarkerCPM(sample_data, markers, replicate_labels = "replicate"))
+
 }

@@ -10,15 +10,16 @@ test_that("a confident call on a mixed replicate is a mismatch; ambiguous is not
                c(TRUE, TRUE, FALSE, NA, FALSE))
 })
 
-test_that("mixed replicates are not used for reported-sex calibration", {
-  # 2 known M and 2 known F plus 10 'mixed': calibration must see only the 4 known
-  r <- seq2sex:::.autoThresholds(male_signal = c(50, 60, 0, 0, rep(5, 10)), female_signal = c(0, 0, 50, 60, rep(5, 10)),
-                                 reported_sex = c("male", "male", "female", "female", rep("mixed", 10)),
-                                 pseudocount = 1, default_male = 1, default_female = 0.1)
-  r2 <- seq2sex:::.autoThresholds(male_signal = c(50, 60, 0, 0), female_signal = c(0, 0, 50, 60),
-                                  reported_sex = c("male", "male", "female", "female"),
-                                  pseudocount = 1, default_male = 1, default_female = 0.1)
+test_that("mixed replicates are left out when the thresholds are set from the data", {
+  # 2 M and 2 F plus 10 'mixed' in between: the groups are found on the 4 alone
+  std <- seq2sex:::.standardizeReportedSex
+  r <- seq2sex:::.chooseThresholds(c(50, 60, 0, 0, rep(5, 10)), c(0, 0, 50, 60, rep(5, 10)),
+                                   std(c("male", "male", "female", "female", rep("mixed", 10))), 1,
+                                   c(male = 1, female = 0.1), TRUE, 3.5, "both")
+  r2 <- seq2sex:::.chooseThresholds(c(50, 60, 0, 0), c(0, 0, 50, 60), std(c("male", "male", "female", "female")), 1,
+                                    c(male = 1, female = 0.1), TRUE, 3.5, "both")
   expect_equal(r$method, r2$method)
+  expect_equal(r$male_threshold, r2$male_threshold)
 })
 
 test_that("predictSex on a signal table flags confident calls on mixed replicates", {
