@@ -74,7 +74,7 @@ The main function is `predictSex()`. It measures male-associated and female-asso
 
 The package includes small example datasets for all three modalities:
 
-* **RNA**: Seurat object downsampled from human renal cortex sn/scRNA-seq data ([Acera-Mateos et al. (2025) bioRxiv](https://cellxgene.cziscience.com/collections/4cbb929b-b03b-4aa8-a943-00f61dc22641)).
+* **RNA**: Seurat object downsampled from human dorsal striatum snRNA-seq data, 50 nuclei from each of 12 donors ([Phan et al. (2024) Nat Commun](https://cellxgene.cziscience.com/collections/cec4ef8e-1e70-49a2-ae43-1e6bf1fd5978)). It keeps the marker genes and one feature, `other-genes`, holding the rest of each cell's counts, so CPM values are as in the full data.
 * **ATAC**: pooled multi-donor snATAC-seq fragment file and cell metadata file, downsampled from human renal cortex ([Wilson et al. (2022) Nat Commun](https://cellxgene.cziscience.com/collections/b3e2c6e3-9b05-4da9-8f42-da38a664b45b)).
 * **WGS**: per-donor BAM files downsampled from the 1000 Genomes Project ([IGSR](https://www.internationalgenome.org/data-portal/sample)).
 
@@ -121,43 +121,25 @@ predictSex(input = counts_matrix,
 
 ## Plot results
 
-`plotSexRatio()` draws a histogram of the male/female signal ratio, with the thresholds as dashed lines.
+`plotSexRatio()` shows the male/female signal ratio of each replicate, one row per reported sex, with the thresholds as dashed lines and the female, ambiguous and male zones shaded. Points are colored by predicted sex and the mismatch is labeled. The thresholds used are in `parameters$threshold_note`. For many replicates, `plot_type = "histogram"` draws a histogram instead.
 
-```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
+```{r, fig.height = 3, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexRatio(RNA_results)
 ```
 
-`plotSexSignal()` draws male-associated against female-associated signal, one point per replicate.
+`plotSexSignal()` draws male-associated against female-associated signal, one point per replicate, with the same shaded zones: replicates above the upper dashed line are called male, below the lower one female.
 
-```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
+```{r, fig.height = 5.5, fig.width = 5, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexSignal(RNA_results)
 ```
 
-`plotMarkerGenes()` plots each marker gene, to show which genes drove a call. It takes the RNA object, not the `predictSex()` list. `markers` is optional: if left out, `getSexMarkers(species = species, assay = "RNA")` is used (`species` defaults to `"human"`).
+`plotMarkerGenes()` shows the CPM of each marker gene in each replicate, to show which genes drove a call. It reads the RNA object again, so give it the same `replicate_labels` as `predictSex()`; `results` adds the predicted and reported sex. There is one panel per gene, split by reported sex; points are colored by predicted sex and the mismatch is labeled in every panel. With the `ggh4x` package installed, female marker genes have pink headers and male marker genes blue ones. Markers missing from the data are named below the plot.
 
-```{r, fig.height = 6, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)}
-markers <- getSexMarkers(species = "human", assay = "RNA")
-plotMarkerGenes(
-  sample_data, 
-  markers, 
-  replicate_labels = "replicate",
-  reported_sex = setNames(RNA_results$results$reported_sex, RNA_results$results$replicate),
-  predicted_sex = setNames(RNA_results$results$predicted_sex, RNA_results$results$replicate)
-)
+```{r, fig.height = 6, fig.width = 8, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)}
+plotMarkerGenes(sample_data, results = RNA_results, replicate_labels = "replicate")
 ```
 
-`plot_type = "dotplot"` shows the same data as a beeswarm plot, one point per replicate (needs `ggbeeswarm` and `ggrepel`).
-
-```{r, fig.height = 6, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE) && requireNamespace("ggbeeswarm", quietly = TRUE) && requireNamespace("ggrepel", quietly = TRUE)}
-plotMarkerGenes(
-  sample_data, 
-  markers, 
-  replicate_labels = "replicate",
-  reported_sex = setNames(RNA_results$results$reported_sex, RNA_results$results$replicate),
-  predicted_sex = setNames(RNA_results$results$predicted_sex, RNA_results$results$replicate),
-  plot_type = "dotplot"
-)
-```
+For many replicates, `plot_type = "histogram"` gives one panel per gene instead. Points that overlap are spread out with the `ggbeeswarm` package and mismatches are labeled with `ggrepel`, when they are installed.
 
 ------
 
@@ -211,11 +193,11 @@ predictSex(
 
 ## Plot results
 
-```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
+```{r, fig.height = 3, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexRatio(ATAC_results)
 ```
 
-```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
+```{r, fig.height = 5.5, fig.width = 5, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexSignal(ATAC_results)
 ```
 
@@ -254,11 +236,11 @@ WGS_results$results
 
 ## Plot results
 
-```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
+```{r, fig.height = 3, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexRatio(WGS_results)
 ```
 
-```{r, fig.height = 4, eval = requireNamespace("ggplot2", quietly = TRUE)}
+```{r, fig.height = 5.5, fig.width = 5, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexSignal(WGS_results)
 ```
 

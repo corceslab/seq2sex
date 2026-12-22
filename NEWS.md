@@ -113,6 +113,25 @@ fixes, clearer messages and faster ATAC summaries. Some results can change; thes
 * A warning when `use_layer` is given for input that is not a Seurat object.
 * Cells (columns) with a missing (`NA`) replicate label are left out, with a message.
 
+## Plots
+
+* `plotMarkerGenes()` takes the `predictSex()` result (`results = `), so the predicted and reported sex no longer
+  have to be passed by hand. The default is now a dot plot: one panel per gene (female markers first, up to 5 per row), each with
+  its own CPM axis, points split by reported sex and colored by predicted sex, and mismatches labeled. With the
+  `ggh4x` package, each gene's header is colored by its class (pink female, blue male). It works without
+  `ggbeeswarm`, `ggrepel` and `ggh4x` (points jittered, no labels, plain headers). Markers missing from the data are
+  named in the caption. The CPM axis is log10(CPM + 1). `log_transform` is renamed
+  `log_scale`. An unnamed `predicted_sex` or `reported_sex` must have one value per replicate.
+* `plotSexRatio()` is now by default a dot plot: one point per replicate along log10(ratio), one row per reported
+  sex, colored by predicted sex, with mismatches labeled. `plot_type = "histogram"` keeps the histogram for many
+  replicates. Both shade the female, ambiguous and male zones; the subtitle lists mismatches only (the thresholds are
+  in `parameters$threshold_note`). Without a reported sex, the replicates sit in one row labeled "Unknown".
+* `plotSexSignal()` plots log10(signal + pseudocount) on both axes in a square window, centered so that the
+  thresholds sit symmetrically about the diagonal; shades the male, ambiguous and female zones between the threshold
+  lines; and labels mismatches on the plot. Like `plotSexRatio()`, its subtitle lists mismatches only.
+* Replicates that cannot be shown on a log scale are left out of the plot data (and listed in the subtitle).
+* The plot legend has no border, and facet strips have a light grey background.
+
 ## Fixes
 
 * Manual `male_threshold` / `female_threshold` with a single marker class now keep the depth check for calls that
@@ -149,6 +168,11 @@ fixes, clearer messages and faster ATAC summaries. Some results can change; thes
 * Fragment files are read in one pipeline per file.
 
 ## Documentation
+
+* New example RNA data (`sample_data`): 12 donors (6 female, 6 male), 50 nuclei each, from human dorsal striatum
+  (Phan et al. 2024, Nat Commun). It keeps the 10 marker genes and one `other-genes` feature holding the rest of each
+  cell's counts, so CPM values match the full data (the previous example kept only the marker genes, which inflated
+  CPM). The script that made it is in `data-raw/`.
 
 * Examples for the main functions, a dependencies section in the vignette, and links to the issue tracker.
 

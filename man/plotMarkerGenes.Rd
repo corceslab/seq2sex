@@ -2,19 +2,20 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{plotMarkerGenes}
 \alias{plotMarkerGenes}
-\title{Plot per-marker-gene CPM distributions}
+\title{Plot the CPM of each marker gene per replicate (RNA)}
 \usage{
 plotMarkerGenes(
   object,
   markers = NULL,
+  results = NULL,
   species = NULL,
   replicate_labels = NULL,
   use_assay = NULL,
   use_layer = NULL,
   reported_sex = NULL,
   predicted_sex = NULL,
-  plot_type = c("histogram", "dotplot"),
-  log_transform = TRUE,
+  plot_type = c("dotplot", "histogram"),
+  log_scale = TRUE,
   bins = 30,
   title = NULL,
   subtitle = NULL,
@@ -31,9 +32,14 @@ the path to a count file or Cell Ranger output.}
 If \code{NULL} (default), the shipped RNA markers for \code{species} are used;
 give \code{markers} for a custom marker set.}
 
+\item{results}{optional: the list returned by \code{predictSex()} for the same
+\code{object} and \code{replicate_labels}. The predicted and reported sex of each
+replicate are taken from it (matched by replicate name), and so is the
+species when \code{markers} and \code{species} are not given.}
+
 \item{species}{used only when \code{markers} is \code{NULL}: the species whose
-shipped RNA markers to use (see \code{predictSex()}). Default \code{NULL} means
-\code{"human"}.}
+shipped RNA markers to use (see \code{predictSex()}). Default \code{NULL}: the
+species of \code{results}, otherwise \code{"human"}.}
 
 \item{replicate_labels}{which replicate each column belongs to, as for
 \code{extractRNA()}: a metadata column name, or a vector of length
@@ -51,23 +57,25 @@ counts from. Default \code{NULL} uses \code{"counts"}. Counts split over several
 layers (\code{counts.1}, \code{counts.2}, ..., e.g. after \code{split()}) are read
 together.}
 
-\item{reported_sex, predicted_sex}{optional vectors with one value per
-replicate. A named vector is matched by replicate; an unnamed one is
-taken in the sorted order of the replicate labels. \code{reported_sex} can
-also be a metadata column name or a vector with one value per cell,
-reduced to one value per replicate as in \code{predictSex()}. It is read by
-its first letter, ignoring case (\code{"mixed"} is recognized as for
-\code{predictSex()}); \code{predicted_sex} is used as given.}
+\item{reported_sex, predicted_sex}{optional, instead of \code{results}: one
+value per replicate, as a vector named by replicate (or, unnamed, one
+value per replicate in the sorted order of the replicate names).
+\code{reported_sex} can also be a metadata column name or a vector with one
+value per cell, reduced to one value per replicate as in \code{predictSex()};
+it is read by its first letter, ignoring case. Values given here replace
+those from \code{results}.}
 
-\item{plot_type}{\code{"histogram"} (default) or \code{"dotplot"} (one point per
-replicate; needs \code{ggbeeswarm}, and \code{ggrepel} to label mismatches).}
+\item{plot_type}{\code{"dotplot"} (default; one point per replicate) or
+\code{"histogram"} (one panel per gene; for many replicates). The dot plot
+spreads overlapping points with the \code{ggbeeswarm} package when it is
+installed, and labels mismatches with \code{ggrepel} when it is installed.}
 
-\item{log_transform}{plot \code{log1p(cpm)} (default) or CPM.}
+\item{log_scale}{plot \code{log10(CPM + 1)} (default) or CPM.}
 
 \item{bins}{number of histogram bins (histogram only).}
 
-\item{title, subtitle}{optional. If \code{subtitle} is \code{NULL} and both
-\code{reported_sex} and \code{predicted_sex} are given, it lists the mismatches.}
+\item{title, subtitle}{optional. The default subtitle lists the
+mismatches.}
 
 \item{verbose}{logical; print progress messages. Default \code{TRUE}.}
 }
@@ -75,16 +83,20 @@ replicate; needs \code{ggbeeswarm}, and \code{ggrepel} to label mismatches).}
 a \code{ggplot2} object.
 }
 \description{
-Plots the CPM of each marker gene across replicates, one panel per gene,
-as a histogram or a dot plot. Colored by predicted sex, by reported sex,
-or (when both are given) by their combination, with mismatches listed in
-the subtitle and, in the dot plot, labeled on the plot.
+Shows the CPM of every marker gene in every replicate, one panel per
+gene, to show which genes drove a call. By default a dot plot: one point
+per replicate, split by reported sex and colored by predicted sex, with
+mismatches (predicted sex different from reported sex) highlighted and
+labeled. With the \code{ggh4x} package installed, each gene's panel header is
+colored by its class (female or male marker).
 }
 \examples{
 data(sample_data)
+res <- predictSex(sample_data, modality = "RNA", species = "human",
+                  replicate_labels = "replicate", reported_sex = "reported_sex",
+                  verbose = FALSE)
 if (requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)) {
-  plotMarkerGenes(sample_data, species = "human", replicate_labels = "replicate",
-                  reported_sex = "reported_sex", verbose = FALSE)
+  plotMarkerGenes(sample_data, results = res, replicate_labels = "replicate", verbose = FALSE)
 }
 
 }

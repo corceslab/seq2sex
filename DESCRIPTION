@@ -35,10 +35,11 @@ Suggests:
     IRanges,
     S4Vectors,
     pbmcapply,
-    ggplot2,
+    ggplot2 (>= 3.5.0),
     tidyr,
     ggbeeswarm,
     ggrepel,
+    ggh4x,
     knitr,
     rmarkdown,
     testthat (>= 3.0.0)

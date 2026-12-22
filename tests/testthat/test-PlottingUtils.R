@@ -247,153 +247,9 @@ test_that(".mismatchSubtitleLines returns NULL when nothing is flagged", {
   expect_null(seq2sex:::.mismatchSubtitleLines(df))
 })
 
-test_that(".mismatchSubtitleLines formats one line per flagged replicate", {
-  df <- data.frame(
-    replicate = c("a", "b", "c"),
-    reported_sex = c("F", "M", "F"),
-    predicted_sex = c("M", "M", "F"),
-    mismatch = c(TRUE, FALSE, FALSE)
-  )
-
-  lines <- seq2sex:::.mismatchSubtitleLines(df)
-
-  expect_equal(lines, "a: F (reported), M (predicted)")
-})
-
-test_that(".mismatchSubtitleLines returns one line per replicate when multiple are flagged", {
-  df <- data.frame(
-    replicate = c("a", "b", "c"),
-    reported_sex = c("F", "M", "F"),
-    predicted_sex = c("M", "F", "F"),
-    mismatch = c(TRUE, TRUE, FALSE)
-  )
-
-  lines <- seq2sex:::.mismatchSubtitleLines(df)
-
-  expect_equal(lines, c("a: F (reported), M (predicted)", "b: M (reported), F (predicted)"))
-})
-
-test_that(".mismatchSubtitleLines still lists individually at exactly the summarize threshold", {
-  # summarize_threshold defaults to 10 -- exactly 10 flagged rows should
-  # NOT trigger summarizing (only strictly more than 10 should)
-  df <- data.frame(
-    replicate = paste0("r", 1:10),
-    reported_sex = rep("F", 10),
-    predicted_sex = rep("M", 10),
-    mismatch = rep(TRUE, 10)
-  )
-
-  lines <- seq2sex:::.mismatchSubtitleLines(df)
-
-  expect_length(lines, 10)
-  expect_true(all(grepl("^r[0-9]+: F \\(reported\\), M \\(predicted\\)$", lines)))
-})
-
-test_that(".mismatchSubtitleLines summarizes by (reported, predicted) combination past the threshold", {
-  df <- data.frame(
-    replicate = paste0("r", 1:11),
-    reported_sex = rep("F", 11),
-    predicted_sex = rep("M", 11),
-    mismatch = rep(TRUE, 11)
-  )
-
-  lines <- seq2sex:::.mismatchSubtitleLines(df)
-
-  expect_equal(lines, "11 replicates: F (reported), M (predicted)")
-})
-
-test_that(".mismatchSubtitleLines summarizes multiple combinations, sorted by count descending", {
-  # 8 F-reported-as-M, 3 M-reported-as-F, 1 M-reported-as-ambiguous --
-  # 12 total, past the threshold. The most common combination should
-  # come first.
-  df <- data.frame(
-    replicate = paste0("r", 1:12),
-    reported_sex = c(rep("F", 8), rep("M", 3), "M"),
-    predicted_sex = c(rep("M", 8), rep("F", 3), "ambiguous"),
-    mismatch = rep(TRUE, 12)
-  )
-
-  lines <- seq2sex:::.mismatchSubtitleLines(df)
-
-  expect_equal(lines, c(
-    "8 replicates: F (reported), M (predicted)",
-    "3 replicates: M (reported), F (predicted)",
-    "1 replicates: M (reported), ambiguous (predicted)"
-  ))
-})
-
-test_that(".mismatchSubtitleLines's summarize_threshold is adjustable", {
-  df <- data.frame(
-    replicate = paste0("r", 1:5),
-    reported_sex = rep("F", 5),
-    predicted_sex = rep("M", 5),
-    mismatch = rep(TRUE, 5)
-  )
-
-  lines <- seq2sex:::.mismatchSubtitleLines(df, summarize_threshold = 3)
-
-  expect_equal(lines, "5 replicates: F (reported), M (predicted)")
-})
-
 # ---------------------------------------------------------------------------
 # plotMarkerGenes
 # ---------------------------------------------------------------------------
-
-test_that("plotMarkerGenes resolves markers internally via getSexMarkers() when left NULL, with no warning", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-
-  counts <- makeTestCounts()
-  captured_args <- NULL
-  testthat::local_mocked_bindings(
-    getSexMarkers = function(...) {
-      captured_args <<- list(...)
-      makeTestMarkers()
-    },
-    .package = "seq2sex"
-  )
-
-  p <- expect_warning(
-    plotMarkerGenes(object = counts, replicate_labels = colnames(counts), verbose = FALSE),
-    regexp = NA
-  )
-
-  expect_equal(captured_args$species, "human")
-  expect_equal(captured_args$assay, "RNA")
-  expect_s3_class(p, "ggplot")
-})
-
-test_that("plotMarkerGenes warns when species is supplied alongside an explicit markers", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-
-  expect_warning(
-    plotMarkerGenes(object = counts, markers = markers, species = "human",
-                    replicate_labels = colnames(counts), verbose = FALSE),
-    "species"
-  )
-})
-
-test_that("plotMarkerGenes returns a ggplot with no coloring when neither sex is supplied", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers, replicate_labels = colnames(counts))
-
-  expect_s3_class(p, "ggplot")
-  expect_false("reported_sex" %in% names(p$data))
-  expect_false("predicted_sex" %in% names(p$data))
-  expect_true(all(is.na(p$data$plot_category)))
-  # NA, not FALSE -- there's no reported_sex at all to compare against,
-  # same as predictSex()'s own sex_mismatch column in that situation
-  expect_true(all(is.na(p$data$mismatch)))
-})
 
 test_that("plotMarkerGenes colors by reported_sex alone when predicted_sex is absent", {
   testthat::skip_if_not_installed("ggplot2")
@@ -431,45 +287,6 @@ test_that("plotMarkerGenes normalizes lenient reported_sex spellings (male/femal
                         replicate_labels = colnames(counts), reported_sex = reported)
 
   expect_setequal(unique(p$data$reported_sex), c("M", "F"))
-})
-
-test_that("plotMarkerGenes respects log_transform = FALSE", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
-                        replicate_labels = colnames(counts), log_transform = FALSE)
-
-  # plot_value should equal raw cpm, not log1p(cpm), when log_transform = FALSE
-  expect_equal(p$data$plot_value, p$data$cpm)
-})
-
-test_that("plotMarkerGenes computes plot_category and lists a genuine mismatch in the subtitle", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-  # Predicted M, M, F, F (helper-test-data.R); s2 is reported F, giving one
-  # mismatch
-  reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
-  predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
-
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
-                        replicate_labels = colnames(counts),
-                        reported_sex = reported, predicted_sex = predicted)
-
-  expect_setequal(p$data$plot_category[p$data$replicate == "s2"], "mismatch")
-  expect_setequal(p$data$plot_category[p$data$replicate == "s1"], "M")
-  expect_true(all(p$data$mismatch[p$data$replicate == "s2"]))
-  expect_false(any(p$data$mismatch[p$data$replicate != "s2"]))
-
-  # No in-plot label or outline anymore -- just the histogram itself
-  expect_length(p$layers, 1)
-  expect_equal(p$labels$subtitle, "Mismatches:\ns2: F (reported), M (predicted)")
 })
 
 test_that("plotMarkerGenes subtitle is unset when nothing mismatches", {
@@ -543,19 +360,6 @@ test_that("plotMarkerGenes fill label is 'Predicted sex' when only predicted_sex
   expect_equal(p$labels$fill, "Predicted sex")
 })
 
-test_that("plotMarkerGenes fill label is 'Predicted sex' when neither sex is supplied", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
-                        replicate_labels = colnames(counts))
-
-  expect_equal(p$labels$fill, "Predicted sex")
-})
-
 test_that("plotMarkerGenes dotplot fill label is 'Reported sex' when only reported_sex is supplied", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
@@ -604,109 +408,6 @@ test_that("plotMarkerGenes errors on an invalid plot_type", {
 # ---------------------------------------------------------------------------
 # plotMarkerGenes, plot_type = "dotplot"
 # ---------------------------------------------------------------------------
-
-test_that("plotMarkerGenes dotplot returns a ggplot", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-  testthat::skip_if_not_installed("ggbeeswarm")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
-                        replicate_labels = colnames(counts), plot_type = "dotplot")
-
-  expect_s3_class(p, "ggplot")
-  expect_length(p$layers, 1)
-})
-
-test_that("plotMarkerGenes dotplot groups by 'All replicates' when reported_sex is absent", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-  testthat::skip_if_not_installed("ggbeeswarm")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
-                        replicate_labels = colnames(counts), plot_type = "dotplot")
-
-  expect_true(all(p$data$x_group == "All replicates"))
-})
-
-test_that("plotMarkerGenes dotplot groups by reported_sex on the x-axis when supplied", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-  testthat::skip_if_not_installed("ggbeeswarm")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-  reported <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
-
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
-                        replicate_labels = colnames(counts), reported_sex = reported,
-                        plot_type = "dotplot")
-
-  expect_true("reported_sex" %in% names(p$data))
-  expect_setequal(unique(p$data$x_group), c("M", "F"))
-})
-
-test_that("plotMarkerGenes dotplot adds a ggrepel label layer and the same subtitle for a genuine mismatch", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-  testthat::skip_if_not_installed("ggbeeswarm")
-  testthat::skip_if_not_installed("ggrepel")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-  reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
-  predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
-
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
-                        replicate_labels = colnames(counts),
-                        reported_sex = reported, predicted_sex = predicted,
-                        plot_type = "dotplot")
-
-  # Base beeswarm layer + one ggrepel text layer -- labeling on the plot
-  # itself is unchanged in dotplot mode
-  expect_length(p$layers, 2)
-  # Non-flagged replicates get a blank label, not omitted rows -- so the
-  # beeswarm jitter (computed from every row) matches between layers
-  flagged_label <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$replicate == "s2"]
-  expect_true(all(flagged_label == "s2"))
-  blank_labels <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$replicate != "s2"]
-  expect_true(all(blank_labels == ""))
-  # Dotplot also gets the same auto-generated subtitle as histogram mode
-  expect_equal(p$labels$subtitle, "Mismatches:\ns2: F (reported), M (predicted)")
-})
-
-test_that("plotMarkerGenes dotplot labels and subtitles an ambiguous/insufficient_evidence call, while keeping its own color", {
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if_not_installed("tidyr")
-  testthat::skip_if_not_installed("ggbeeswarm")
-  testthat::skip_if_not_installed("ggrepel")
-
-  counts <- makeTestCounts()
-  markers <- makeTestMarkers()
-  # s2 is ambiguous with a known reported sex -- flagged as a mismatch for
-  # subtitle/labeling purposes, but keeps its own "ambiguous" color rather
-  # than being lumped into the "mismatch" category on the plot itself.
-  reported  <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
-  predicted <- c(s1 = "M", s2 = "ambiguous", s3 = "F", s4 = "F")
-
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
-                        replicate_labels = colnames(counts),
-                        reported_sex = reported, predicted_sex = predicted,
-                        plot_type = "dotplot")
-
-  expect_setequal(p$data$plot_category[p$data$replicate == "s2"], "ambiguous")
-  expect_true(all(p$data$mismatch[p$data$replicate == "s2"]))
-
-  flagged_label <- p$layers[[2]]$data$mismatch_label[p$layers[[2]]$data$replicate == "s2"]
-  expect_true(all(flagged_label == "s2"))
-
-  expect_equal(p$labels$subtitle, "Mismatches:\ns2: M (reported), ambiguous (predicted)")
-})
 
 test_that("plotMarkerGenes dotplot adds no ggrepel layer when nothing mismatches", {
   testthat::skip_if_not_installed("ggplot2")
@@ -770,7 +471,7 @@ test_that("plotSexRatio respects log_scale = FALSE", {
 
   p <- plotSexRatio(results, log_scale = FALSE)
 
-  expect_equal(p$data$plot_value, results$ratio)
+  expect_setequal(p$data$plot_value, results$ratio)
 })
 
 test_that("plotSexRatio errors clearly when required columns are missing", {
@@ -793,7 +494,7 @@ test_that("plotSexRatio colors by the combined category when reported_sex is pre
 
   p <- plotSexRatio(results)
 
-  expect_equal(p$data$plot_category, c("mismatch", "F", "ambiguous"))
+  expect_setequal(p$data$plot_category, c("mismatch", "F", "ambiguous"))
   expect_equal(p$labels$fill, "Predicted sex")
 })
 
@@ -805,7 +506,7 @@ test_that("plotSexRatio normalizes lenient reported_sex spellings (male/female) 
 
   p <- plotSexRatio(results)
 
-  expect_equal(p$data$plot_category, c("M", "F"))
+  expect_setequal(p$data$plot_category, c("M", "F"))
 })
 
 test_that("plotSexRatio falls back to coloring by predicted sex when reported_sex is absent", {
@@ -815,52 +516,8 @@ test_that("plotSexRatio falls back to coloring by predicted sex when reported_se
 
   p <- plotSexRatio(results)
 
-  expect_equal(p$data$plot_category, results$predicted_sex)
+  expect_setequal(p$data$plot_category, results$predicted_sex)
   expect_equal(p$labels$fill, "Predicted sex")
-})
-
-test_that("plotSexRatio lists a genuine mismatch in the subtitle, derived directly from predicted_sex vs reported_sex", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
-  results$replicate <- c("a", "b", "c")
-  # Predicted M, F, ambiguous; the first replicate's reported sex is flipped.
-  # The ambiguous third replicate is a mismatch too (reported "M"). Computed
-  # from predicted_sex/reported_sex, without a sex_mismatch column.
-  results$reported_sex <- c("F", "F", "M")
-
-  p <- plotSexRatio(results)
-
-  expect_s3_class(p, "ggplot")
-  # No in-plot label or outline -- always just the histogram + dashed
-  # threshold vlines, regardless of whether anything mismatches
-  expect_length(p$layers, 2)
-  expect_equal(p$labels$subtitle,
-               "Dashed lines show classification thresholds\nMismatches:\na: F (reported), M (predicted)\nc: M (reported), ambiguous (predicted)")
-})
-
-test_that("plotSexRatio's subtitle has no mismatch lines when reported_sex is absent", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-
-  p <- plotSexRatio(results)
-
-  expect_length(p$layers, 2)
-  expect_equal(p$labels$subtitle, "Dashed lines show classification thresholds")
-})
-
-test_that("plotSexRatio's subtitle has no mismatch lines when nothing mismatches", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-  results$replicate <- c("a", "b")
-  results$reported_sex <- results$predicted_sex
-
-  p <- plotSexRatio(results)
-
-  expect_length(p$layers, 2)
-  expect_equal(p$labels$subtitle, "Dashed lines show classification thresholds")
 })
 
 test_that("plotSexRatio respects an explicit subtitle override, skipping auto-generation", {
@@ -904,20 +561,6 @@ test_that("plotSexSignal respects log_scale = FALSE", {
                    paste(results$female_signal, results$male_signal))
 })
 
-test_that("plotSexSignal log-scales both axes by default", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-
-  p <- plotSexSignal(results)
-
-  # See note above -- compare (x, y) pairs as a set, not positionally.
-  # +1 is the default pseudocount (classifySex() output has no
-  # parameters$pseudocount to pull from, so it falls back to the default)
-  expect_setequal(paste(p$data$plot_x, p$data$plot_y),
-                   paste(log10(results$female_signal + 1), log10(results$male_signal + 1)))
-})
-
 test_that("plotSexSignal errors clearly when required columns are missing", {
   testthat::skip_if_not_installed("ggplot2")
 
@@ -956,70 +599,6 @@ test_that("plotSexSignal falls back to coloring by predicted sex when reported_s
   # not left in the original row order
   expect_equal(p$data$plot_category, c("F", "M"))
   expect_equal(p$labels$fill, "Predicted sex")
-})
-
-test_that("plotSexSignal lists a genuine mismatch in the subtitle", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results <- classifySex(male_signal = c(500, 1, 30), female_signal = c(10, 500, 30))
-  results$replicate <- c("a", "b", "c")
-  # Predicted here is M, F, ambiguous -- the third replicate's ambiguous call
-  # is also a mismatch, since its reported sex ("M") is known.
-  results$reported_sex <- c("F", "F", "M")
-
-  p <- plotSexSignal(results)
-
-  expect_equal(p$labels$subtitle,
-               "Dashed lines show classification thresholds\nMismatches:\na: F (reported), M (predicted)\nc: M (reported), ambiguous (predicted)")
-})
-
-test_that("plotSexSignal's subtitle has no mismatch lines when nothing mismatches", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-  results$replicate <- c("a", "b")
-  results$reported_sex <- results$predicted_sex
-
-  p <- plotSexSignal(results)
-
-  expect_equal(p$labels$subtitle, "Dashed lines show classification thresholds")
-})
-
-test_that("plotSexSignal draws threshold lines with slope 1 on the log scale", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-
-  p <- plotSexSignal(results, male_threshold = 1, female_threshold = 0.1)
-
-  geom_classes <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
-  abline_layer <- p$layers[[which(geom_classes == "GeomAbline")]]
-  expect_equal(unique(abline_layer$data$slope), 1)
-  expect_equal(sort(abline_layer$data$intercept), sort(log10(c(1, 0.1))))
-})
-
-test_that("plotSexSignal draws threshold lines with slope = threshold on the raw scale", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-
-  # (male + pc) / (female + pc) = t is male = t * female + pc * (t - 1)
-  p <- plotSexSignal(results, male_threshold = 1, female_threshold = 0.1, log_scale = FALSE)
-  geom_classes <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
-  abline_layer <- p$layers[[which(geom_classes == "GeomAbline")]]
-  expect_equal(abline_layer$data$slope, c(1, 0.1))
-  expect_equal(abline_layer$data$intercept, c(0, -0.9))
-
-  p0 <- plotSexSignal(results, male_threshold = 1, female_threshold = 0.1, pseudocount = 0, log_scale = FALSE)
-  abline0 <- p0$layers[[which(geom_classes == "GeomAbline")]]
-  expect_equal(abline0$data$intercept, c(0, 0))
-
-  # a point exactly on the female threshold line is on it in both scales
-  p5 <- plotSexSignal(results, male_threshold = 2, female_threshold = 0.5, pseudocount = 5, log_scale = FALSE)
-  l5 <- p5$layers[[which(geom_classes == "GeomAbline")]]$data
-  female <- 100
-  male <- l5$slope[2] * female + l5$intercept[2]
-  expect_equal((male + 5) / (female + 5), 0.5)
 })
 
 test_that("plotSexSignal respects an explicit subtitle override, skipping auto-generation", {
@@ -1088,45 +667,6 @@ test_that(".resolvePredictSexInput lets an explicit threshold override a predict
 # plotSexRatio/plotSexSignal accepting predictSex()'s list output directly
 # ---------------------------------------------------------------------------
 
-test_that("plotSexRatio pulls thresholds from a predictSex()-shaped list's parameters", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results_df <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-  output <- list(results = results_df, parameters = list(male_threshold = 0.5, female_threshold = 0.3))
-
-  p <- plotSexRatio(output)
-
-  # Dashed threshold vlines should use 0.5/0.3 from parameters, not
-  # plotSexRatio()'s own 1/0.1 fallback defaults
-  vline_layer <- p$layers[[which(vapply(p$layers, function(l) class(l$geom)[1], character(1)) == "GeomVline")]]
-  expect_equal(sort(vline_layer$data$xintercept), sort(log10(c(0.5, 0.3))))
-})
-
-test_that("plotSexRatio lets an explicit threshold override a predictSex()-shaped list's parameters", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results_df <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-  output <- list(results = results_df, parameters = list(male_threshold = 0.5, female_threshold = 0.3))
-
-  p <- plotSexRatio(output, male_threshold = 2)
-
-  vline_layer <- p$layers[[which(vapply(p$layers, function(l) class(l$geom)[1], character(1)) == "GeomVline")]]
-  expect_equal(sort(vline_layer$data$xintercept), sort(log10(c(2, 0.3))))
-})
-
-test_that("plotSexSignal pulls thresholds from a predictSex()-shaped list's parameters", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results_df <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
-  output <- list(results = results_df, parameters = list(male_threshold = 0.5, female_threshold = 0.3))
-
-  p <- plotSexSignal(output)
-
-  geom_classes <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
-  abline_layer <- p$layers[[which(geom_classes == "GeomAbline")]]
-  expect_equal(sort(abline_layer$data$intercept), sort(log10(c(0.5, 0.3))))
-})
-
 test_that("plotSexSignal keeps a zero-signal replicate visible instead of dropping it via log10(0) = -Inf", {
   testthat::skip_if_not_installed("ggplot2")
 
@@ -1140,19 +680,6 @@ test_that("plotSexSignal keeps a zero-signal replicate visible instead of droppi
   expect_true(all(is.finite(p$data$plot_y)))
   expect_equal(nrow(p$data), 2)
 })
-
-test_that("plotSexSignal pulls pseudocount from a predictSex()-shaped list's parameters", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  results_df <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500), pseudocount = 5)
-  output <- list(results = results_df, parameters = list(pseudocount = 5))
-
-  p <- plotSexSignal(output)
-
-  expect_setequal(paste(p$data$plot_x, p$data$plot_y),
-                   paste(log10(results_df$female_signal + 5), log10(results_df$male_signal + 5)))
-})
-
 
 # ---------------------------------------------------------------------------
 # getMarkerCPM -- a marker class entirely absent from the object
@@ -1181,8 +708,8 @@ test_that("getMarkerCPM works, without error or warning, when a whole marker cla
 # ---------------------------------------------------------------------------
 #
 # With the WGS pseudocount of 0, zero chrX signal gives an infinite ratio and
-# zero chrY signal a log ratio of -Inf. ggplot2 drops non-finite values, so
-# these replicates stay in p$data and are listed in the subtitle as
+# zero chrY signal a ratio of 0, which a log scale cannot show. These
+# replicates are left out of the plot data and listed in the subtitle as
 # "<replicate>: <predicted_sex> (not plotted)".
 
 wgs_zero_results <- function() {
@@ -1228,46 +755,6 @@ test_that(".notPlottedSubtitleLines summarizes by call past the threshold, and w
                "2 replicates: insufficient_evidence (not plotted)")
 })
 
-test_that("plotSexRatio lists non-plottable WGS replicates in the subtitle and keeps them in p$data", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  p <- plotSexRatio(wgs_zero_results())
-
-  expect_equal(nrow(p$data), 4)
-  expect_equal(p$labels$subtitle,
-               paste("Dashed lines show classification thresholds",
-                     "c: insufficient_evidence (not plotted)",
-                     "d: F (not plotted)", sep = "\n"))
-})
-
-test_that("plotSexSignal lists non-plottable WGS replicates in the subtitle and keeps them in p$data", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  p <- plotSexSignal(wgs_zero_results())
-
-  expect_equal(nrow(p$data), 4)
-  expect_equal(p$labels$subtitle,
-               paste("Dashed lines show classification thresholds",
-                     "c: insufficient_evidence (not plotted)",
-                     "d: F (not plotted)", sep = "\n"))
-})
-
-test_that("the not-plotted lines follow the mismatch block in the subtitle", {
-  testthat::skip_if_not_installed("ggplot2")
-
-  output <- wgs_zero_results()
-  output$results$reported_sex <- c("M", "F", "M", "M")  # d: F vs reported M (c: insufficient_evidence is not a mismatch)
-
-  p <- plotSexRatio(output)
-
-  expect_equal(p$labels$subtitle,
-               paste("Dashed lines show classification thresholds",
-                     "Mismatches:",
-                     "d: M (reported), F (predicted)",
-                     "c: insufficient_evidence (not plotted)",
-                     "d: F (not plotted)", sep = "\n"))
-})
-
 test_that("an explicit subtitle suppresses the not-plotted lines too", {
   testthat::skip_if_not_installed("ggplot2")
 
@@ -1275,11 +762,282 @@ test_that("an explicit subtitle suppresses the not-plotted lines too", {
   expect_equal(p$labels$subtitle, "My subtitle")
 })
 
-test_that("plotSexSignal/plotSexRatio add no not-plotted lines when everything is finite (default pseudocount)", {
+
+# ---------------------------------------------------------------------------
+# Mismatch subtitle text
+# ---------------------------------------------------------------------------
+
+mismatch_df <- function(n) {
+  data.frame(replicate = paste0("r", seq_len(n)), reported_sex = "M", predicted_sex = "F", mismatch = TRUE)
+}
+
+test_that(".mismatchSubtitleLines gives one line per replicate, then counts past the threshold", {
+  expect_equal(seq2sex:::.mismatchSubtitleLines(mismatch_df(2)),
+               c("r1: reported M, predicted F", "r2: reported M, predicted F"))
+  expect_length(seq2sex:::.mismatchSubtitleLines(mismatch_df(10)), 10)
+  big <- rbind(mismatch_df(11), data.frame(replicate = "x", reported_sex = "F", predicted_sex = "M", mismatch = TRUE))
+  expect_equal(seq2sex:::.mismatchSubtitleLines(big),
+               c("11 replicates: reported M, predicted F", "1 replicates: reported F, predicted M"))
+  expect_length(seq2sex:::.mismatchSubtitleLines(mismatch_df(5), summarize_threshold = 3), 1)
+})
+
+test_that(".mismatchSubtitle puts up to 3 mismatches on one line", {
+  expect_equal(seq2sex:::.mismatchSubtitle(mismatch_df(1)), "Mismatch: r1 (reported M, predicted F)")
+  expect_equal(seq2sex:::.mismatchSubtitle(mismatch_df(2)),
+               "Mismatches: r1 (reported M, predicted F), r2 (reported M, predicted F)")
+  expect_equal(strsplit(seq2sex:::.mismatchSubtitle(mismatch_df(4)), "\n")[[1]][1], "Mismatches:")
+  expect_null(seq2sex:::.mismatchSubtitle(transform(mismatch_df(2), mismatch = FALSE)))
+})
+
+test_that("log-scale axis labels are plain numbers", {
+  expect_equal(seq2sex:::.plainNumbers(c(0.01, 1, 100, 10000)), c("0.01", "1", "100", "10,000"))
+})
+
+# ---------------------------------------------------------------------------
+# plotMarkerGenes
+# ---------------------------------------------------------------------------
+
+marker_results <- function(counts = makeTestCounts()) {
+  predictSex(counts, modality = "RNA", species = "human", replicate_labels = colnames(counts),
+             female_markers = "geneX1", male_markers = c("geneY1", "geneY2"),
+             reported_sex = c(s1 = "M", s2 = "F", s3 = "F", s4 = "F"),
+             male_threshold = 1, female_threshold = 0.1, verbose = FALSE)
+}
+
+test_that("plotMarkerGenes uses the shipped markers for the species when markers is NULL", {
   testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()
+  captured <- NULL
+  testthat::local_mocked_bindings(getSexMarkers = function(...) { captured <<- list(...); makeTestMarkers() },
+                                  .package = "seq2sex")
+  p <- expect_warning(plotMarkerGenes(counts, replicate_labels = colnames(counts), verbose = FALSE), NA)
+  expect_equal(captured$species, "human")
+  expect_s3_class(p, "ggplot")
+  expect_warning(plotMarkerGenes(counts, markers = makeTestMarkers(), species = "human",
+                                 replicate_labels = colnames(counts), verbose = FALSE), "species")
+})
 
-  results <- classifySex(male_signal = c(500, 5), female_signal = c(5, 0))  # zero female, pseudocount 1
+test_that("plotMarkerGenes takes the calls and reported sex from a predictSex() result", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()
+  res <- marker_results(counts)
+  p <- plotMarkerGenes(counts, results = res, markers = makeTestMarkers(), replicate_labels = colnames(counts),
+                       verbose = FALSE)
+  expect_equal(p$labels$fill, "Predicted sex")
+  expect_equal(p$labels$subtitle, "Mismatch: s2 (reported F, predicted M)")
+  s2 <- p$data[p$data$replicate == "s2", ]
+  expect_true(all(s2$plot_category == "mismatch"))
+})
 
-  expect_equal(plotSexSignal(results)$labels$subtitle, "Dashed lines show classification thresholds")
-  expect_equal(plotSexRatio(results)$labels$subtitle, "Dashed lines show classification thresholds")
+test_that("plotMarkerGenes plots log10(CPM + 1), or CPM", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()
+  p <- plotMarkerGenes(counts, markers = makeTestMarkers(), replicate_labels = colnames(counts), verbose = FALSE)
+  expect_equal(p$data$plot_value, log10(p$data$cpm + 1))
+  expect_equal(p$labels$y, seq2sex:::.LOG10_CPM_LABEL)
+  lin <- plotMarkerGenes(counts, markers = makeTestMarkers(), replicate_labels = colnames(counts),
+                         log_scale = FALSE, verbose = FALSE)
+  expect_equal(lin$data$plot_value, lin$data$cpm)
+  expect_equal(lin$labels$y, "CPM")
+})
+
+test_that("plotMarkerGenes names markers that are not in the data in the caption", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()
+  mk <- rbind(makeTestMarkers(), tibble::tibble(gene = "geneMissing", class = "male"))
+  p <- plotMarkerGenes(counts, markers = mk, replicate_labels = colnames(counts), verbose = FALSE)
+  expect_equal(p$labels$caption, "Not in the data: geneMissing")
+})
+
+test_that("plotMarkerGenes refuses unnamed sex vectors of the wrong length and non-RNA results", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()
+  expect_error(plotMarkerGenes(counts, markers = makeTestMarkers(), replicate_labels = colnames(counts),
+                               predicted_sex = c("M", "F"), verbose = FALSE), "one value per replicate")
+  atac <- list(results = tibble::tibble(replicate = "a"), parameters = list(modality = "ATAC"))
+  expect_error(plotMarkerGenes(counts, results = atac, markers = makeTestMarkers(),
+                               replicate_labels = colnames(counts), verbose = FALSE), "for RNA")
+})
+
+# ---------------------------------------------------------------------------
+# plotSexRatio / plotSexSignal subtitles, scales and data
+# ---------------------------------------------------------------------------
+
+test_that("the ratio and signal plots list mismatches in the subtitle, not the thresholds", {
+  testthat::skip_if_not_installed("ggplot2")
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+  results$replicate <- c("a", "b")
+  out <- list(results = results, parameters = list(male_threshold = 0.5, female_threshold = 0.3,
+                                                   threshold_method = "manual", pseudocount = 1))
+  expect_null(plotSexRatio(out)$labels$subtitle)
+  out$results$reported_sex <- c("F", "F")
+  expect_equal(plotSexRatio(out)$labels$subtitle, "Mismatch: a (reported F, predicted M)")
+  sub <- plotSexSignal(out)$labels$subtitle
+  expect_equal(sub, "Mismatch: a (reported F, predicted M)")
+  expect_null(plotSexSignal(results)$labels$subtitle)
+})
+
+test_that("plotSexRatio draws the thresholds from the parameters, or as given", {
+  testthat::skip_if_not_installed("ggplot2")
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+  out <- list(results = results, parameters = list(male_threshold = 0.5, female_threshold = 0.3))
+  vline <- function(p) p$layers[[which(vapply(p$layers, function(l) class(l$geom)[1], "") == "GeomVline")]]
+  expect_equal(sort(vline(plotSexRatio(out))$data$xintercept), log10(c(0.3, 0.5)))
+  expect_equal(sort(vline(plotSexRatio(out, male_threshold = 2))$data$xintercept), log10(c(0.3, 2)))
+})
+
+test_that("plotSexSignal plots log10(signal + pseudocount), with the pseudocount from the parameters", {
+  testthat::skip_if_not_installed("ggplot2")
+  results <- classifySex(male_signal = c(500, 0), female_signal = c(10, 500), pseudocount = 5)
+  out <- list(results = results, parameters = list(male_threshold = 1, female_threshold = 0.1, pseudocount = 5,
+                                                   modality = "RNA"))
+  p <- plotSexSignal(out)
+  expect_equal(p$data$plot_x[order(p$data$female_signal)], log10(c(15, 505)))
+  expect_equal(p$labels$x, quote(log[10] * "(female-associated signal + 5)"))
+})
+
+test_that("plotSexSignal centers the thresholds on the diagonal of a square window", {
+  testthat::skip_if_not_installed("ggplot2")
+  out <- wgs_zero_results()
+  p <- plotSexSignal(out)
+  expect_equal(p$labels$y, quote(log[10] * "(male-associated signal)"))
+  lims <- p$coordinates$limits
+  expect_equal(diff(lims$x), diff(lims$y))
+  # the line midway between the thresholds runs through the center of the window
+  mid <- (log10(0.5) + log10(0.2)) / 2
+  expect_equal(mean(lims$y) - mean(lims$x), mid)
+  expect_equal(p$coordinates$ratio, 1)
+})
+
+test_that("replicates that cannot be plotted are left out and listed after the mismatches", {
+  testthat::skip_if_not_installed("ggplot2")
+  out <- wgs_zero_results()
+  p <- plotSexRatio(out)
+  expect_equal(sort(p$data$replicate), c("a", "b"))
+  expect_equal(strsplit(p$labels$subtitle, "\n")[[1]],
+               c("c: insufficient_evidence (not plotted)", "d: F (not plotted)"))
+  out$results$reported_sex <- c("M", "F", "M", "M")
+  lines <- strsplit(plotSexSignal(out)$labels$subtitle, "\n")[[1]]
+  expect_equal(lines, c("Mismatch: d (reported M, predicted F)",
+                            "c: insufficient_evidence (not plotted)", "d: F (not plotted)"))
+  # everything finite: no subtitle
+  fine <- classifySex(male_signal = c(500, 5), female_signal = c(5, 0))
+  expect_null(plotSexRatio(fine)$labels$subtitle)
+  expect_null(plotSexSignal(fine)$labels$subtitle)
+})
+
+test_that("plotMarkerGenes has one panel per gene, female markers first, split by reported sex", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()
+  p <- plotMarkerGenes(counts, results = marker_results(counts), markers = makeTestMarkers(),
+                       replicate_labels = colnames(counts), verbose = FALSE)
+  expect_equal(levels(p$data$gene)[1], "geneX1")
+  expect_true(inherits(p$facet, "FacetWrap"))
+  expect_equal(p$labels$x, "Reported sex")
+  expect_setequal(as.character(p$data$x_group), c("F", "M"))
+  # without a reported sex there is one group per panel
+  q <- plotMarkerGenes(counts, markers = makeTestMarkers(), replicate_labels = colnames(counts), verbose = FALSE)
+  expect_equal(levels(q$data$x_group), "Unknown")
+  expect_true(all(is.na(q$data$plot_category)))
+})
+
+test_that("plotMarkerGenes colors each gene's header by its class when ggh4x is installed", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  testthat::skip_if_not_installed("ggh4x")
+  counts <- makeTestCounts()
+  p <- plotMarkerGenes(counts, markers = makeTestMarkers(), replicate_labels = colnames(counts), verbose = FALSE)
+  expect_true(inherits(p$facet, "FacetWrap2"))
+  el <- p$facet$strip$given_elements
+  fills <- vapply(el$background_x, function(e) e$fill, "")
+  # genes in panel order: geneX1 (female), geneY1, geneY2 (male)
+  expect_equal(unname(fills), unname(seq2sexPalette()[c("F", "M", "M")]))
+  expect_equal(el$text_x[[1]]$colour, "white")
+  expect_equal(el$text_x[[1]]$face, "bold.italic")
+})
+
+test_that("plotMarkerGenes labels mismatches in every panel", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  testthat::skip_if_not_installed("ggrepel")
+  counts <- makeTestCounts()
+  p <- plotMarkerGenes(counts, results = marker_results(counts), markers = makeTestMarkers(),
+                       replicate_labels = colnames(counts), verbose = FALSE)
+  label_layer <- p$layers[[which(vapply(p$layers, function(l) class(l$geom)[1], "") == "GeomTextRepel")]]
+  labelled <- label_layer$data[label_layer$data$mismatch_label != "", ]
+  expect_setequal(as.character(labelled$gene), c("geneX1", "geneY1", "geneY2"))
+  expect_true(all(labelled$replicate == "s2"))
+})
+
+test_that("plotMarkerGenes histogram has one panel per gene and counts replicates", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("tidyr")
+  counts <- makeTestCounts()
+  p <- plotMarkerGenes(counts, results = marker_results(counts), markers = makeTestMarkers(),
+                       replicate_labels = colnames(counts), plot_type = "histogram", verbose = FALSE)
+  expect_true(inherits(p$facet, "FacetWrap"))
+  expect_equal(p$labels$y, "Number of replicates")
+  expect_equal(p$labels$x, seq2sex:::.LOG10_CPM_LABEL)
+})
+
+
+test_that("plotSexRatio dot plot has one row per reported sex and labels mismatches", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("ggrepel")
+  results <- classifySex(male_signal = c(500, 1, 300), female_signal = c(10, 500, 1))
+  results$replicate <- c("a", "b", "c")
+  results$reported_sex <- c("M", "F", "F")
+  p <- plotSexRatio(results)
+  expect_setequal(as.character(p$data$y_group), c("F", "M"))
+  expect_equal(p$labels$y, "Reported sex")
+  expect_equal(p$labels$x, quote(log[10] * "(male / female marker signal)"))
+  label_layer <- p$layers[[which(vapply(p$layers, function(l) class(l$geom)[1], "") == "GeomTextRepel")]]
+  expect_equal(label_layer$data$replicate[label_layer$data$mismatch_label != ""], "c")
+  h <- plotSexRatio(results, plot_type = "histogram")
+  expect_equal(h$labels$y, "Number of replicates")
+  # no reported sex: one row labeled Unknown
+  results$reported_sex <- NULL
+  expect_equal(levels(plotSexRatio(results)$data$y_group), "Unknown")
+})
+
+# The two dashed threshold lines of plotSexSignal(), as data frames (x, y)
+signal_threshold_lines <- function(p) {
+  is_line <- vapply(p$layers, function(l) inherits(l$geom, "GeomLine"), logical(1))
+  lapply(p$layers[is_line], function(l) l$data)
+}
+
+test_that("plotSexSignal draws the thresholds as y = x + log10(t) on the log scale", {
+  testthat::skip_if_not_installed("ggplot2")
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+  out <- list(results = results, parameters = list(male_threshold = 0.5, female_threshold = 0.3))
+  lines <- signal_threshold_lines(plotSexSignal(out))
+  expect_length(lines, 2)
+  expect_equal(unname(sort(vapply(lines, function(d) unique(round(d$y - d$x, 8)), 0))), sort(round(log10(c(0.3, 0.5)), 8)))
+})
+
+test_that("plotSexSignal draws the thresholds as male = t * female + pc * (t - 1) on the linear scale", {
+  testthat::skip_if_not_installed("ggplot2")
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+  lines <- signal_threshold_lines(plotSexSignal(results, male_threshold = 2, female_threshold = 0.5,
+                                                pseudocount = 5, log_scale = FALSE))
+  # every point on a line has ratio t
+  ratios <- vapply(lines, function(d) unique(round((d$y + 5) / (d$x + 5), 8)), 0)
+  expect_equal(unname(sort(ratios)), c(0.5, 2))
+})
+
+test_that("plotSexSignal shades the zones and draws no lines for uncalibrated results", {
+  testthat::skip_if_not_installed("ggplot2")
+  results <- classifySex(male_signal = c(500, 1), female_signal = c(10, 500))
+  p <- plotSexSignal(results)
+  expect_equal(sum(vapply(p$layers, function(l) inherits(l$geom, "GeomRibbon"), logical(1))), 3)
+  out <- list(results = results, parameters = list(male_threshold = NA, female_threshold = NA))
+  q <- plotSexSignal(out)
+  expect_length(signal_threshold_lines(q), 0)
+  expect_match(q$labels$subtitle, "uncalibrated")
 })

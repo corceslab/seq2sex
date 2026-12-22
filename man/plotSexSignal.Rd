@@ -19,33 +19,37 @@ plotSexSignal(
 \code{male_signal}, \code{female_signal} and \code{predicted_sex} columns (e.g.
 \code{classifySex()} output, or \code{predictSex()$results}). With the list, the
 thresholds and pseudocount are taken from its \code{parameters} unless given
-below. A \code{reported_sex} column adds mismatch coloring; with a
-\code{replicate} column too, the subtitle lists the mismatches.}
+below, and the axis titles give the unit of the signal. A \code{reported_sex}
+column adds mismatch coloring; with a \code{replicate} column too, the
+mismatches are listed and labeled.}
 
 \item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},
 taken from \code{results$parameters} when \code{results} is the \code{predictSex()}
 list, otherwise 1 and 0.1.}
 
-\item{pseudocount}{added to both signals before \code{log10()} on the log
-scale, so the axes match the ratio that was classified and a zero
-signal stays on the plot. If \code{NULL}, taken from \code{results$parameters}
-when available, otherwise 1.}
+\item{pseudocount}{added to both signals on the log scale, so that the
+axes show \code{log10(signal + pseudocount)}, match the ratio that was
+classified and keep a zero signal on the plot. If \code{NULL}, taken from \code{results$parameters} when available,
+otherwise 1.}
 
-\item{log_scale}{plot both axes on a \code{log10()} scale (default) or a
-linear scale.}
+\item{log_scale}{plot \code{log10(signal + pseudocount)} on both axes
+(default) or the signal.}
 
-\item{title, subtitle}{optional. The default subtitle lists mismatches and
-any replicate that cannot be plotted (non-finite value on the log scale,
-e.g. zero signal with \code{pseudocount = 0}) as
-\code{"<replicate>: <predicted_sex> (not plotted)"}.}
+\item{title, subtitle}{optional. The default subtitle lists the mismatches
+and any replicate that cannot be plotted (e.g. a zero signal on the log
+scale with \code{pseudocount = 0}). The thresholds used are in
+\code{results$parameters$threshold_note}.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Scatter plot of \code{female_signal} (x) against \code{male_signal} (y), one point
-per replicate, with dashed lines for the two thresholds, for any
-modality. Points are colored as in \code{plotSexRatio()}.
+Scatter plot of female marker signal (x) against male marker signal (y),
+one point per replicate, for any modality. The two thresholds are drawn
+as dashed lines, and the male (above the upper line), ambiguous and female
+(below the lower line) zones are shaded. Points are colored as in
+\code{plotSexRatio()}, and mismatches are labeled (with the \code{ggrepel} package,
+if installed).
 }
 \examples{
 data(sample_data)

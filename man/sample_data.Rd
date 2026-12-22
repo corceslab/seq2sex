@@ -5,27 +5,29 @@
 \alias{sample_data}
 \title{Example RNA data}
 \format{
-A Seurat object with 9 features (the human RNA marker genes
-except EIF1AY) and 1300 cells (13 replicates of 100 cells):
+A Seurat object with 11 features (the 10 human RNA marker genes
+and \code{other-genes}) and 600 cells (12 replicates of 50 cells):
 \describe{
 \item{counts}{raw counts (assay \code{"RNA"}, layer \code{"counts"})}
-\item{meta.data}{columns \code{replicate} (\code{"S1"} to \code{"S13"}) and
-\code{reported_sex} (\code{"Male"} or \code{"Female"})}
+\item{meta.data}{columns \code{replicate} (\code{"S1"} to \code{"S12"}, one per donor)
+and \code{reported_sex} (\code{"Male"} or \code{"Female"})}
 }
 }
 \usage{
 sample_data
 }
 \description{
-A small Seurat object downsampled from human renal cortex
-single-nucleus/single-cell RNA-seq (Acera-Mateos et al. 2025, bioRxiv),
-used in the tutorial.
+A small Seurat object from human dorsal striatum single-nucleus RNA-seq
+(Phan et al. 2024, Nat Commun, \doi{10.1038/s41467-024-45165-7};
+CELLxGENE, CC BY 4.0), used in the tutorial: 50 randomly chosen nuclei
+from each of 12 donors (6 female, 6 male).
 }
 \details{
-Only the marker genes are kept, so each cell's library size is the sum of
-its marker gene counts. CPM values are therefore much higher than they
-would be with every gene, and thresholds set from them are on another
-scale.
+To keep the object small, only the marker genes are kept as features,
+plus one feature, \code{other-genes}, that holds the sum of every other gene's
+counts in each cell. Each cell's total counts, and so the CPM values, are
+therefore the same as in the full data. The script that made it is in the
+package source, in \verb{data-raw/}.
 }
 \examples{
 data(sample_data)

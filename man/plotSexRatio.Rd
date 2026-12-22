@@ -2,12 +2,13 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{plotSexRatio}
 \alias{plotSexRatio}
-\title{Plot the distribution of the male/female signal ratio}
+\title{Plot the male/female signal ratio of each replicate}
 \usage{
 plotSexRatio(
   results,
   male_threshold = NULL,
   female_threshold = NULL,
+  plot_type = c("dotplot", "histogram"),
   log_scale = TRUE,
   bins = 50,
   title = NULL,
@@ -18,31 +19,37 @@ plotSexRatio(
 \item{results}{the list returned by \code{predictSex()}, or a tibble with
 \code{ratio} and \code{predicted_sex} columns (e.g. \code{classifySex()} output, or
 \code{predictSex()$results}). With the list, the thresholds are taken from
-its \code{parameters} unless given below. A \code{reported_sex} column adds
-mismatch coloring; with a \code{replicate} column too, the subtitle lists the
-mismatches.}
+its \code{parameters} unless given below. A \code{reported_sex} column splits the
+replicates by reported sex and adds mismatch coloring; with a
+\code{replicate} column too, mismatches are listed and labeled.}
 
 \item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},
 taken from \code{results$parameters} when \code{results} is the \code{predictSex()}
 list, otherwise 1 and 0.1.}
 
-\item{log_scale}{plot \code{log10(ratio)} (default) or \code{ratio}.}
+\item{plot_type}{\code{"dotplot"} (default; one point per replicate) or
+\code{"histogram"} (for many replicates). The dot plot spreads overlapping
+points with the \code{ggbeeswarm} package and labels mismatches with
+\code{ggrepel}, when they are installed.}
 
-\item{bins}{number of histogram bins.}
+\item{log_scale}{plot \code{log10(ratio)} (default) or the ratio.}
 
-\item{title, subtitle}{optional. The default subtitle lists mismatches and
-any replicate that cannot be plotted (non-finite ratio, e.g. zero female
-signal with \code{pseudocount = 0}) as
-\code{"<replicate>: <predicted_sex> (not plotted)"}.}
+\item{bins}{number of histogram bins (histogram only).}
+
+\item{title, subtitle}{optional. The default subtitle lists the mismatches
+and any replicate that cannot be plotted (e.g. a ratio of 0 on the log
+scale). The thresholds used are in \code{results$parameters$threshold_note}.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Histogram of \code{ratio} with dashed lines at the two thresholds, for any
-modality. Bars are colored by predicted sex, or, if the results have a
-\code{reported_sex} column, by the combination of predicted and reported sex,
-with mismatches listed in the subtitle.
+Shows the ratio of male to female marker signal that each call rests on,
+for any modality. By default a dot plot: one point per replicate along
+the ratio, in one row per reported sex, colored by predicted sex, with
+mismatches (predicted sex different from reported sex) highlighted and
+labeled. The thresholds are drawn as dashed lines and the female,
+ambiguous and male zones are shaded.
 }
 \examples{
 data(sample_data)
