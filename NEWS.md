@@ -1,11 +1,21 @@
 # seq2sex 0.4.1
 
+## "Replicate" is now "sample"
+
+* The unit that gets a sex call (a donor, a library, or any other group of cells or reads) is now called a sample
+  everywhere: in arguments, results, messages, plots and documentation. Code written for 0.4.0 needs these changes:
+  - `replicate_labels` is now `sample_labels` (`predictSex()` and every `extract*()` function).
+  - `min_marker_reads_per_replicate` is now `min_marker_reads_per_sample`.
+  - The `replicate` column of the results is now `sample`.
+* The example data use the same name: `sample_data$sample`, and a `sample` column in the ATAC and WGS example
+  metadata files.
+
 ## RNA default male threshold raised from 1 to 2
 
-* With the default thresholds for the built-in RNA markers, a replicate is now called male when its ratio is above 2
-  (was 1). Replicates with little signal of either sex, such as female samples with low XIST, can reach a ratio just
+* With the default thresholds for the built-in RNA markers, a sample is now called male when its ratio is above 2
+  (was 1). Samples with little signal of either sex, such as female samples with low XIST, can reach a ratio just
   above 1. On public datasets, most male calls with a ratio between 1 and 2 disagreed with the reported sex, while
-  calls above 2 rarely did. These replicates are now `"ambiguous"`. Female calls (ratio 0.1 or below), thresholds
+  calls above 2 rarely did. These samples are now `"ambiguous"`. Female calls (ratio 0.1 or below), thresholds
   detected from the data and thresholds you set yourself are unchanged.
 * `classifySex()` uses the same defaults (2 and 0.1).
 

@@ -7,10 +7,10 @@
 extractATACObject(
   object,
   markers,
-  replicate_labels = NULL,
+  sample_labels = NULL,
   reported_sex = NULL,
   use_assay = NULL,
-  min_marker_reads_per_replicate = 50
+  min_marker_reads_per_sample = 50
 )
 }
 \arguments{
@@ -22,17 +22,17 @@ whose fragment files are attached (\code{Signac::Fragments()}); an
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "ATAC", ...)},
 with columns \code{chrom}, \code{start}, \code{end}, \code{class}.}
 
-\item{replicate_labels}{which replicate each cell belongs to: a cell
+\item{sample_labels}{which sample each cell belongs to: a cell
 metadata column name, or a vector with one value per cell. Default
-\code{NULL}: for Signac, one replicate per fragment file, named after the
-file or its folder; for ArchR, the \code{Sample} column (one replicate per
-Arrow file); for MarchR, one replicate per dataset; for a BPCells
-fragments object, one replicate for all cells. For MarchR, give a column
+\code{NULL}: for Signac, one sample per fragment file, named after the
+file or its folder; for ArchR, the \code{Sample} column (one sample per
+Arrow file); for MarchR, one sample per dataset; for a BPCells
+fragments object, one sample for all cells. For MarchR, give a column
 name; for a BPCells fragments object, a vector with one value per cell in
 the order of \code{BPCells::cellNames()}.}
 
 \item{reported_sex}{optional reported sex: a cell metadata column name or
-a vector with one value per cell, reduced to one value per replicate and
+a vector with one value per cell, reduced to one value per sample and
 returned as a \code{reported_sex} column.}
 
 \item{use_assay}{for Signac: the \code{ChromatinAssay} to read. Default \code{NULL}
@@ -40,11 +40,11 @@ uses the default assay if it is a \code{ChromatinAssay}, otherwise the first
 one. For MarchR: the fragments name (default: the first fragments of
 each dataset).}
 
-\item{min_marker_reads_per_replicate}{as in \code{extractATAC()}: fragments in the marker
+\item{min_marker_reads_per_sample}{as in \code{extractATAC()}: fragments in the marker
 regions needed for a call (default 50).}
 }
 \value{
-a tibble with one row per replicate, with the columns of
+a tibble with one row per sample, with the columns of
 \code{extractATAC()}, including \code{autosomal_reference_counts} (the fragments on
 human chr21 or mouse chr19 from the same cells, for the built-in markers;
 \code{NA} when the fragments have no such chromosome).
@@ -53,7 +53,7 @@ human chr21 or mouse chr19 from the same cells, for the built-in markers;
 Counts fragments in the male and female marker regions for the cells of a
 Signac object (a Seurat object with a \code{ChromatinAssay}), an ArchR or
 MarchR project, or a BPCells fragments object, and returns one pseudobulk
-row per replicate in the same form as \code{extractATAC()}.
+row per sample in the same form as \code{extractATAC()}.
 }
 \details{
 \strong{Signac.} The fragment files must still be at the paths stored in the
@@ -79,11 +79,11 @@ Marker chromosome names (\code{"chrX"}) also match \code{"X"} in the data.
 \examples{
 \dontrun{
 markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
-extractATACObject(signac_object, markers, replicate_labels = "donor")
+extractATACObject(signac_object, markers, sample_labels = "donor")
 extractATACObject(archr_project, markers)
-extractATACObject(marchr_project, markers, replicate_labels = "donor")
+extractATACObject(marchr_project, markers, sample_labels = "donor")
 frags <- BPCells::open_fragments_dir("fragments_dir")
-extractATACObject(frags, markers, replicate_labels = donor_of_each_cell)
+extractATACObject(frags, markers, sample_labels = donor_of_each_cell)
 }
 
 }

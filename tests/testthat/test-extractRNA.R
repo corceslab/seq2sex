@@ -11,10 +11,10 @@ test_that("extractRNA computes correct CPM-based signal from a bulk matrix", {
   markers <- makeTestMarkers()
 
   output <- extractRNA(object = counts, markers = markers,
-                        replicate_labels = colnames(counts))
+                        sample_labels = colnames(counts))
 
   expected <- expectedRNASignal()
-  expect_equal(output$replicate, expected$replicate)
+  expect_equal(output$sample, expected$sample)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
   expect_equal(output$n_male_genes_present, expected$n_male_genes_present)
@@ -27,7 +27,7 @@ test_that("bulk matrix passes evidence gating by default", {
   markers <- makeTestMarkers()
 
   output <- extractRNA(object = counts, markers = markers,
-                        replicate_labels = colnames(counts))
+                        sample_labels = colnames(counts))
 
   expect_equal(output$n_total_genes_present, c(2L, 2L, 1L, 1L))
   expect_true(all(output$evidence_ok))
@@ -35,21 +35,21 @@ test_that("bulk matrix passes evidence gating by default", {
 
 test_that("dataset-wide presence check doesn't error when both classes are present as rows", {
   # This fixture has both Y marker genes and the X marker gene present as
-  # rows (regardless of their expression values, which vary by replicate) --
+  # rows (regardless of their expression values, which vary by sample) --
   # the dataset-wide presence check should pass without error.
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
   expect_error(
-    extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
+    extractRNA(object = counts, markers = markers, sample_labels = colnames(counts)),
     NA
   )
 })
 
 test_that("single-sex dataset (markers present as rows, just not expressed) proceeds normally, with a warning", {
-  # All 4 replicates look female-like: geneY1/geneY2 are rows, but zero in
-  # every replicate. They still count as measured (no single-marker-class rule), and
-  # no replicate is penalised on evidence_ok; a warning says the male class is
+  # All 4 samples look female-like: geneY1/geneY2 are rows, but zero in
+  # every sample. They still count as measured (no single-marker-class rule), and
+  # no sample is penalised on evidence_ok; a warning says the male class is
   # all zero, in case the genes were filtered out rather than unexpressed.
   counts <- matrix(
     c(
@@ -64,7 +64,7 @@ test_that("single-sex dataset (markers present as rows, just not expressed) proc
   markers <- makeTestMarkers()
 
   expect_warning(
-    output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
+    output <- extractRNA(object = counts, markers = markers, sample_labels = colnames(counts)),
     "male-associated marker gene\\(s\\) present \\(geneY1, geneY2\\) have zero counts"
   )
 
@@ -75,7 +75,7 @@ test_that("single-sex dataset (markers present as rows, just not expressed) proc
   expect_true(all(output$evidence_ok))
 })
 
-test_that("a female class at zero in every replicate (XIST removed from the data) warns but still counts as measured", {
+test_that("a female class at zero in every sample (XIST removed from the data) warns but still counts as measured", {
   counts <- matrix(
     c(
       80,  90,  0,   0,    # geneY1
@@ -87,32 +87,32 @@ test_that("a female class at zero in every replicate (XIST removed from the data
     dimnames = list(c("geneY1", "geneY2", "geneX1", "geneOther"), c("m1", "m2", "f1", "f2"))
   )
   expect_warning(
-    output <- extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = colnames(counts)),
+    output <- extractRNA(object = counts, markers = makeTestMarkers(), sample_labels = colnames(counts)),
     "were removed from the data"
   )
   expect_true(all(is.na(output$absent_marker_class)))
   expect_equal(output$n_female_genes_measured, rep(1L, 4))
 })
 
-test_that("zero reads on every marker in every replicate is an error", {
+test_that("zero reads on every marker in every sample is an error", {
   counts <- matrix(
     c(0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  900, 880, 910, 890),
     nrow = 4, byrow = TRUE,
     dimnames = list(c("geneY1", "geneY2", "geneX1", "geneOther"), paste0("s", 1:4))
   )
   expect_error(
-    extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = colnames(counts)),
-    "zero counts in every replicate"
+    extractRNA(object = counts, markers = makeTestMarkers(), sample_labels = colnames(counts)),
+    "zero counts in every sample"
   )
 })
 
-test_that("an all-zero class in a single replicate does not warn", {
+test_that("an all-zero class in a single sample does not warn", {
   counts <- matrix(
     c(0, 0, 100, 900),
     nrow = 4, dimnames = list(c("geneY1", "geneY2", "geneX1", "geneOther"), "f1")
   )
   expect_no_warning(
-    output <- extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = "f1")
+    output <- extractRNA(object = counts, markers = makeTestMarkers(), sample_labels = "f1")
   )
   expect_true(is.na(output$absent_marker_class))
   expect_equal(output$n_male_genes_measured, 2L)
@@ -133,7 +133,7 @@ test_that("a male marker class entirely missing as rows is treated as zero signa
   markers <- makeTestMarkers()  # still references geneY1/geneY2, which aren't rows here
 
   expect_warning(
-    output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
+    output <- extractRNA(object = counts, markers = markers, sample_labels = colnames(counts)),
     "male-associated"
   )
   expect_equal(output$male_signal, rep(0, 4))
@@ -157,7 +157,7 @@ test_that("a female marker class entirely missing as rows is treated as zero sig
   markers <- makeTestMarkers()  # still references geneX1, which isn't a row here
 
   expect_warning(
-    output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts)),
+    output <- extractRNA(object = counts, markers = markers, sample_labels = colnames(counts)),
     "female-associated"
   )
   expect_equal(output$female_signal, rep(0, 4))
@@ -168,7 +168,7 @@ test_that("a female marker class entirely missing as rows is treated as zero sig
 
 test_that("absent_marker_class is NA when both classes are present", {
   counts <- makeTestCounts()
-  output <- extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = colnames(counts))
+  output <- extractRNA(object = counts, markers = makeTestMarkers(), sample_labels = colnames(counts))
   expect_true(all(is.na(output$absent_marker_class)))
 })
 
@@ -180,7 +180,7 @@ test_that("both marker classes entirely missing still errors", {
     dimnames = list(c("geneOther", "geneOther2"), paste0("s", 1:4))
   )
   expect_error(
-    extractRNA(object = counts, markers = makeTestMarkers(), replicate_labels = colnames(counts)),
+    extractRNA(object = counts, markers = makeTestMarkers(), sample_labels = colnames(counts)),
     "None of the marker genes"
   )
 })
@@ -192,42 +192,42 @@ test_that("a marker class with only one of its genes present is used, with a war
   markers <- makeTestMarkers()
 
   expect_warning(
-    out <- extractRNA(object = counts_partial, markers = markers, replicate_labels = colnames(counts_partial)),
+    out <- extractRNA(object = counts_partial, markers = markers, sample_labels = colnames(counts_partial)),
     "Only 1 of 2 male-associated marker genes \\(geneY1\\)"
   )
   expect_equal(out$n_male_genes_measured, rep(1L, 4))
 })
 
-test_that("a replicate with no marker reads is not called", {
+test_that("a sample with no marker reads is not called", {
   # Both Y markers zero in s1 only; the dataset still has both classes
-  # (s2 shows Y, s3/s4 show X), so only the per-replicate check is tested
+  # (s2 shows Y, s3/s4 show X), so only the per-sample check is tested
   counts <- makeTestCounts()
   counts["geneY1", "s1"] <- 0
   counts["geneY2", "s1"] <- 0
   markers <- makeTestMarkers()
 
-  output <- extractRNA(object = counts, markers = markers, replicate_labels = colnames(counts))
+  output <- extractRNA(object = counts, markers = markers, sample_labels = colnames(counts))
 
-  expect_equal(output$n_total_genes_present[output$replicate == "s1"], 0L)
-  expect_false(output$evidence_ok[output$replicate == "s1"])
+  expect_equal(output$n_total_genes_present[output$sample == "s1"], 0L)
+  expect_false(output$evidence_ok[output$sample == "s1"])
   # s2 is unaffected and should still pass
-  expect_true(output$evidence_ok[output$replicate == "s2"])
+  expect_true(output$evidence_ok[output$sample == "s2"])
 })
 
 # ---------------------------------------------------------------------------
 # Cell matrix input (many-to-one aggregation)
 # ---------------------------------------------------------------------------
 
-test_that("extractRNA aggregates a cell matrix into replicates correctly", {
+test_that("extractRNA aggregates a cell matrix into samples correctly", {
   counts <- makeTestCellCounts()
   markers <- makeTestMarkers()
-  reps <- makeTestCellReplicates()
+  reps <- makeTestCellSamples()
 
   output <- extractRNA(object = counts, markers = markers,
-                        replicate_labels = reps)
+                        sample_labels = reps)
 
   expected <- expectedRNASignalCell()
-  expect_equal(output$replicate, expected$replicate)
+  expect_equal(output$sample, expected$sample)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
   expect_equal(output$n_cells, expected$n_cells)
@@ -240,19 +240,19 @@ test_that("extractRNA aggregates a cell matrix into replicates correctly", {
 # Errors
 # ---------------------------------------------------------------------------
 
-test_that("extractRNA errors clearly when replicate_labels is missing", {
+test_that("extractRNA errors clearly when sample_labels is missing", {
   counts <- makeTestCounts()
   expect_error(
     extractRNA(object = counts, markers = makeTestMarkers()),
-    "replicate_labels is required"
+    "sample_labels is required"
   )
 })
 
-test_that("extractRNA errors clearly when replicate_labels length doesn't match", {
+test_that("extractRNA errors clearly when sample_labels length doesn't match", {
   counts <- makeTestCounts()
   expect_error(
     extractRNA(object = counts, markers = makeTestMarkers(),
-               replicate_labels = c("a", "b")),
+               sample_labels = c("a", "b")),
     "must have length ncol"
   )
 })
@@ -262,7 +262,7 @@ test_that("extractRNA errors clearly when no marker genes are present", {
   bad_markers <- tibble::tibble(gene = c("notReal1", "notReal2"), class = c("male", "female"))
   expect_error(
     extractRNA(object = counts, markers = bad_markers,
-               replicate_labels = colnames(counts)),
+               sample_labels = colnames(counts)),
     "None of the marker genes were found"
   )
 })
@@ -277,7 +277,7 @@ test_that("extractRNA works with SingleCellExperiment input", {
   testthat::skip_if_not_installed("S4Vectors")
 
   counts <- makeTestCellCounts()
-  col_data <- S4Vectors::DataFrame(replicate = makeTestCellReplicates(),
+  col_data <- S4Vectors::DataFrame(sample = makeTestCellSamples(),
                                     row.names = colnames(counts))
   object <- suppressWarnings(
     SingleCellExperiment::SingleCellExperiment(assays = list(counts = counts),
@@ -285,10 +285,10 @@ test_that("extractRNA works with SingleCellExperiment input", {
   )
 
   output <- extractRNA(object = object, markers = makeTestMarkers(),
-                        replicate_labels = "replicate")
+                        sample_labels = "sample")
 
   expected <- expectedRNASignalCell()
-  expect_equal(output$replicate, expected$replicate)
+  expect_equal(output$sample, expected$sample)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
 })
@@ -303,15 +303,15 @@ test_that("extractRNA works with Seurat input", {
   counts <- makeTestCellCounts()
   object <- suppressWarnings(
     Seurat::CreateSeuratObject(counts = counts,
-                                meta.data = data.frame(replicate = makeTestCellReplicates(),
+                                meta.data = data.frame(sample = makeTestCellSamples(),
                                                         row.names = colnames(counts)))
   )
 
   output <- extractRNA(object = object, markers = makeTestMarkers(),
-                        replicate_labels = "replicate")
+                        sample_labels = "sample")
 
   expected <- expectedRNASignalCell()
-  expect_equal(output$replicate, expected$replicate)
+  expect_equal(output$sample, expected$sample)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
 })
@@ -331,32 +331,32 @@ test_that("extractRNA works with a BPCells-backed Seurat object", {
 
   object <- suppressWarnings(
     Seurat::CreateSeuratObject(counts = counts_bp,
-                                meta.data = data.frame(replicate = makeTestCellReplicates(),
+                                meta.data = data.frame(sample = makeTestCellSamples(),
                                                         row.names = colnames(counts)))
   )
 
   output <- extractRNA(object = object, markers = makeTestMarkers(),
-                        replicate_labels = "replicate")
+                        sample_labels = "sample")
 
   expected <- expectedRNASignalCell()
-  expect_equal(output$replicate, expected$replicate)
+  expect_equal(output$sample, expected$sample)
   expect_equal(output$male_signal, expected$male_signal)
   expect_equal(output$female_signal, expected$female_signal)
   expect_equal(output$n_cells, expected$n_cells)
 })
 
-test_that("extractRNA respects an explicit replicate_labels vector for Seurat input", {
+test_that("extractRNA respects an explicit sample_labels vector for Seurat input", {
   testthat::skip_if_not_installed("Seurat")
 
   counts <- makeTestCellCounts()
   object <- suppressWarnings(Seurat::CreateSeuratObject(counts = counts))
 
-  # replicate_labels supplied directly as a vector rather than a metadata
+  # sample_labels supplied directly as a vector rather than a metadata
   # column name -- should work identically.
   output <- extractRNA(object = object, markers = makeTestMarkers(),
-                        replicate_labels = makeTestCellReplicates())
+                        sample_labels = makeTestCellSamples())
 
-  expect_equal(output$replicate, c("rep1", "rep2"))
+  expect_equal(output$sample, c("rep1", "rep2"))
 })
 
 # ---------------------------------------------------------------------------
@@ -368,15 +368,15 @@ test_that("extractRNA respects an explicit replicate_labels vector for Seurat in
 test_that(".getMatrix dispatches a plain matrix to .getMatrix.matrix", {
   counts <- makeTestCounts()
   output <- seq2sex:::.getMatrix(object = counts, markers = makeTestMarkers(),
-                                  replicate_labels = colnames(counts))
-  expect_equal(output$replicate, expectedRNASignal()$replicate)
+                                  sample_labels = colnames(counts))
+  expect_equal(output$sample, expectedRNASignal()$sample)
 })
 
-test_that(".pseudobulkMatrix errors informatively when replicate_labels is NULL", {
+test_that(".pseudobulkMatrix errors informatively when sample_labels is NULL", {
   counts <- makeTestCounts()
   expect_error(
     seq2sex:::.pseudobulkMatrix(counts, NULL, makeTestMarkers()$gene),
-    "replicate_labels is required"
+    "sample_labels is required"
   )
 })
 
@@ -401,11 +401,11 @@ test_that("a marker missing by name is matched through its alias and reported un
                    dimnames = list(c("LOC_X", "LOC_Y", "KDM5D", "GAPDH"), paste0("s", 1:4)))
   markers <- tibble::tibble(gene = c("XIST", "UTY", "KDM5D"), class = c("female", "male", "male"),
                             aliases = c("LOC_X", "LOC_Z;LOC_Y", NA))
-  out <- extractRNA(counts, markers, replicate_labels = colnames(counts))
+  out <- extractRNA(counts, markers, sample_labels = colnames(counts))
   expect_equal(out$n_female_genes_measured, rep(1L, 4))
   expect_equal(out$n_male_genes_measured, rep(2L, 4))
   expect_true(out$female_signal[1] > 1000)
-  cpm <- getMarkerCPM(counts, markers, replicate_labels = colnames(counts))
+  cpm <- getMarkerCPM(counts, markers, sample_labels = colnames(counts))
   expect_setequal(unique(cpm$gene), c("XIST", "UTY", "KDM5D"))
 })
 

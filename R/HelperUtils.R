@@ -4,16 +4,16 @@
 
 # ATAC signal summary ---------------------------
 #
-# Every ATAC route builds a marker region x replicate count matrix (rows in
+# Every ATAC route builds a marker region x sample count matrix (rows in
 # the order of markers) and summarises it here. A region is detected when its
 # count is above zero.
 
 .summariseATACCounts <- function(pb,
                                  markers,
-                                 replicate_names,
-                                 min_marker_reads_per_replicate) {
+                                 sample_names,
+                                 min_marker_reads_per_sample) {
   pb <- as.matrix(pb)
-  if (ncol(pb) == 0) pb <- matrix(0, nrow(markers), length(replicate_names))
+  if (ncol(pb) == 0) pb <- matrix(0, nrow(markers), length(sample_names))
   cls <- markers$class
   male <- !is.na(cls) & cls == "male"
   female <- !is.na(cls) & cls == "female"
@@ -25,39 +25,39 @@
   n_total_regions_detected <- n_female_regions_detected + n_male_regions_detected
 
   tibble::tibble(
-    replicate = as.character(replicate_names),
+    sample = as.character(sample_names),
     male_signal = unname(male_signal),
     female_signal = unname(female_signal),
     marker_reads = unname(marker_reads),
     n_female_regions_detected = n_female_regions_detected,
     n_male_regions_detected = n_male_regions_detected,
     n_total_regions_detected = n_total_regions_detected,
-    evidence_ok = unname(marker_reads >= min_marker_reads_per_replicate & marker_reads > 0)
+    evidence_ok = unname(marker_reads >= min_marker_reads_per_sample & marker_reads > 0)
   )
 }
 
-# One replicate from a per-region table (chrom, start, end, class, n_frags)
+# One sample from a per-region table (chrom, start, end, class, n_frags)
 .summariseATAC <- function(counts,
-                           replicate_name,
-                           min_marker_reads_per_replicate) {
-  .summariseATACCounts(matrix(as.numeric(counts$n_frags), ncol = 1), counts, replicate_name, min_marker_reads_per_replicate)
+                           sample_name,
+                           min_marker_reads_per_sample) {
+  .summariseATACCounts(matrix(as.numeric(counts$n_frags), ncol = 1), counts, sample_name, min_marker_reads_per_sample)
 }
 
-# Region x cell counts -> region x replicate counts. reps: the replicate of
-# each column; levels: the replicates, in output order.
+# Region x cell counts -> region x sample counts. reps: the sample of
+# each column; levels: the samples, in output order.
 .pseudobulkRegions <- function(mat, reps, levels = unique(reps)) {
   ind <- Matrix::sparseMatrix(i = seq_along(reps), j = match(reps, levels), x = 1,
                               dims = c(length(reps), length(levels)))
   as.matrix(mat %*% ind)
 }
 
-# Overlap pairs (marker row index, replicate) -> region x replicate counts.
+# Overlap pairs (marker row index, sample) -> region x sample counts.
 # n: the count of each pair (default 1).
-.regionCountsFromHits <- function(region, replicate, levels, n_regions, n = rep(1, length(region))) {
-  keep <- !is.na(region) & !is.na(replicate) & replicate %in% levels
+.regionCountsFromHits <- function(region, sample, levels, n_regions, n = rep(1, length(region))) {
+  keep <- !is.na(region) & !is.na(sample) & sample %in% levels
   out <- matrix(0, n_regions, length(levels))
   if (any(keep)) {
-    m <- Matrix::sparseMatrix(i = region[keep], j = match(replicate[keep], levels), x = n[keep],
+    m <- Matrix::sparseMatrix(i = region[keep], j = match(sample[keep], levels), x = n[keep],
                               dims = c(n_regions, length(levels)))
     out <- as.matrix(m)
   }
@@ -73,14 +73,14 @@
 # evidence_ok is FALSE when female_signal is 0: chrX coverage is never zero
 # in real WGS data (males included), so a zero means an empty or broken file
 # or the wrong build. With the WGS pseudocount of 0 it would otherwise give
-# an infinite ratio and an "M" call. It is also FALSE below min_marker_reads_per_replicate
+# an infinite ratio and an "M" call. It is also FALSE below min_marker_reads_per_sample
 # reads on chrX and chrY together (an almost empty file).
 
 .summariseWGS <- function(idx,
                           markers,
-                          replicate_name,
-                          bam_file = replicate_name,
-                          min_marker_reads_per_replicate = 500) {
+                          sample_name,
+                          bam_file = sample_name,
+                          min_marker_reads_per_sample = 500) {
   # "chrX" in the markers also matches "X" in the file, and the other way round
   markers <- as.data.frame(markers)
   markers$chrom <- .matchChromNames(markers$chrom, idx$chrom)
@@ -102,11 +102,11 @@
   female_signal <- get_class("female")
 
   tibble::tibble(
-    replicate = replicate_name,
+    sample = sample_name,
     male_signal = male_signal,
     female_signal = female_signal,
     marker_reads = sum(merged$n_mapped),
-    evidence_ok = female_signal > 0 & sum(merged$n_mapped) >= min_marker_reads_per_replicate
+    evidence_ok = female_signal > 0 & sum(merged$n_mapped) >= min_marker_reads_per_sample
   )
 }
 
@@ -119,7 +119,7 @@
                           library_size, 
                           markers, 
                           n_cells_vec,
-                          min_marker_reads_per_replicate = 20,
+                          min_marker_reads_per_sample = 20,
                           case_matches = character(0)) {
   hint <- .caseHint(case_matches)
   cpm_mat <- sweep(pb_counts, 2, library_size, "/") * 1e6
@@ -127,9 +127,9 @@
   male_genes <- intersect(markers$gene[markers$class == "male"], rownames(cpm_mat))
   female_genes <- intersect(markers$gene[markers$class == "female"], rownames(cpm_mat))
 
-  # Markers present as rows but with zero counts in every replicate. No reads
+  # Markers present as rows but with zero counts in every sample. No reads
   # on any marker at all: nothing to classify on, so stop. A whole class at
-  # zero (two or more replicates): warn but classify as usual -- expected in
+  # zero (two or more samples): warn but classify as usual -- expected in
   # a cohort of one sex, but it also happens when the genes were removed from
   # the data (e.g. a raw matrix with XIST zeroed in every donor), and then the
   # calls of the other sex can be wrong.
@@ -138,7 +138,7 @@
     marker_reads <- rowSums(as.matrix(pb_counts[present_mk, , drop = FALSE]), na.rm = TRUE)
     if (all(marker_reads == 0)) {
       stop("All ", length(present_mk), " marker gene(s) present in this object (",
-           paste(present_mk, collapse = ", "), ") have zero counts in every replicate: ",
+           paste(present_mk, collapse = ", "), ") have zero counts in every sample: ",
            "there is no signal to classify on. Check that the counts are raw and that ",
            "the marker genes were not filtered out.", call. = FALSE)
     }
@@ -148,7 +148,7 @@
         if (length(g) > 0 && all(marker_reads[g] == 0)) {
           warning(
             "All ", length(g), " ", cl, "-associated marker gene(s) present (",
-            paste(g, collapse = ", "), ") have zero counts in every replicate. ",
+            paste(g, collapse = ", "), ") have zero counts in every sample. ",
             "Either the cohort is all ", if (cl == "male") "female" else "male", ", or these genes ",
             "were removed from the data without notice; in that case ",
             if (cl == "male") "female" else "male", " calls may be wrong (e.g. females ",
@@ -221,16 +221,16 @@
   female_signal <- if (female_absent) rep(0, ncol(cpm_mat)) else colMeans(female_mat, na.rm = TRUE)
   n_total_present <- n_male_present + n_female_present
   
-  # Reads on the marker genes. With one class absent, a replicate of the
+  # Reads on the marker genes. With one class absent, a sample of the
   # absent sex has almost none (a female without XIST in the gene models
   # shows no Y genes), so the minimum is not applied; predictSex() checks
   # depth instead (.singleMarkerClassDepthGate()).
   marker_reads <- colSums(pb_counts[c(male_genes, female_genes), , drop = FALSE])
   evidence_ok <- if (male_absent || female_absent) rep(TRUE, ncol(cpm_mat))
-                 else marker_reads >= min_marker_reads_per_replicate & marker_reads > 0
+                 else marker_reads >= min_marker_reads_per_sample & marker_reads > 0
   
   tibble::tibble(
-    replicate = colnames(cpm_mat),
+    sample = colnames(cpm_mat),
     male_signal = unname(male_signal),
     female_signal = unname(female_signal),
     n_cells = n_cells_vec,
@@ -301,34 +301,34 @@
 # Generate pseudobulk matrix ---------------------------
 #
 # Sums a feature x column matrix (base matrix, dgCMatrix or BPCells
-# IterableMatrix) into a feature x replicate pseudobulk. Only marker rows are
+# IterableMatrix) into a feature x sample pseudobulk. Only marker rows are
 # summed; library sizes use all rows.
 
 .pseudobulkMatrix <- function(counts, 
-                              replicate_labels, 
+                              sample_labels, 
                               marker_genes,
                               n_cells = NULL,
                               aliases = NULL) {
-  if (is.null(replicate_labels)) {
-    stop("replicate_labels is required: a vector of length ncol(object) that ",
-         "assigns each column (cell) to a replicate. If the matrix already has ",
-         "one column per replicate, pass colnames(object).", call. = FALSE)
+  if (is.null(sample_labels)) {
+    stop("sample_labels is required: a vector of length ncol(object) that ",
+         "assigns each column (cell) to a sample. If the matrix already has ",
+         "one column per sample, pass colnames(object).", call. = FALSE)
   }
-  if (length(replicate_labels) != ncol(counts)) {
-    stop("replicate_labels must have length ncol(object)", call. = FALSE)
+  if (length(sample_labels) != ncol(counts)) {
+    stop("sample_labels must have length ncol(object)", call. = FALSE)
   }
-  # Columns (cells) without a replicate label are left out
-  if (anyNA(replicate_labels)) {
-    keep <- which(!is.na(replicate_labels))
-    if (length(keep) == 0) stop("Every replicate label is NA.", call. = FALSE)
-    message(ncol(counts) - length(keep), " of ", ncol(counts), " columns (cells or replicates) have no ",
-            "replicate label (NA) and are left out.")
+  # Columns (cells) without a sample label are left out
+  if (anyNA(sample_labels)) {
+    keep <- which(!is.na(sample_labels))
+    if (length(keep) == 0) stop("Every sample label is NA.", call. = FALSE)
+    message(ncol(counts) - length(keep), " of ", ncol(counts), " columns (cells or samples) have no ",
+            "sample label (NA) and are left out.")
     counts <- counts[, keep, drop = FALSE]
-    replicate_labels <- replicate_labels[keep]
+    sample_labels <- sample_labels[keep]
     if (!is.null(n_cells)) n_cells <- n_cells[keep]
   }
   
-  reps <- factor(replicate_labels)
+  reps <- factor(sample_labels)
   rep_levels <- levels(reps)
   
   indicator <- Matrix::sparseMatrix(
@@ -362,8 +362,8 @@
   n_cells_out <- if (is.null(n_cells)) {
     as.numeric(table(reps)[rep_levels])
   } else {
-    # columns are already pseudobulks: sum their cell counts per replicate
-    # (NA, i.e. a bulk column, makes the replicate NA)
+    # columns are already pseudobulks: sum their cell counts per sample
+    # (NA, i.e. a bulk column, makes the sample NA)
     as.numeric(tapply(n_cells, reps, function(x) if (anyNA(x)) NA_real_ else sum(x))[rep_levels])
   }
   
@@ -376,48 +376,48 @@
 # The step shared by extractRNA(), getMarkerCPM() and plotMarkerGenes(): any
 # supported RNA input (a path, Seurat, SingleCellExperiment,
 # SummarizedExperiment, MarchR project or matrix) becomes a marker x
-# replicate pseudobulk. Returns the .pseudobulkMatrix() list plus
-# markers (with any aliases added) and cell_replicates (the
-# replicate of each column; NULL for a MarchR project), used to reduce
-# per-cell values such as reported_sex to one per replicate.
+# sample pseudobulk. Returns the .pseudobulkMatrix() list plus
+# markers (with any aliases added) and cell_samples (the
+# sample of each column; NULL for a MarchR project), used to reduce
+# per-cell values such as reported_sex to one per sample.
 #
 # Bulk inputs (count files and SummarizedExperiment objects that are not a
 # SingleCellExperiment) get n_cells NA (no cell count).
 
 .rnaPseudobulk <- function(object,
                            markers,
-                           replicate_labels = NULL,
+                           sample_labels = NULL,
                            use_assay = NULL,
                            use_layer = NULL) {
   if (inherits(object, "MarchRProject")) {
     .warnIfUnused(use_layer, "use_layer", "for a MarchR project")
-    return(.pseudobulkMarchR(object, markers, replicate_labels, use_assay))
+    return(.pseudobulkMarchR(object, markers, sample_labels, use_assay))
   }
   bulk <- FALSE
   if (is.character(object) && length(object) == 1) {
     rd <- .readRNAFile(object)
-    if (is.null(replicate_labels)) {
-      replicate_labels <- rd$replicate_labels
-    } else if (length(replicate_labels) == 1) {
+    if (is.null(sample_labels)) {
+      sample_labels <- rd$sample_labels
+    } else if (length(sample_labels) == 1) {
       if (rd$kind == "bulk" && ncol(rd$counts) > 1) {
-        stop(object, " holds ", ncol(rd$counts), " replicates, so replicate_labels needs one value per replicate ",
+        stop(object, " holds ", ncol(rd$counts), " samples, so sample_labels needs one value per sample ",
              "(or none, to use the column names).", call. = FALSE)
       }
-      replicate_labels <- rep(replicate_labels, ncol(rd$counts))
+      sample_labels <- rep(sample_labels, ncol(rd$counts))
     }
     bulk <- rd$kind == "bulk"
     counts <- rd$counts
   } else if (methods::is(object, "Seurat")) {
     counts <- .seuratLayerCounts(object, use_assay, use_layer)
-    replicate_labels <- .metadataLabels(object, replicate_labels)
+    sample_labels <- .metadataLabels(object, sample_labels)
   } else if (methods::is(object, "SummarizedExperiment")) {
     .warnIfUnused(use_layer, "use_layer", "for a SingleCellExperiment or SummarizedExperiment (use use_assay)")
     counts <- .summarizedExperimentCounts(object, use_assay)
     # A SummarizedExperiment that is not a SingleCellExperiment holds bulk
-    # data: one replicate per column unless told otherwise
+    # data: one sample per column unless told otherwise
     bulk <- !methods::is(object, "SingleCellExperiment")
-    if (is.null(replicate_labels) && bulk) replicate_labels <- colnames(object)
-    replicate_labels <- .metadataLabels(object, replicate_labels)
+    if (is.null(sample_labels) && bulk) sample_labels <- colnames(object)
+    sample_labels <- .metadataLabels(object, sample_labels)
   } else {
     .warnIfUnused(use_assay, "use_assay", "for a matrix")
     .warnIfUnused(use_layer, "use_layer", "for a matrix")
@@ -426,25 +426,25 @@
 
   n_cells <- if (bulk) rep(NA_real_, ncol(counts)) else NULL
 
-  pb <- .pseudobulkMatrix(counts, replicate_labels, markers$gene, n_cells = n_cells,
+  pb <- .pseudobulkMatrix(counts, sample_labels, markers$gene, n_cells = n_cells,
                           aliases = markers[["aliases"]])
-  # Every replicate is a single column: the input is already one column per
-  # replicate (a bulk matrix or a pseudobulk built outside seq2sex), so the
-  # number of cells behind each replicate is not known
+  # Every sample is a single column: the input is already one column per
+  # sample (a bulk matrix or a pseudobulk built outside seq2sex), so the
+  # number of cells behind each sample is not known
   if (!bulk && length(pb$n_cells) > 0 && all(pb$n_cells %in% 1)) {
-    message("Each replicate is a single column of the input, so the columns are taken to be replicates ",
+    message("Each sample is a single column of the input, so the columns are taken to be samples ",
             "already (not cells) and n_cells is NA.")
     pb$n_cells <- rep(NA_real_, length(pb$n_cells))
   }
-  c(pb, list(markers = markers, cell_replicates = replicate_labels))
+  c(pb, list(markers = markers, cell_samples = sample_labels))
 }
 
-# replicate_labels as a metadata column name, or a vector. A single name
+# sample_labels as a metadata column name, or a vector. A single name
 # that is not a column is an error (rather than a label for every cell),
 # unless the object has one column.
 .metadataLabels <- function(object, labels) {
   if (is.character(labels) && length(labels) == 1 && ncol(object) > 1 && !.hasMetadataColumn(object, labels)) {
-    stop("replicate_labels = \"", labels, "\" is not a column of the cell metadata. Give a column name, ",
+    stop("sample_labels = \"", labels, "\" is not a column of the cell metadata. Give a column name, ",
          "or a vector with one value per column (", ncol(object), ").", call. = FALSE)
   }
   .resolveMetadataColumn(object, labels)
@@ -517,24 +517,24 @@
 
 .getMatrix <- function(object, 
                        markers, 
-                       replicate_labels = NULL, 
+                       sample_labels = NULL, 
                        use_assay = NULL,
                        use_layer = NULL, 
-                       min_marker_reads_per_replicate = 20) {
-  pb <- .rnaPseudobulk(object, markers, replicate_labels, use_assay, use_layer)
+                       min_marker_reads_per_sample = 20) {
+  pb <- .rnaPseudobulk(object, markers, sample_labels, use_assay, use_layer)
   .summariseRNA(pb$counts, pb$library_size, pb$markers, n_cells_vec = pb$n_cells,
-                min_marker_reads_per_replicate = min_marker_reads_per_replicate,
+                min_marker_reads_per_sample = min_marker_reads_per_sample,
                 case_matches = pb$case_matches)
 }
 
 # MarchR project: the RNA counts of each dataset (BPCells matrices, genes x
-# cells, rows named by gene ID) are pseudobulked by replicate, then summed
-# across datasets. Default replicate: the dataset. Gene symbols from the
+# cells, rows named by gene ID) are pseudobulked by sample, then summed
+# across datasets. Default sample: the dataset. Gene symbols from the
 # feature metadata, where present, are added to the marker aliases.
-.pseudobulkMarchR <- function(object, markers, replicate_labels, use_assay) {
+.pseudobulkMarchR <- function(object, markers, sample_labels, use_assay) {
   .requireBPCells()
-  if (!is.null(replicate_labels) && !(is.character(replicate_labels) && length(replicate_labels) == 1)) {
-    stop("For a MarchR project, replicate_labels must be a cell metadata column name.", call. = FALSE)
+  if (!is.null(sample_labels) && !(is.character(sample_labels) && length(sample_labels) == 1)) {
+    stop("For a MarchR project, sample_labels must be a cell metadata column name.", call. = FALSE)
   }
   if (is.null(use_assay)) use_assay <- "GeneExpressionMatrix"
   assays <- .marchr("get_assay_names", object, as_list = TRUE)
@@ -549,18 +549,18 @@
   pbs <- lapply(datasets, function(ds) {
     m <- .marchr("get_matrix", object, dataset_name = ds, assay_name = use_assay)
     meta <- as.data.frame(.marchr("get_cell_metadata", object, dataset_names = ds))
-    reps <- if (is.null(replicate_labels)) {
+    reps <- if (is.null(sample_labels)) {
       rep(ds, ncol(m))
     } else {
-      if (!replicate_labels %in% names(meta)) {
-        stop("Column '", replicate_labels, "' not found in the MarchR cell metadata.", call. = FALSE)
+      if (!sample_labels %in% names(meta)) {
+        stop("Column '", sample_labels, "' not found in the MarchR cell metadata.", call. = FALSE)
       }
-      as.character(meta[[replicate_labels]][match(.cellKey(colnames(m)), .cellKey(rownames(meta)))])
+      as.character(meta[[sample_labels]][match(.cellKey(colnames(m)), .cellKey(rownames(meta)))])
     }
     keep <- which(!is.na(reps))
     .pseudobulkMatrix(m[, keep], reps[keep], markers$gene, aliases = markers[["aliases"]])
   })
-  # sum the per-dataset pseudobulks by replicate
+  # sum the per-dataset pseudobulks by sample
   reps <- unique(unlist(lapply(pbs, function(p) colnames(p$counts))))
   genes <- unique(unlist(lapply(pbs, function(p) rownames(p$counts))))
   counts <- matrix(0, length(genes), length(reps), dimnames = list(genes, reps))
@@ -571,15 +571,15 @@
     n_cells[colnames(p$counts)] <- n_cells[colnames(p$counts)] + p$n_cells
   }
   list(counts = counts, library_size = library_size, n_cells = unname(n_cells), case_matches = character(0),
-       markers = markers, cell_replicates = NULL)
+       markers = markers, cell_samples = NULL)
 }
 
 # MarchR project, RNA: reported_sex as a cell metadata column name, reduced
-# to one value per replicate (named by replicate)
-.marchrReportedSex <- function(object, reported_sex, replicate_labels, use_assay) {
+# to one value per sample (named by sample)
+.marchrReportedSex <- function(object, reported_sex, sample_labels, use_assay) {
   if (!(is.character(reported_sex) && length(reported_sex) == 1)) {
     stop("For a MarchR project, reported_sex must be a cell metadata column name or a vector ",
-         "named by replicate.", call. = FALSE)
+         "named by sample.", call. = FALSE)
   }
   if (is.null(use_assay)) use_assay <- "GeneExpressionMatrix"
   assays <- .marchr("get_assay_names", object, as_list = TRUE)
@@ -589,11 +589,11 @@
     if (!reported_sex %in% names(meta)) {
       stop("Column '", reported_sex, "' not found in the MarchR cell metadata.", call. = FALSE)
     }
-    reps <- if (is.null(replicate_labels)) rep(ds, nrow(meta)) else as.character(meta[[replicate_labels]])
-    data.frame(replicate = reps, reported_sex = as.character(meta[[reported_sex]]), stringsAsFactors = FALSE)
+    reps <- if (is.null(sample_labels)) rep(ds, nrow(meta)) else as.character(meta[[sample_labels]])
+    data.frame(sample = reps, reported_sex = as.character(meta[[reported_sex]]), stringsAsFactors = FALSE)
   }))
-  reps <- unique(stats::na.omit(per_cell$replicate))
-  stats::setNames(.collapsePerCellToReplicate(per_cell$reported_sex, per_cell$replicate, reps), reps)
+  reps <- unique(stats::na.omit(per_cell$sample))
+  stats::setNames(.collapsePerCellToSample(per_cell$reported_sex, per_cell$sample, reps), reps)
 }
 
 # Adds feature IDs whose gene symbol is a marker gene to that marker's aliases

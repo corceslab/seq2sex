@@ -40,7 +40,7 @@
 
 # Resolve a cell_metadata column-or-vector argument ---------------------------
 #
-# For extractATAC()'s barcode_labels, replicate_labels and reported_sex:
+# For extractATAC()'s barcode_labels, sample_labels and reported_sex:
 #   - NULL: the column default_col, if present (an error if required).
 #   - a single string naming a column: that column.
 #   - otherwise a vector with nrow(cell_metadata) values.
@@ -72,25 +72,25 @@
   labels
 }
 
-# Collapse a per-cell vector to one value per replicate ---------------------------
+# Collapse a per-cell vector to one value per sample ---------------------------
 #
-# Takes the first value in each replicate, in the order of replicate_order.
-# For reported sex: a replicate whose cells are reported as more than one
+# Takes the first value in each sample, in the order of sample_order.
+# For reported sex: a sample whose cells are reported as more than one
 # sex (M, F or mixed, see .standardizeReportedSex()) is "mixed", with one
 # warning. Values that are not a recognised sex are never compared.
 
-.collapsePerCellToReplicate <- function(per_cell_values, per_cell_reps, replicate_order) {
+.collapsePerCellToSample <- function(per_cell_values, per_cell_reps, sample_order) {
   reps <- factor(per_cell_reps)
-  per_replicate <- tapply(per_cell_values, reps, function(x) x[1])
-  per_replicate <- stats::setNames(as.character(per_replicate), names(per_replicate))
+  per_sample <- tapply(per_cell_values, reps, function(x) x[1])
+  per_sample <- stats::setNames(as.character(per_sample), names(per_sample))
   n_sexes <- tapply(.standardizeReportedSex(per_cell_values), reps, function(x) length(unique(x[!is.na(x)])))
   several <- names(n_sexes)[!is.na(n_sexes) & n_sexes > 1]
   if (length(several) > 0) {
-    per_replicate[several] <- "mixed"
-    warning(length(several), " replicate(s) have cells reported as more than one sex (e.g. '", several[1],
+    per_sample[several] <- "mixed"
+    warning(length(several), " sample(s) have cells reported as more than one sex (e.g. '", several[1],
             "'); their reported sex is set to 'mixed'.", call. = FALSE)
   }
-  unname(per_replicate[replicate_order])
+  unname(per_sample[sample_order])
 }
 
 # Standardize a reported_sex vector to "M"/"F"/"mixed"/NA ---------------------------
@@ -98,7 +98,7 @@
 # Read by first letter, ignoring case. Anything else ("unknown", blank, NA)
 # becomes NA, so it counts as missing rather than as a different sex.
 #
-# "mixed" (0.3.0): a replicate known to hold cells of both sexes, e.g. a pool
+# "mixed" (0.3.0): a sample known to hold cells of both sexes, e.g. a pool
 # of male and female donors (also "mix", "both", "ambiguous", "pooled mixed",
 # "mixed sex", "M/F", "M+F", "male and female", ...). The pattern is applied
 # after the first-letter rule and overrides it, so "mixed" is not read as "M".
@@ -130,13 +130,13 @@
 
 # Evidence for a call: reads in the sex markers ---------------------------
 #
-# A replicate is called only with at least this many reads (fragments for
+# A sample is called only with at least this many reads (fragments for
 # ATAC) in the sex markers, male and female together. Defaults from the test
-# set: the fewest reads at which calls from downsampled replicates stop
+# set: the fewest reads at which calls from downsampled samples stop
 # becoming ambiguous by chance (ATAC needs more than RNA because its
 # pseudocount is one fragment; WGS more because ~3% of a female's chrX+chrY
 # reads map to chrY).
-.DEFAULT_MIN_MARKER_READS_PER_REPLICATE <- c(RNA = 20, ATAC = 50, WGS = 500)
+.DEFAULT_MIN_MARKER_READS_PER_SAMPLE <- c(RNA = 20, ATAC = 50, WGS = 500)
 
 # Mapping quality below which a read is not counted (BAM files)
 .MIN_BAM_MAPPING_QUALITY <- 10
@@ -152,7 +152,7 @@
 
 .checkMinMarkerReads <- function(x) {
   if (!(is.numeric(x) && length(x) == 1 && !is.na(x) && x >= 0)) {
-    stop("min_marker_reads_per_replicate must be a single number, 0 or more.", call. = FALSE)
+    stop("min_marker_reads_per_sample must be a single number, 0 or more.", call. = FALSE)
   }
   invisible(x)
 }

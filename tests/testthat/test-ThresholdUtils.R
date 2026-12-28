@@ -5,7 +5,7 @@ test_that("predictSex errors when male_threshold is not NULL, 'auto', or numeric
   counts <- makeTestCounts()
   expect_error(
     predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
-              replicate_labels = colnames(counts), male_threshold = "not_auto",
+              sample_labels = colnames(counts), male_threshold = "not_auto",
               male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")),
     "male_threshold must be NULL"
   )
@@ -15,7 +15,7 @@ test_that("predictSex errors when one threshold is auto and the other is manual"
   counts <- makeTestCounts()
   expect_error(
     predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
-              replicate_labels = colnames(counts), male_threshold = "auto", female_threshold = 0.1,
+              sample_labels = colnames(counts), male_threshold = "auto", female_threshold = 0.1,
               male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")),
     "Setting only one of them is not supported"
   )
@@ -24,7 +24,7 @@ test_that("predictSex errors when one threshold is auto and the other is manual"
 test_that("predictSex's manual thresholds are unaffected by the auto-calibration machinery", {
   counts <- makeTestCounts()
   output <- predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
-                       replicate_labels = colnames(counts), male_threshold = 2, female_threshold = 0.2,
+                       sample_labels = colnames(counts), male_threshold = 2, female_threshold = 0.2,
                        male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"))
 
   expect_equal(output$parameters$male_threshold, 2)
@@ -35,10 +35,10 @@ test_that("predictSex's manual thresholds are unaffected by the auto-calibration
 test_that("predictSex's default (NULL) thresholds are chosen automatically and recorded", {
   counts <- makeTestCounts()
   output <- predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
-                       replicate_labels = colnames(counts),
+                       sample_labels = colnames(counts),
                        male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"))
 
-  # Own markers, so the defaults do not apply; the 4 replicates split into
+  # Own markers, so the defaults do not apply; the 4 samples split into
   # a male and a female group, so the thresholds come from the data
   expect_equal(output$parameters$threshold_method, "auto_detected")
   expect_true(output$parameters$male_threshold > output$parameters$female_threshold)
@@ -47,7 +47,7 @@ test_that("predictSex's default (NULL) thresholds are chosen automatically and r
 test_that("predictSex's explicit 'auto' string behaves the same as leaving thresholds at NULL", {
   counts <- makeTestCounts()
   output <- predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
-                       replicate_labels = colnames(counts),
+                       sample_labels = colnames(counts),
                        male_threshold = "auto", female_threshold = "auto",
                        male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1"))
 
@@ -55,11 +55,11 @@ test_that("predictSex's explicit 'auto' string behaves the same as leaving thres
 })
 
 test_that("predictSex sets thresholds from a male and a female group in RNA signal", {
-  # 8 replicates, bimodal signal, through predictSex() with extractRNA() mocked
+  # 8 samples, bimodal signal, through predictSex() with extractRNA() mocked
   testthat::local_mocked_bindings(
     extractRNA = function(...) {
       tibble::tibble(
-        replicate = paste0("s", 1:8),
+        sample = paste0("s", 1:8),
         male_signal   = c(500, 480, 520, 510, 5, 4, 6, 5),
         female_signal = c(5, 4, 6, 5, 500, 480, 520, 510),
         evidence_ok = TRUE
@@ -72,7 +72,7 @@ test_that("predictSex sets thresholds from a male and a female group in RNA sign
 
   output <- predictSex(verbose = FALSE, input = matrix(0, 1, 8, dimnames = list("g", paste0("s", 1:8))),
                        modality = "RNA", species = "human",
-                       replicate_labels = paste0("s", 1:8), reported_sex = reported)
+                       sample_labels = paste0("s", 1:8), reported_sex = reported)
 
   expect_equal(output$parameters$threshold_method, "auto_detected")
   expect_true(all(!output$results$sex_mismatch))
@@ -85,7 +85,7 @@ test_that("predictSex sets thresholds from a male and a female group in RNA sign
 
 test_that(".applyAutoThresholds leaves failed rows' NA predicted_sex/ratio untouched", {
   results <- tibble::tibble(
-    replicate = c("a", "b"),
+    sample = c("a", "b"),
     male_signal = NA_real_, female_signal = NA_real_,
     ratio = NA_real_, predicted_sex = NA_character_,
     error = c("some extraction error", "another extraction error")
@@ -101,7 +101,7 @@ test_that(".applyAutoThresholds leaves failed rows' NA predicted_sex/ratio untou
 
 test_that(".applyAutoThresholds classifies successful rows normally even when some rows in the same batch failed", {
   results <- tibble::tibble(
-    replicate = c("a", "b", "c"),
+    sample = c("a", "b", "c"),
     male_signal = c(500, NA, 5), female_signal = c(5, NA, 500),
     ratio = c(NA_real_, NA_real_, NA_real_),
     predicted_sex = c(NA_character_, NA_character_, NA_character_),
@@ -111,14 +111,14 @@ test_that(".applyAutoThresholds classifies successful rows normally even when so
   out <- seq2sex:::.applyAutoThresholds(results, auto_threshold = TRUE, pseudocount = 1,
                                         default_male = 1, default_female = 0.1)
 
-  expect_equal(out$results$predicted_sex[out$results$replicate == "a"], "M")
-  expect_equal(out$results$predicted_sex[out$results$replicate == "c"], "F")
-  expect_true(is.na(out$results$predicted_sex[out$results$replicate == "b"]))
+  expect_equal(out$results$predicted_sex[out$results$sample == "a"], "M")
+  expect_equal(out$results$predicted_sex[out$results$sample == "c"], "F")
+  expect_true(is.na(out$results$predicted_sex[out$results$sample == "b"]))
 })
 
 test_that(".applyAutoThresholds re-derives sex_mismatch as NA for an unrecognized reported_sex, not a mismatch", {
   results <- tibble::tibble(
-    replicate = c("a", "b", "c", "d"),
+    sample = c("a", "b", "c", "d"),
     male_signal   = c(500, 480, 5, 4),
     female_signal = c(5, 4, 500, 480),
     ratio = NA_real_, predicted_sex = NA_character_,
@@ -130,10 +130,10 @@ test_that(".applyAutoThresholds re-derives sex_mismatch as NA for an unrecognize
 
   # "b" has an unrecognized label, so sex_mismatch is NA. "d" is a real
   # mismatch (female-like signal, reported male) and must stay TRUE.
-  expect_true(is.na(out$results$sex_mismatch[out$results$replicate == "b"]))
-  expect_false(out$results$sex_mismatch[out$results$replicate == "a"])
-  expect_false(out$results$sex_mismatch[out$results$replicate == "c"])
-  expect_true(out$results$sex_mismatch[out$results$replicate == "d"])
+  expect_true(is.na(out$results$sex_mismatch[out$results$sample == "b"]))
+  expect_false(out$results$sex_mismatch[out$results$sample == "a"])
+  expect_false(out$results$sex_mismatch[out$results$sample == "c"])
+  expect_true(out$results$sex_mismatch[out$results$sample == "d"])
 })
 
 # ---------------------------------------------------------------------------
@@ -145,7 +145,7 @@ test_that(".applyAutoThresholds excludes insufficient_evidence rows from calibra
   # 4 M, 4 F, plus one row reported "F" with a male-like ratio and
   # evidence_ok = FALSE, which must not affect the thresholds.
   results <- tibble::tibble(
-    replicate = paste0("r", 1:9),
+    sample = paste0("r", 1:9),
     male_signal   = c(rep(500, 4), rep(5, 4), 500),
     female_signal = c(rep(5, 4), rep(500, 4), 5),
     ratio = NA_real_, predicted_sex = NA_character_,
@@ -160,7 +160,7 @@ test_that(".applyAutoThresholds excludes insufficient_evidence rows from calibra
   # Forced to insufficient_evidence regardless of threshold
   # (evidence_ok=FALSE), not "M" despite its male-looking ratio
   expect_equal(out$results$predicted_sex[9], "insufficient_evidence")
-  # The 8 clean replicates are still confidently, correctly classified
+  # The 8 clean samples are still confidently, correctly classified
   expect_equal(out$results$predicted_sex[1:4], rep("M", 4))
   expect_equal(out$results$predicted_sex[5:8], rep("F", 4))
 })
@@ -172,10 +172,10 @@ test_that(".applyAutoThresholds excludes insufficient_evidence rows from calibra
 # ---------------------------------------------------------------------------
 
 test_that(".applyAutoThresholds uses the single-marker-class thresholds when a marker class was absent", {
-  # Male signal is zero (class absent). The 4 reported-M replicates that look
+  # Male signal is zero (class absent). The 4 reported-M samples that look
   # female are mismatches; the reported sex does not move the thresholds.
   results <- tibble::tibble(
-    replicate = paste0("r", 1:8),
+    sample = paste0("r", 1:8),
     male_signal = rep(0, 8),
     female_signal = c(500, 480, 520, 510, 490, 505, 495, 500),
     ratio = NA_real_, predicted_sex = NA_character_,
@@ -205,7 +205,7 @@ test_that(".applyAutoThresholds handles a zero-female-signal row (pseudocount 0,
   # pseudocount = 0. It must be excluded from calibration and come out as
   # insufficient_evidence, while the 4 normal rows are classified correctly.
   results <- tibble::tibble(
-    replicate = paste0("r", 1:5),
+    sample = paste0("r", 1:5),
     male_signal   = c(2, 2, 0.1, 0.1, 2),
     female_signal = c(1, 1, 1, 1, 0),
     ratio = NA_real_, predicted_sex = NA_character_,
@@ -227,9 +227,9 @@ test_that(".applyAutoThresholds handles a zero-female-signal row (pseudocount 0,
 
 test_that("female markers absent: low male signal is F, high is M, in between ambiguous", {
   # Mixed-sex dataset whose gene models lack XIST (female_signal identically 0)
-  # 3 replicates: too few for two groups, so the default single-marker-class cutoffs
+  # 3 samples: too few for two groups, so the default single-marker-class cutoffs
   results <- tibble::tibble(
-    replicate = paste0("r", 1:3),
+    sample = paste0("r", 1:3),
     male_signal = c(150, 0.3, 3),
     female_signal = 0,
     ratio = NA_real_, predicted_sex = NA_character_,
@@ -250,7 +250,7 @@ test_that("female markers absent: low male signal is F, high is M, in between am
 
 test_that("an all-male dataset without its XIST row is still called M", {
   results <- tibble::tibble(
-    replicate = paste0("m", 1:4), male_signal = c(60, 90, 120, 45), female_signal = 0,
+    sample = paste0("m", 1:4), male_signal = c(60, 90, 120, 45), female_signal = 0,
     ratio = NA_real_, predicted_sex = NA_character_, evidence_ok = TRUE,
     library_size = 2e6, n_male_genes_measured = 5L, n_female_genes_measured = 0L,
     absent_marker_class = "female"
@@ -259,11 +259,11 @@ test_that("an all-male dataset without its XIST row is still called M", {
   expect_equal(out$results$predicted_sex, rep("M", 4))
 })
 
-test_that("an absence call on a shallow replicate is insufficient_evidence", {
+test_that("an absence call on a shallow sample is insufficient_evidence", {
   # 1 male gene measured, 1e5 reads: at 5 CPM a male would give 0.5 reads,
   # so zero male signal says nothing. The M call (signal present) stands.
   results <- tibble::tibble(
-    replicate = c("deep_f", "shallow_f", "shallow_m"), male_signal = c(0, 0, 200), female_signal = 0,
+    sample = c("deep_f", "shallow_f", "shallow_m"), male_signal = c(0, 0, 200), female_signal = 0,
     ratio = NA_real_, predicted_sex = NA_character_, evidence_ok = TRUE,
     library_size = c(5e6, 1e5, 1e5), n_male_genes_measured = 1L, n_female_genes_measured = 0L,
     absent_marker_class = "female"
@@ -274,7 +274,7 @@ test_that("an absence call on a shallow replicate is insufficient_evidence", {
 
 test_that("male markers absent: high female signal is F, low is M", {
   results <- tibble::tibble(
-    replicate = paste0("r", 1:3), male_signal = 0, female_signal = c(900, 0.5, 8),
+    sample = paste0("r", 1:3), male_signal = 0, female_signal = c(900, 0.5, 8),
     ratio = NA_real_, predicted_sex = NA_character_, evidence_ok = TRUE,
     library_size = 5e6, n_male_genes_measured = 0L, n_female_genes_measured = 2L,
     absent_marker_class = "male"
@@ -285,7 +285,7 @@ test_that("male markers absent: high female signal is F, low is M", {
 
 test_that("pseudocount 0 with an absent class falls back to 1 with a warning", {
   results <- tibble::tibble(
-    replicate = c("a", "b"), male_signal = c(100, 0), female_signal = 0,
+    sample = c("a", "b"), male_signal = c(100, 0), female_signal = 0,
     ratio = NA_real_, predicted_sex = NA_character_, evidence_ok = TRUE,
     absent_marker_class = "female"
   )

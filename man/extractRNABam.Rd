@@ -4,24 +4,24 @@
 \alias{extractRNABam}
 \title{Extract RNA signal from a BAM file}
 \usage{
-extractRNABam(bam_file, markers, min_marker_reads_per_replicate = 20)
+extractRNABam(bam_file, markers, min_marker_reads_per_sample = 20)
 }
 \arguments{
 \item{bam_file}{path to an indexed BAM or CRAM file of RNA-seq reads
 (bulk, or single-cell/single-nucleus with all the cells of one
-replicate).}
+sample).}
 
 \item{markers}{a markers tibble with gene coordinates, from
 \code{getSexMarkers(assay = "RNA", genome_build = ...)}: columns \code{chrom},
 \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"}) and \code{gene}.}
 
-\item{min_marker_reads_per_replicate}{minimum number of reads on the marker genes (male
-and female together) for the file to be called; below it the replicate is
+\item{min_marker_reads_per_sample}{minimum number of reads on the marker genes (male
+and female together) for the file to be called; below it the sample is
 \code{"insufficient_evidence"}. Default 20. Not applied when one marker class
 has none of its chromosomes in the file (see Details).}
 }
 \value{
-a one-row tibble: \code{replicate} (the replicate name, from the file
+a one-row tibble: \code{sample} (the sample name, from the file
 name, or from the folder name when the file has a standard aligner name
 such as \code{possorted_genome_bam.bam}), \code{male_signal} and \code{female_signal}
 (mean CPM over the marker genes of that class), \code{library_size} (reads in
@@ -30,7 +30,7 @@ the file that pass the same filters as the counted reads),
 \code{n_male_genes_present}, \code{n_female_genes_present}, \code{n_total_genes_present}
 (marker genes with at least one read), \code{n_male_genes_measured},
 \code{n_female_genes_measured} (marker genes on a chromosome found in the
-file), \code{evidence_ok} (\code{marker_reads} at least \code{min_marker_reads_per_replicate}) and \code{absent_marker_class} (\code{NA},
+file), \code{evidence_ok} (\code{marker_reads} at least \code{min_marker_reads_per_sample}) and \code{absent_marker_class} (\code{NA},
 or \code{"male"}/\code{"female"} if the file has none of that class's
 chromosomes).
 }
@@ -38,7 +38,7 @@ chromosomes).
 Counts the reads that fall on each marker gene in an aligned RNA-seq BAM
 or CRAM file and returns the male- and female-associated marker signal (in
 CPM) of the file, in the same form as \code{extractRNA()}. The whole file is one
-replicate. The file must be indexed (\code{.bai}/\code{.crai}) and \code{samtools} must be
+sample. The file must be indexed (\code{.bai}/\code{.crai}) and \code{samtools} must be
 on \code{PATH} (see \code{checkDependencies()}).
 }
 \details{
@@ -65,7 +65,7 @@ calls sex from the other class alone (see \code{absent_marker_class} and
 \code{predictSex()}'s \code{male_threshold}).
 
 \strong{Pooled files.} A file that holds cells from several donors (e.g. one
-multiplexed single-cell run) is counted as one replicate. Split it by
+multiplexed single-cell run) is counted as one sample. Split it by
 donor first, or count from a cell-by-gene matrix with \code{extractRNA()}.
 }
 \examples{

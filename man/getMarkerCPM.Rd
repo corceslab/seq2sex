@@ -2,12 +2,12 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{getMarkerCPM}
 \alias{getMarkerCPM}
-\title{Get the CPM of each marker gene per replicate (RNA)}
+\title{Get the CPM of each marker gene per sample (RNA)}
 \usage{
 getMarkerCPM(
   object,
   markers,
-  replicate_labels = NULL,
+  sample_labels = NULL,
   use_assay = NULL,
   use_layer = NULL
 )
@@ -15,15 +15,15 @@ getMarkerCPM(
 \arguments{
 \item{object}{any RNA input that \code{extractRNA()} accepts: a \code{Seurat},
 \code{SingleCellExperiment} or \code{SummarizedExperiment} object, a MarchR
-project, a plain feature (gene) x cell/replicate matrix of raw counts, or
+project, a plain feature (gene) x cell/sample matrix of raw counts, or
 the path to a count file or Cell Ranger output.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
-\item{replicate_labels}{which replicate each column belongs to, as for
+\item{sample_labels}{which sample each column belongs to, as for
 \code{extractRNA()}: a metadata column name, or a vector of length
 \code{ncol(object)}. Required for cell-level data; bulk
-\code{SummarizedExperiment} objects and count files default to one replicate
+\code{SummarizedExperiment} objects and count files default to one sample
 per column or file.}
 
 \item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}:
@@ -37,17 +37,17 @@ layers (\code{counts.1}, \code{counts.2}, ..., e.g. after \code{split()}) are re
 together.}
 }
 \value{
-a long-format tibble with columns \code{gene}, \code{class}, \code{replicate},
+a long-format tibble with columns \code{gene}, \code{class}, \code{sample},
 \code{cpm}.
 }
 \description{
-Pseudobulks \code{object} by replicate and returns the CPM of each marker gene
+Pseudobulks \code{object} by sample and returns the CPM of each marker gene
 that is present: the per-gene values that \code{extractRNA()} averages into
 \code{male_signal} and \code{female_signal}.
 }
 \examples{
 data(sample_data)
 markers <- getSexMarkers(species = "human", assay = "RNA")
-head(getMarkerCPM(sample_data, markers, replicate_labels = "replicate"))
+head(getMarkerCPM(sample_data, markers, sample_labels = "sample"))
 
 }

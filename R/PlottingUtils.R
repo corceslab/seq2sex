@@ -21,7 +21,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
     is.na(reported_std) ~ predicted,
     predicted == "insufficient_evidence" ~ predicted,
     predicted == "ambiguous" ~ predicted,
-    reported_std == "mixed" ~ "mismatch",          # confident M/F call on a known mixed-sex replicate
+    reported_std == "mixed" ~ "mismatch",          # confident M/F call on a known mixed-sex sample
     predicted == "uncalibrated" ~ predicted,
     predicted == reported_std ~ predicted,
     TRUE ~ "mismatch"
@@ -31,7 +31,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 # Whether predicted_sex disagrees with reported_sex ---------------------------
 #
 # TRUE when the call differs from the reported sex, "ambiguous" included. For a
-# reported "mixed" replicate the expected call is "ambiguous", so "M" or "F" is
+# reported "mixed" sample the expected call is "ambiguous", so "M" or "F" is
 # TRUE. NA when there is no reported sex, or the call is "insufficient_evidence"
 # or "uncalibrated" (nothing to compare).
 
@@ -45,9 +45,9 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 # Build mismatch subtitle lines ---------------------------
 #
-# One "replicate: reported X, predicted Y" line per flagged row. Above
+# One "sample: reported X, predicted Y" line per flagged row. Above
 # summarize_threshold rows, one line per (reported, predicted) pair with a
-# count instead ("11 replicates: reported M, predicted F"), most common
+# count instead ("11 samples: reported M, predicted F"), most common
 # first. NULL if nothing is flagged.
 
 .mismatchSubtitleLines <- function(df, summarize_threshold = 10) {
@@ -57,21 +57,21 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
   if (nrow(flagged) > summarize_threshold) {
     grouped <- dplyr::count(flagged, reported_sex, predicted_sex, name = "n")
     grouped <- grouped[order(-grouped$n), ]
-    return(paste0(grouped$n, " replicates: reported ", grouped$reported_sex, ", predicted ",
+    return(paste0(grouped$n, " samples: reported ", grouped$reported_sex, ", predicted ",
                   grouped$predicted_sex))
   }
 
-  paste0(flagged$replicate, ": reported ", flagged$reported_sex, ", predicted ", flagged$predicted_sex)
+  paste0(flagged$sample, ": reported ", flagged$reported_sex, ", predicted ", flagged$predicted_sex)
 }
 
-# The mismatches as subtitle text, or NULL: one line for up to 3 replicates
+# The mismatches as subtitle text, or NULL: one line for up to 3 samples
 # ("Mismatches: S1 (reported M, predicted F), ..."), else one line each
 .mismatchSubtitle <- function(df) {
   flagged <- df[which(df$mismatch), , drop = FALSE]
   if (nrow(flagged) == 0) return(NULL)
-  if (nrow(flagged) <= 3 && "replicate" %in% names(flagged)) {
+  if (nrow(flagged) <= 3 && "sample" %in% names(flagged)) {
     return(paste0(if (nrow(flagged) == 1) "Mismatch: " else "Mismatches: ",
-                  paste0(flagged$replicate, " (reported ", flagged$reported_sex, ", predicted ",
+                  paste0(flagged$sample, " (reported ", flagged$reported_sex, ", predicted ",
                          flagged$predicted_sex, ")", collapse = ", ")))
   }
   paste(c("Mismatches:", .mismatchSubtitleLines(df)), collapse = "\n")
@@ -81,9 +81,9 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 #
 # ggplot2 drops rows with a non-finite plotted value (log10(0) = -Inf, an
 # infinite ratio from a zero denominator with pseudocount 0 as for a WGS
-# replicate with no chrX signal, or NA from a failed extraction). They are listed
-# in the subtitle instead, as "replicate: predicted_sex (not plotted)". Above
-# summarize_threshold rows (or without a `replicate` column), one line per
+# sample with no chrX signal, or NA from a failed extraction). They are listed
+# in the subtitle instead, as "sample: predicted_sex (not plotted)". Above
+# summarize_threshold rows (or without a `sample` column), one line per
 # predicted_sex with a count. NULL if every row can be plotted.
 
 .notPlottedSubtitleLines <- function(df, plotted_cols, summarize_threshold = 10) {
@@ -93,29 +93,29 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
   flagged <- df[which(not_plotted), , drop = FALSE]
   label <- ifelse(is.na(flagged$predicted_sex), "no call", flagged$predicted_sex)
 
-  if (nrow(flagged) > summarize_threshold || !"replicate" %in% names(flagged)) {
+  if (nrow(flagged) > summarize_threshold || !"sample" %in% names(flagged)) {
     counts <- sort(table(label), decreasing = TRUE)
-    return(paste0(as.integer(counts), " replicates: ", names(counts), " (not plotted)"))
+    return(paste0(as.integer(counts), " samples: ", names(counts), " (not plotted)"))
   }
 
-  paste0(flagged$replicate, ": ", label, " (not plotted)")
+  paste0(flagged$sample, ": ", label, " (not plotted)")
 }
 
-# Join a replicate vector onto a long-format tibble ---------------------------
+# Join a sample vector onto a long-format tibble ---------------------------
 #
-# Named vector matched by replicate; unnamed vector matched by position.
+# Named vector matched by sample; unnamed vector matched by position.
 
-.joinReplicateVector <- function(df,
+.joinSampleVector <- function(df,
                                  values,
                                  col_name) {
-  replicate_levels <- unique(df$replicate)
+  sample_levels <- unique(df$sample)
   values_df <- if (!is.null(names(values))) {
-    tibble::tibble(replicate = names(values), value = unname(values))
+    tibble::tibble(sample = names(values), value = unname(values))
   } else {
-    tibble::tibble(replicate = replicate_levels, value = values)
+    tibble::tibble(sample = sample_levels, value = values)
   }
   names(values_df)[2] <- col_name
-  dplyr::left_join(df, values_df, by = "replicate")
+  dplyr::left_join(df, values_df, by = "sample")
 }
 
 # Reorder rows by mismatch-category z-order priority ---------------------------
@@ -229,43 +229,43 @@ seq2sexPalette <- function() {
   )
 }
 
-#' Get the CPM of each marker gene per replicate (RNA)
+#' Get the CPM of each marker gene per sample (RNA)
 #'
-#' Pseudobulks `object` by replicate and returns the CPM of each marker gene
+#' Pseudobulks `object` by sample and returns the CPM of each marker gene
 #' that is present: the per-gene values that `extractRNA()` averages into
 #' `male_signal` and `female_signal`.
 #'
 #' @inheritParams extractRNA
 #' @param object any RNA input that `extractRNA()` accepts: a `Seurat`,
 #'   `SingleCellExperiment` or `SummarizedExperiment` object, a MarchR
-#'   project, a plain feature (gene) x cell/replicate matrix of raw counts, or
+#'   project, a plain feature (gene) x cell/sample matrix of raw counts, or
 #'   the path to a count file or Cell Ranger output.
-#' @param replicate_labels which replicate each column belongs to, as for
+#' @param sample_labels which sample each column belongs to, as for
 #'   `extractRNA()`: a metadata column name, or a vector of length
 #'   `ncol(object)`. Required for cell-level data; bulk
-#'   `SummarizedExperiment` objects and count files default to one replicate
+#'   `SummarizedExperiment` objects and count files default to one sample
 #'   per column or file.
 #'
-#' @return a long-format tibble with columns `gene`, `class`, `replicate`,
+#' @return a long-format tibble with columns `gene`, `class`, `sample`,
 #'   `cpm`.
 #'
 #' @examples
 #' data(sample_data)
 #' markers <- getSexMarkers(species = "human", assay = "RNA")
-#' head(getMarkerCPM(sample_data, markers, replicate_labels = "replicate"))
+#' head(getMarkerCPM(sample_data, markers, sample_labels = "sample"))
 #'
 #' @export
 getMarkerCPM <- function(object,
                           markers,
-                          replicate_labels = NULL,
+                          sample_labels = NULL,
                           use_assay = NULL,
                           use_layer = NULL) {
-  pb <- .rnaPseudobulk(object, markers, replicate_labels, use_assay, use_layer)
+  pb <- .rnaPseudobulk(object, markers, sample_labels, use_assay, use_layer)
   .markerCPMLong(pb)
 }
 
 # Pseudobulk (from .rnaPseudobulk()) -> long tibble of CPM per gene and
-# replicate
+# sample
 .markerCPMLong <- function(pb) {
   if (!requireNamespace("tidyr", quietly = TRUE)) {
     stop("Package 'tidyr' is required for getMarkerCPM() (install.packages('tidyr'))", call. = FALSE)
@@ -273,37 +273,37 @@ getMarkerCPM <- function(object,
   cpm_mat <- sweep(pb$counts, 2, pb$library_size, "/") * 1e6
   long <- as.data.frame(cpm_mat, check.names = FALSE)
   long$gene <- rownames(cpm_mat)
-  long <- tidyr::pivot_longer(long, cols = -"gene", names_to = "replicate", values_to = "cpm")
+  long <- tidyr::pivot_longer(long, cols = -"gene", names_to = "sample", values_to = "cpm")
   long <- dplyr::left_join(long, unique(pb$markers[, c("gene", "class")]), by = "gene")
-  tibble::as_tibble(long[, c("gene", "class", "replicate", "cpm")])
+  tibble::as_tibble(long[, c("gene", "class", "sample", "cpm")])
 }
 
-# reported_sex for plotMarkerGenes(), as one value per replicate (named by
-# replicate) wherever it can be resolved as predictSex() does: a metadata
+# reported_sex for plotMarkerGenes(), as one value per sample (named by
+# sample) wherever it can be resolved as predictSex() does: a metadata
 # column name, or an unnamed vector with one value per cell, is reduced to
-# one value per replicate. A named vector, or an unnamed one with one value
-# per replicate, is returned as given.
-.replicateReportedSex <- function(reported_sex, object, pb, replicate_labels, use_assay) {
+# one value per sample. A named vector, or an unnamed one with one value
+# per sample, is returned as given.
+.sampleReportedSex <- function(reported_sex, object, pb, sample_labels, use_assay) {
   if (is.null(reported_sex) || !is.null(names(reported_sex))) return(reported_sex)
   reps <- colnames(pb$counts)
   is_name <- is.character(reported_sex) && length(reported_sex) == 1
   if (is_name && inherits(object, "MarchRProject")) {
-    return(.marchrReportedSex(object, reported_sex, replicate_labels, use_assay))
+    return(.marchrReportedSex(object, reported_sex, sample_labels, use_assay))
   }
   if (is_name && .hasMetadataColumn(object, reported_sex)) {
     reported_sex <- .resolveMetadataColumn(object, reported_sex)
-  } else if (length(reported_sex) == length(reps) || is.null(pb$cell_replicates) ||
-             length(reported_sex) != length(pb$cell_replicates)) {
+  } else if (length(reported_sex) == length(reps) || is.null(pb$cell_samples) ||
+             length(reported_sex) != length(pb$cell_samples)) {
     return(reported_sex)
   }
-  stats::setNames(.collapsePerCellToReplicate(reported_sex, pb$cell_replicates, reps), reps)
+  stats::setNames(.collapsePerCellToSample(reported_sex, pb$cell_samples, reps), reps)
 }
 
-#' Plot the CPM of each marker gene per replicate (RNA)
+#' Plot the CPM of each marker gene per sample (RNA)
 #'
-#' Shows the CPM of every marker gene in every replicate, one panel per
+#' Shows the CPM of every marker gene in every sample, one panel per
 #' gene, to show which genes drove a call. By default a dot plot: one point
-#' per replicate, split by reported sex and colored by predicted sex, with
+#' per sample, split by reported sex and colored by predicted sex, with
 #' mismatches (predicted sex different from reported sex) highlighted and
 #' labeled. With the `ggh4x` package installed, each gene's panel header is
 #' colored by its class (female or male marker).
@@ -313,23 +313,23 @@ getMarkerCPM <- function(object,
 #'   If `NULL` (default), the shipped RNA markers for `species` are used;
 #'   give `markers` for a custom marker set.
 #' @param results optional: the list returned by `predictSex()` for the same
-#'   `object` and `replicate_labels`. The predicted and reported sex of each
-#'   replicate are taken from it (matched by replicate name), and so is the
+#'   `object` and `sample_labels`. The predicted and reported sex of each
+#'   sample are taken from it (matched by sample name), and so is the
 #'   species when `markers` and `species` are not given.
 #' @param species used only when `markers` is `NULL`: the species whose
 #'   shipped RNA markers to use (see `predictSex()`). Default `NULL`: the
 #'   species of `results`, otherwise `"human"`.
 #' @param reported_sex,predicted_sex optional, instead of `results`: one
-#'   value per replicate, as a vector named by replicate (or, unnamed, one
-#'   value per replicate in the sorted order of the replicate names).
+#'   value per sample, as a vector named by sample (or, unnamed, one
+#'   value per sample in the sorted order of the sample names).
 #'   `reported_sex` can also be a metadata column name or a vector with one
-#'   value per cell, reduced to one value per replicate as in `predictSex()`;
+#'   value per cell, reduced to one value per sample as in `predictSex()`;
 #'   it is read by its first letter, ignoring case. Values given here replace
 #'   those from `results`.
-#' @param plot_type `"dotplot"` (default; one point per replicate, split by
-#'   reported sex, with replicates without one under `"Unknown"`) or
+#' @param plot_type `"dotplot"` (default; one point per sample, split by
+#'   reported sex, with samples without one under `"Unknown"`) or
 #'   `"histogram"` (a histogram for each gene instead of points; for many
-#'   replicates). The dot plot spreads overlapping points with the
+#'   samples). The dot plot spreads overlapping points with the
 #'   `ggbeeswarm` package and labels mismatches with `ggrepel`, when they are
 #'   installed. Marker genes missing from the data are named in the caption.
 #' @param log_scale plot `log10(CPM + 1)` (default) or CPM.
@@ -343,10 +343,10 @@ getMarkerCPM <- function(object,
 #' @examples
 #' data(sample_data)
 #' res <- predictSex(sample_data, modality = "RNA", species = "human",
-#'                   replicate_labels = "replicate", reported_sex = "reported_sex",
+#'                   sample_labels = "sample", reported_sex = "reported_sex",
 #'                   verbose = FALSE)
 #' if (requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)) {
-#'   plotMarkerGenes(sample_data, results = res, replicate_labels = "replicate", verbose = FALSE)
+#'   plotMarkerGenes(sample_data, results = res, sample_labels = "sample", verbose = FALSE)
 #' }
 #'
 #' @export
@@ -354,7 +354,7 @@ plotMarkerGenes <- function(object,
                              markers = NULL,
                              results = NULL,
                              species = NULL,
-                             replicate_labels = NULL,
+                             sample_labels = NULL,
                              use_assay = NULL,
                              use_layer = NULL,
                              reported_sex = NULL,
@@ -377,9 +377,9 @@ plotMarkerGenes <- function(object,
            call. = FALSE)
     }
     res <- results$results
-    if (is.null(predicted_sex)) predicted_sex <- stats::setNames(res$predicted_sex, res$replicate)
+    if (is.null(predicted_sex)) predicted_sex <- stats::setNames(res$predicted_sex, res$sample)
     if (is.null(reported_sex) && "reported_sex" %in% names(res)) {
-      reported_sex <- stats::setNames(res$reported_sex, res$replicate)
+      reported_sex <- stats::setNames(res$reported_sex, res$sample)
     }
     if (is.null(markers) && is.null(species)) species <- results$parameters$species
   }
@@ -394,10 +394,10 @@ plotMarkerGenes <- function(object,
   }
 
   if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : Computing marker gene CPM.")
-  pb <- .quietUnless(verbose, .rnaPseudobulk(object, markers, replicate_labels, use_assay, use_layer))
+  pb <- .quietUnless(verbose, .rnaPseudobulk(object, markers, sample_labels, use_assay, use_layer))
   cpm_long <- .markerCPMLong(pb)
   reps <- colnames(pb$counts)
-  reported_sex <- .replicateReportedSex(reported_sex, object, pb, replicate_labels, use_assay)
+  reported_sex <- .sampleReportedSex(reported_sex, object, pb, sample_labels, use_assay)
   missing_genes <- setdiff(unique(markers$gene), unique(cpm_long$gene))
 
   # Female markers first, then male; each class in its marker-list order
@@ -406,11 +406,11 @@ plotMarkerGenes <- function(object,
   cpm_long$plot_value <- if (log_scale) log10(cpm_long$cpm + 1) else cpm_long$cpm
 
   if (!is.null(reported_sex)) {
-    cpm_long <- .joinReplicateVector(cpm_long, .perReplicate(reported_sex, reps, "reported_sex"), "reported_sex")
+    cpm_long <- .joinSampleVector(cpm_long, .perSample(reported_sex, reps, "reported_sex"), "reported_sex")
     cpm_long$reported_sex <- .standardizeReportedSex(cpm_long$reported_sex)
   }
   if (!is.null(predicted_sex)) {
-    cpm_long <- .joinReplicateVector(cpm_long, .perReplicate(predicted_sex, reps, "predicted_sex"), "predicted_sex")
+    cpm_long <- .joinSampleVector(cpm_long, .perSample(predicted_sex, reps, "predicted_sex"), "predicted_sex")
   }
   has_reported  <- "reported_sex" %in% names(cpm_long)
   has_predicted <- "predicted_sex" %in% names(cpm_long)
@@ -428,10 +428,10 @@ plotMarkerGenes <- function(object,
   }
 
   if (is.null(subtitle) && has_reported && has_predicted) {
-    per_replicate <- unique(cpm_long[, c("replicate", "reported_sex", "predicted_sex", "mismatch")])
-    subtitle <- .mismatchSubtitle(per_replicate)
+    per_sample <- unique(cpm_long[, c("sample", "reported_sex", "predicted_sex", "mismatch")])
+    subtitle <- .mismatchSubtitle(per_sample)
   }
-  if (is.null(title)) title <- "Marker gene CPM per replicate"
+  if (is.null(title)) title <- "Marker gene CPM per sample"
   caption <- if (length(missing_genes)) {
     paste0("Not in the data: ", paste(missing_genes, collapse = ", "))
   } else NULL
@@ -444,21 +444,21 @@ plotMarkerGenes <- function(object,
   }
 }
 
-# One value per replicate: a named vector is matched by name; an unnamed one
-# must have one value per replicate (sorted replicate names)
-.perReplicate <- function(values, reps, what) {
+# One value per sample: a named vector is matched by name; an unnamed one
+# must have one value per sample (sorted sample names)
+.perSample <- function(values, reps, what) {
   if (!is.null(names(values))) {
     missing <- setdiff(reps, names(values))
     if (length(missing) > 0) {
-      warning(length(missing), " of ", length(reps), " replicates have no ", what, " (e.g. ",
-              paste(utils::head(missing, 3), collapse = ", "), "). Check that replicate_labels gives the same ",
-              "replicate names as in the predictSex() call.", call. = FALSE)
+      warning(length(missing), " of ", length(reps), " samples have no ", what, " (e.g. ",
+              paste(utils::head(missing, 3), collapse = ", "), "). Check that sample_labels gives the same ",
+              "sample names as in the predictSex() call.", call. = FALSE)
     }
     return(values)
   }
   if (length(values) != length(reps)) {
-    stop(what, " has ", length(values), " values but there are ", length(reps), " replicates. Give one value ",
-         "per replicate, named by replicate, or use results = predictSex(...).", call. = FALSE)
+    stop(what, " has ", length(values), " values but there are ", length(reps), " samples. Give one value ",
+         "per sample, named by sample, or use results = predictSex(...).", call. = FALSE)
   }
   stats::setNames(values, sort(reps))
 }
@@ -510,7 +510,7 @@ plotMarkerGenes <- function(object,
                                                   breaks = .legendBreaks(cpm_long$plot_category))) +
     ggplot2::labs(
       x = if (log_scale) .LOG10_CPM_LABEL else "CPM",
-      y = "Number of replicates",
+      y = "Number of samples",
       title = title, subtitle = subtitle, caption = caption
     )
   if (has_category) p <- p + ggplot2::labs(fill = if (!has_predicted && has_reported) "Reported sex" else "Predicted sex")
@@ -519,7 +519,7 @@ plotMarkerGenes <- function(object,
 
 # Dot plot variant of plotMarkerGenes() ---------------------------
 #
-# One panel per gene, each with its own y axis, one point per replicate. With a
+# One panel per gene, each with its own y axis, one point per sample. With a
 # reported sex, the x axis splits each panel by it and mismatches are
 # labeled in every panel.
 
@@ -563,7 +563,7 @@ plotMarkerGenes <- function(object,
   if (any(cpm_long$mismatch, na.rm = TRUE) && requireNamespace("ggrepel", quietly = TRUE)) {
     # Every row is passed (blank labels for the rest) so the labels sit on
     # their points
-    cpm_long$mismatch_label <- ifelse(cpm_long$mismatch %in% TRUE, cpm_long$replicate, "")
+    cpm_long$mismatch_label <- ifelse(cpm_long$mismatch %in% TRUE, cpm_long$sample, "")
     p <- p + ggrepel::geom_text_repel(
       data = cpm_long, ggplot2::aes(label = mismatch_label), position = position,
       size = 2.6, color = "black", fontface = "bold", min.segment.length = 0, seed = 1,
@@ -653,10 +653,10 @@ plotMarkerGenes <- function(object,
   bquote(log[10] * .(paste0("(", what, if (pseudocount > 0) paste0(" + ", pseudocount), ")")))
 }
 
-#' Plot the male/female signal ratio of each replicate
+#' Plot the male/female signal ratio of each sample
 #'
 #' Shows the ratio of male to female marker signal that each call rests on,
-#' for any modality. By default a dot plot: one point per replicate along
+#' for any modality. By default a dot plot: one point per sample along
 #' the ratio, in one row per reported sex, colored by predicted sex, with
 #' mismatches (predicted sex different from reported sex) highlighted and
 #' labeled. The thresholds are drawn as dashed lines and the female,
@@ -666,20 +666,20 @@ plotMarkerGenes <- function(object,
 #'   `ratio` and `predicted_sex` columns (e.g. `classifySex()` output, or
 #'   `predictSex()$results`). With the list, the thresholds are taken from
 #'   its `parameters` unless given below. A `reported_sex` column splits the
-#'   replicates by reported sex (without it, or where it is missing, they are
+#'   samples by reported sex (without it, or where it is missing, they are
 #'   in a row labeled `"Unknown"`) and adds mismatch coloring; with a
-#'   `replicate` column too, mismatches are listed and labeled.
+#'   `sample` column too, mismatches are listed and labeled.
 #' @param male_threshold,female_threshold the thresholds to draw. If `NULL`,
 #'   taken from `results$parameters` when `results` is the `predictSex()`
 #'   list, otherwise 1 and 0.1.
-#' @param plot_type `"dotplot"` (default; one point per replicate) or
-#'   `"histogram"` (for many replicates). The dot plot spreads overlapping
+#' @param plot_type `"dotplot"` (default; one point per sample) or
+#'   `"histogram"` (for many samples). The dot plot spreads overlapping
 #'   points with the `ggbeeswarm` package and labels mismatches with
 #'   `ggrepel`, when they are installed.
 #' @param log_scale plot `log10(ratio)` (default) or the ratio.
 #' @param bins number of histogram bins (histogram only).
 #' @param title,subtitle optional. The default subtitle lists the mismatches
-#'   and any replicate that cannot be plotted (e.g. a ratio of 0 on the log
+#'   and any sample that cannot be plotted (e.g. a ratio of 0 on the log
 #'   scale). The thresholds used are in `results$parameters$threshold_note`.
 #'
 #' @return a `ggplot2` object.
@@ -687,7 +687,7 @@ plotMarkerGenes <- function(object,
 #' @examples
 #' data(sample_data)
 #' res <- predictSex(sample_data, modality = "RNA", species = "human",
-#'                   replicate_labels = "replicate", reported_sex = "reported_sex",
+#'                   sample_labels = "sample", reported_sex = "reported_sex",
 #'                   verbose = FALSE)
 #' if (requireNamespace("ggplot2", quietly = TRUE)) plotSexRatio(res)
 #'
@@ -728,7 +728,7 @@ plotSexRatio <- function(results,
   if (is.null(subtitle)) {
     lines <- c(
       if (!has_lines) "No thresholds: the calls are uncalibrated (see parameters$threshold_note).",
-      if (has_reported && "replicate" %in% names(results)) .mismatchSubtitle(results),
+      if (has_reported && "sample" %in% names(results)) .mismatchSubtitle(results),
       .notPlottedSubtitleLines(results, "plot_value")
     )
     subtitle <- if (length(lines)) paste(lines, collapse = "\n") else NULL
@@ -750,7 +750,7 @@ plotSexRatio <- function(results,
       ggplot2::geom_histogram(bins = bins, position = "stack", color = "white", linewidth = 0.2) +
       seq2sexTheme() + fill_scale +
       ggplot2::scale_y_continuous(breaks = .integerBreaks, expand = ggplot2::expansion(mult = c(0, 0.05))) +
-      ggplot2::labs(x = x_title, y = "Number of replicates", fill = "Predicted sex", title = title,
+      ggplot2::labs(x = x_title, y = "Number of samples", fill = "Predicted sex", title = title,
                     subtitle = subtitle))
   }
 
@@ -772,9 +772,9 @@ plotSexRatio <- function(results,
     ggplot2::geom_point(position = position, shape = 21, size = 2.6, stroke = 0.5, color = "black") +
     seq2sexTheme() + fill_scale +
     ggplot2::labs(x = x_title, y = "Reported sex", fill = "Predicted sex", title = title, subtitle = subtitle)
-  if (any(plotted$mismatch, na.rm = TRUE) && "replicate" %in% names(plotted) &&
+  if (any(plotted$mismatch, na.rm = TRUE) && "sample" %in% names(plotted) &&
       requireNamespace("ggrepel", quietly = TRUE)) {
-    plotted$mismatch_label <- ifelse(plotted$mismatch %in% TRUE, plotted$replicate, "")
+    plotted$mismatch_label <- ifelse(plotted$mismatch %in% TRUE, plotted$sample, "")
     p <- p + ggrepel::geom_text_repel(data = plotted, ggplot2::aes(label = mismatch_label), position = position,
                                       size = 3, fontface = "bold", min.segment.length = 0, seed = 1,
                                       max.overlaps = Inf, show.legend = FALSE)
@@ -785,7 +785,7 @@ plotSexRatio <- function(results,
 #' Plot male- against female-associated signal
 #'
 #' Scatter plot of female marker signal (x) against male marker signal (y),
-#' one point per replicate, for any modality. The two thresholds are drawn
+#' one point per sample, for any modality. The two thresholds are drawn
 #' as dashed lines, and the male (above the upper line), ambiguous and female
 #' (below the lower line) zones are shaded. Points are colored as in
 #' `plotSexRatio()`, and mismatches are labeled (with the `ggrepel` package,
@@ -796,7 +796,7 @@ plotSexRatio <- function(results,
 #'   `classifySex()` output, or `predictSex()$results`). With the list, the
 #'   thresholds and pseudocount are taken from its `parameters` unless given
 #'   below. A `reported_sex`
-#'   column adds mismatch coloring; with a `replicate` column too, the
+#'   column adds mismatch coloring; with a `sample` column too, the
 #'   mismatches are listed and labeled.
 #' @param male_threshold,female_threshold the thresholds to draw. If `NULL`,
 #'   taken from `results$parameters` when `results` is the `predictSex()`
@@ -808,7 +808,7 @@ plotSexRatio <- function(results,
 #' @param log_scale plot `log10(signal + pseudocount)` on both axes
 #'   (default) or the signal.
 #' @param title,subtitle optional. The default subtitle lists the mismatches
-#'   and any replicate that cannot be plotted (e.g. a zero signal on the log
+#'   and any sample that cannot be plotted (e.g. a zero signal on the log
 #'   scale with `pseudocount = 0`). The thresholds used are in
 #'   `results$parameters$threshold_note`.
 #'
@@ -817,7 +817,7 @@ plotSexRatio <- function(results,
 #' @examples
 #' data(sample_data)
 #' res <- predictSex(sample_data, modality = "RNA", species = "human",
-#'                   replicate_labels = "replicate", reported_sex = "reported_sex",
+#'                   sample_labels = "sample", reported_sex = "reported_sex",
 #'                   verbose = FALSE)
 #' if (requireNamespace("ggplot2", quietly = TRUE)) plotSexSignal(res)
 #'
@@ -861,7 +861,7 @@ plotSexSignal <- function(results,
   if (is.null(subtitle)) {
     lines <- c(
       if (!has_lines) "No thresholds: the calls are uncalibrated (see parameters$threshold_note).",
-      if (has_reported && "replicate" %in% names(results)) .mismatchSubtitle(results),
+      if (has_reported && "sample" %in% names(results)) .mismatchSubtitle(results),
       .notPlottedSubtitleLines(results, c("plot_x", "plot_y"))
     )
     # The square panel is narrow: wrap long lines
@@ -927,9 +927,9 @@ plotSexSignal <- function(results,
   if (!log_scale) {
     p <- p + ggplot2::scale_x_continuous(labels = .plainNumbers) + ggplot2::scale_y_continuous(labels = .plainNumbers)
   }
-  if (any(plotted$mismatch, na.rm = TRUE) && "replicate" %in% names(plotted) &&
+  if (any(plotted$mismatch, na.rm = TRUE) && "sample" %in% names(plotted) &&
       requireNamespace("ggrepel", quietly = TRUE)) {
-    plotted$mismatch_label <- ifelse(plotted$mismatch %in% TRUE, plotted$replicate, "")
+    plotted$mismatch_label <- ifelse(plotted$mismatch %in% TRUE, plotted$sample, "")
     p <- p + ggrepel::geom_text_repel(data = plotted, ggplot2::aes(label = mismatch_label), size = 3,
                                       fontface = "bold", min.segment.length = 0, seed = 1, max.overlaps = Inf,
                                       show.legend = FALSE)

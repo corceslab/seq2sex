@@ -8,18 +8,18 @@ test_that("manual thresholds keep the depth check for a single marker class", {
                      99500, 2000, 99600, 99400), nrow = 2, byrow = TRUE,
                    dimnames = list(c("geneX1", "geneOther"), paste0("r", 1:4)))
   expect_warning(
-    r <- predictSex(counts, modality = "RNA", species = "human", replicate_labels = colnames(counts),
+    r <- predictSex(counts, modality = "RNA", species = "human", sample_labels = colnames(counts),
                     female_markers = "geneX1", male_markers = c("geneY1", "geneY2"),
                     male_threshold = 0.5, female_threshold = 0.1, verbose = FALSE),
     "None of the 2 male-associated")
   expect_equal(r$parameters$threshold_method, "manual")
   expect_equal(r$parameters$markers_used, "female_only")
-  expect_equal(r$results$predicted_sex[r$results$replicate == "r2"], "insufficient_evidence")
-  expect_equal(r$results$predicted_sex[r$results$replicate == "r1"], "F")
+  expect_equal(r$results$predicted_sex[r$results$sample == "r2"], "insufficient_evidence")
+  expect_equal(r$results$predicted_sex[r$results$sample == "r1"], "F")
 })
 
 test_that("a missing evidence_ok value means insufficient evidence", {
-  st <- data.frame(replicate = paste0("r", 1:4), male_signal = c(100, 0, 90, 1),
+  st <- data.frame(sample = paste0("r", 1:4), male_signal = c(100, 0, 90, 1),
                    female_signal = c(0, 300, 1, 280), evidence_ok = c(TRUE, TRUE, NA, TRUE))
   r <- predictSex(st, modality = "RNA", species = "human", verbose = FALSE)
   expect_equal(r$results$predicted_sex[3], "insufficient_evidence")
@@ -38,15 +38,15 @@ test_that("n_cores is checked", {
 test_that("the minimum marker reads used is recorded in parameters", {
   counts <- makeTestCounts()
   r <- suppressMessages(predictSex(counts, modality = "RNA", species = "human",
-                                   replicate_labels = colnames(counts),
+                                   sample_labels = colnames(counts),
                                    female_markers = "geneX1", male_markers = c("geneY1", "geneY2"),
                                    male_threshold = 1, female_threshold = 0.1, verbose = FALSE))
-  expect_equal(r$parameters$min_marker_reads_per_replicate, 20)
+  expect_equal(r$parameters$min_marker_reads_per_sample, 20)
 })
 
 test_that("verbose = FALSE hides information messages but keeps the results", {
   counts <- makeTestCounts()
-  run <- function(v) predictSex(counts, modality = "RNA", species = "human", replicate_labels = colnames(counts),
+  run <- function(v) predictSex(counts, modality = "RNA", species = "human", sample_labels = colnames(counts),
                                 female_markers = "geneX1", male_markers = c("geneY1", "geneY2"),
                                 male_threshold = 1, female_threshold = 0.1, verbose = v)
   expect_silent(r <- run(FALSE))
@@ -68,7 +68,7 @@ test_that("normalized RNA count files are kept as normalized", {
 
 test_that("predictSex records the time of each step", {
   counts <- makeTestCounts()
-  r <- suppressMessages(predictSex(counts, modality = "RNA", species = "human", replicate_labels = colnames(counts),
+  r <- suppressMessages(predictSex(counts, modality = "RNA", species = "human", sample_labels = colnames(counts),
                                    female_markers = "geneX1", male_markers = c("geneY1", "geneY2"),
                                    male_threshold = 1, female_threshold = 0.1, verbose = FALSE))
   expect_named(r$time, c("total", "step1_setup", "step2_extraction", "step3_classification"))
@@ -77,13 +77,13 @@ test_that("predictSex records the time of each step", {
   steps <- sum(as.numeric(r$time[, -1]))
   expect_equal(steps, as.numeric(r$time$total), tolerance = 1e-6)
   # a signal table has no extraction to speak of; batch mode records time too
-  st <- data.frame(replicate = c("a", "b"), male_signal = c(100, 0), female_signal = c(0, 100))
+  st <- data.frame(sample = c("a", "b"), male_signal = c(100, 0), female_signal = c(0, 100))
   expect_named(predictSex(st, modality = "RNA", species = "human", verbose = FALSE)$time,
                c("total", "step1_setup", "step2_extraction", "step3_classification"))
 })
 
 test_that("verbose progress messages are numbered by step", {
-  st <- data.frame(replicate = c("a", "b"), male_signal = c(100, 0), female_signal = c(0, 100))
+  st <- data.frame(sample = c("a", "b"), male_signal = c(100, 0), female_signal = c(0, 100))
   msgs <- character(0)
   withCallingHandlers(predictSex(st, modality = "RNA", species = "human"),
                       message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") })

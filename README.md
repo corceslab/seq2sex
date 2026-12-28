@@ -5,10 +5,10 @@
 <!-- badges: start -->
 <!-- badges: end -->
 
-seq2sex is an R package that predicts the sex of each replicate (each sample, library or donor: the unit the data are grouped by) from sequencing data (RNA-seq, ATAC-seq or WGS), so that
+seq2sex is an R package that predicts the sex of each sample (a donor, a library, or any other group of cells or reads: whatever the data are grouped by) from sequencing data (RNA-seq, ATAC-seq or WGS), so that
 it can be checked against the reported sex to catch sample swaps and labelling errors. It compares male- and
 female-associated marker signal (Y-linked genes or regions against XIST and other inactive-X markers, or chrY
-against chrX coverage) and calls each replicate M, F or ambiguous.
+against chrX coverage) and calls each sample M, F or ambiguous.
 
 Shipped markers: RNA for human, mouse, chimp, macaque, marmoset and rat; ATAC for human (hg38, hg19) and mouse (mm10, mm39);
 WGS for human and mouse. Other genes, regions or chromosomes can be given with the `female_markers` and
@@ -54,7 +54,7 @@ Installation takes under 2 minutes. R package dependencies are listed in `DESCRI
 ```
 library(seq2sex)
 res <- predictSex(input = seurat_object, modality = "RNA", species = "human",
-                  replicate_labels = "donor", reported_sex = "sex")
+                  sample_labels = "donor", reported_sex = "sex")
 res$results
 plotSexRatio(res)
 ```

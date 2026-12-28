@@ -27,7 +27,7 @@ sample_peak_matrix <- function() {
 
 ref_signal <- function(pm) {
   # one region per marker: counts equal the fragments overlapping each marker
-  extractATACMatrix(pm$counts, atac_markers, replicate_labels = pm$meta$replicate)
+  extractATACMatrix(pm$counts, atac_markers, sample_labels = pm$meta$sample)
 }
 
 test_that("a peak matrix gives the fragment counts of the marker regions", {
@@ -39,8 +39,8 @@ test_that("a peak matrix gives the fragment counts of the marker regions", {
   frags <- BPCells::convert_to_fragments(fr[, 1:4], zero_based_coords = TRUE)
   cells <- BPCells::cellNames(frags)
   bp <- extractATACObject(frags, atac_markers,
-                          replicate_labels = pm$meta$replicate[match(cells, pm$meta$barcode)])
-  bp <- bp[match(sig$replicate, bp$replicate), ]
+                          sample_labels = pm$meta$sample[match(cells, pm$meta$barcode)])
+  bp <- bp[match(sig$sample, bp$sample), ]
   expect_equal(sig$male_signal, bp$male_signal)
   expect_equal(sig$female_signal, bp$female_signal)
 })
@@ -52,12 +52,12 @@ test_that("region names in several styles, and row ranges, are read", {
     m <- pm$counts
     rownames(m) <- if (style == ":") paste0(pm$feats$chr, ":", pm$feats$start, "-", pm$feats$end)
                    else paste0(pm$feats$chr, "_", pm$feats$start, "_", pm$feats$end)
-    expect_equal(extractATACMatrix(m, atac_markers, replicate_labels = pm$meta$replicate), ref)
+    expect_equal(extractATACMatrix(m, atac_markers, sample_labels = pm$meta$sample), ref)
   }
   # chromosome names without "chr"
   m <- pm$counts
   rownames(m) <- sub("^chr", "", rownames(m))
-  expect_equal(extractATACMatrix(m, atac_markers, replicate_labels = pm$meta$replicate), ref)
+  expect_equal(extractATACMatrix(m, atac_markers, sample_labels = pm$meta$sample), ref)
 
   skip_if_not_installed("SummarizedExperiment")
   skip_if_not_installed("GenomicRanges")
@@ -66,8 +66,8 @@ test_that("region names in several styles, and row ranges, are read", {
   se <- SummarizedExperiment::SummarizedExperiment(
     assays = list(PeakMatrix = m),
     rowRanges = GenomicRanges::GRanges(pm$feats$chr, IRanges::IRanges(pm$feats$start, pm$feats$end)),
-    colData = S4Vectors::DataFrame(donor = pm$meta$replicate, sex = pm$meta$reported_sex))
-  sig <- extractATACObject(se, atac_markers, replicate_labels = "donor", reported_sex = "sex")
+    colData = S4Vectors::DataFrame(donor = pm$meta$sample, sex = pm$meta$reported_sex))
+  sig <- extractATACObject(se, atac_markers, sample_labels = "donor", reported_sex = "sex")
   expect_equal(sig[, names(ref)], ref)
   expect_true("reported_sex" %in% names(sig))
 })
@@ -76,9 +76,9 @@ test_that("a Seurat object without fragment files is read from its counts", {
   skip_if_not_installed("SeuratObject")
   pm <- sample_peak_matrix()
   obj <- suppressWarnings(SeuratObject::CreateSeuratObject(
-    pm$counts, assay = "peaks", meta.data = data.frame(donor = pm$meta$replicate, row.names = pm$meta$barcode)))
-  expect_message(sig <- extractATACObject(obj, atac_markers, replicate_labels = "donor"), "count matrix")
-  expect_equal(sig$male_signal, ref_signal(pm)$male_signal[match(sig$replicate, ref_signal(pm)$replicate)])
+    pm$counts, assay = "peaks", meta.data = data.frame(donor = pm$meta$sample, row.names = pm$meta$barcode)))
+  expect_message(sig <- extractATACObject(obj, atac_markers, sample_labels = "donor"), "count matrix")
+  expect_equal(sig$male_signal, ref_signal(pm)$male_signal[match(sig$sample, ref_signal(pm)$sample)])
 })
 
 new_dir <- function() {
@@ -136,7 +136,7 @@ write_formats <- function(pm, dir) {
 
 test_that("every matrix file format gives the same signal", {
   pm <- sample_peak_matrix()
-  ref <- extractATACMatrix(pm$counts, atac_markers, replicate_labels = rep("x", ncol(pm$counts)))
+  ref <- extractATACMatrix(pm$counts, atac_markers, sample_labels = rep("x", ncol(pm$counts)))
   dir <- write_formats(pm, new_dir())
   paths <- c(file.path(dir, "s1"), file.path(dir, "s1", "outs", "filtered_peak_bc_matrix", "matrix.mtx.gz"),
              file.path(dir, "s2", "counts_matrix.mtx"), file.path(dir, "exprMatrix.tsv.gz"))
@@ -155,9 +155,9 @@ test_that("every matrix file format gives the same signal", {
   # pooled file split by donor with cell_metadata
   meta <- pm$meta
   by_donor <- extractATAC(file.path(dir, "exprMatrix.tsv.gz"), atac_markers, cell_metadata = meta,
-                          barcode_labels = "barcode", replicate_labels = "replicate", reported_sex = "reported_sex")
+                          barcode_labels = "barcode", sample_labels = "sample", reported_sex = "reported_sex")
   donor_ref <- ref_signal(pm)
-  by_donor <- by_donor[match(donor_ref$replicate, by_donor$replicate), ]
+  by_donor <- by_donor[match(donor_ref$sample, by_donor$sample), ]
   expect_equal(by_donor$male_signal, donor_ref$male_signal)
   expect_true(all(c("M", "F") %in% substr(toupper(by_donor$reported_sex), 1, 1)))
 })
@@ -167,28 +167,28 @@ test_that("predictSex calls sex from matrix files and objects", {
   dir <- write_formats(pm, new_dir())
   res <- predictSex(file.path(dir, "exprMatrix.tsv.gz"), modality = "ATAC", species = "human",
                     genome_build = "hg38", cell_metadata = pm$meta, barcode_labels = "barcode",
-                    replicate_labels = "replicate", reported_sex = "reported_sex",
+                    sample_labels = "sample", reported_sex = "reported_sex",
                     male_threshold = 0.5, female_threshold = 0.1, verbose = FALSE)
   expect_equal(sum(res$results$sex_mismatch, na.rm = TRUE), 0)
   expect_true(all(res$results$predicted_sex %in% c("M", "F")))
 
-  # an object with fewer than 6 replicates and no reported sex: default thresholds, with a warning
-  few <- pm$meta$replicate %in% unique(pm$meta$replicate)[1:3]
+  # an object with fewer than 6 samples and no reported sex: default thresholds, with a warning
+  few <- pm$meta$sample %in% unique(pm$meta$sample)[1:3]
   expect_warning(predictSex(pm$counts[, few], modality = "ATAC", species = "human", genome_build = "hg38",
-                            replicate_labels = pm$meta$replicate[few], verbose = FALSE),
+                            sample_labels = pm$meta$sample[few], verbose = FALSE),
                  "peak or tile count matrix")
 })
 
 test_that("matrices that cannot give a call are refused", {
   pm <- sample_peak_matrix()
   no_y <- pm$counts[!grepl("^chrY", rownames(pm$counts)), ]
-  expect_error(extractATACMatrix(no_y, atac_markers, replicate_labels = pm$meta$replicate), "no features on chrY")
+  expect_error(extractATACMatrix(no_y, atac_markers, sample_labels = pm$meta$sample), "no features on chrY")
   genes <- pm$counts
   rownames(genes) <- paste0("GENE", seq_len(nrow(genes)))
-  expect_error(extractATACMatrix(genes, atac_markers, replicate_labels = pm$meta$replicate), "not genomic regions")
+  expect_error(extractATACMatrix(genes, atac_markers, sample_labels = pm$meta$sample), "not genomic regions")
   norm <- pm$counts
   norm@x <- norm@x / 3.7
-  expect_error(extractATACMatrix(norm, atac_markers, replicate_labels = pm$meta$replicate), "whole numbers")
+  expect_error(extractATACMatrix(norm, atac_markers, sample_labels = pm$meta$sample), "whole numbers")
 })
 
 test_that("hg19 ATAC markers ship with the same regions", {

@@ -17,8 +17,8 @@ run <- function(input, ...) {
                               male_threshold = 1, female_threshold = 0.1, verbose = FALSE, ...))
 }
 
-test_that("replicate names come from the file or the folder", {
-  nm <- seq2sex:::.replicateNameFromPath
+test_that("sample names come from the file or the folder", {
+  nm <- seq2sex:::.sampleNameFromPath
   expect_equal(nm("/x/donor1.ReadsPerGene.out.tab"), "donor1")
   expect_equal(nm("/x/donor1/quant.sf"), "donor1")
   expect_equal(nm("/x/donor1/abundance.tsv"), "donor1")
@@ -38,24 +38,24 @@ test_that("STAR ReadsPerGene files are read with the strand column that has the 
   write_star(file.path(d, "f1.ReadsPerGene.out.tab"), female)
   write_star(file.path(d, "m1.ReadsPerGene.out.tab"), male)
   sig <- extractRNA(file.path(d, "f1.ReadsPerGene.out.tab"), hs)
-  expect_equal(sig$replicate, "f1")
+  expect_equal(sig$sample, "f1")
   expect_equal(sig$library_size, sum(female))
   res <- run(file.path(d, c("f1.ReadsPerGene.out.tab", "m1.ReadsPerGene.out.tab")), reported_sex = c("F", "M"))
   expect_equal(calls(res), c("F", "M"))
   expect_equal(res$results$sex_mismatch, c(FALSE, FALSE))
 })
 
-test_that("featureCounts files with several replicates give one replicate per column", {
+test_that("featureCounts files with several samples give one sample per column", {
   d <- tmp_dir()
   f <- file.path(d, "counts.txt")
   writeLines(c("# Program:featureCounts v2.0.6; Command:\"featureCounts\" ...",
                paste("Geneid", "Chr", "Start", "End", "Strand", "Length", "/data/f1.bam", "/data/m1.bam", sep = "\t"),
                sprintf("%s\tchrX\t1\t100\t+\t100\t%d\t%d", names(female), female, male)), f)
   res <- run(f, reported_sex = c(f1 = "F", m1 = "M"))
-  expect_equal(res$results$replicate, c("f1", "m1"))
+  expect_equal(res$results$sample, c("f1", "m1"))
   expect_equal(calls(res), c("F", "M"))
-  expect_error(suppressWarnings(predictSex(f, modality = "RNA", species = "human", replicate_labels = "x",
-                                           verbose = FALSE)), "holds 2 replicates")
+  expect_error(suppressWarnings(predictSex(f, modality = "RNA", species = "human", sample_labels = "x",
+                                           verbose = FALSE)), "holds 2 samples")
 })
 
 test_that("HTSeq, RSEM, Salmon, kallisto and merged tables are read", {
@@ -75,7 +75,7 @@ test_that("HTSeq, RSEM, Salmon, kallisto and merged tables are read", {
   writeLines(c("Name\tLength\tEffectiveLength\tTPM\tNumReads", sprintf("%s\t1000\t900\t1\t%.3f", tx, female)),
              file.path(d, "f2", "quant.sf"))
   sig <- extractRNA(file.path(d, "f2"), hs)
-  expect_equal(sig$replicate, "f2")
+  expect_equal(sig$sample, "f2")
   expect_true(sig$female_signal > 0)
   # kallisto
   dir.create(file.path(d, "m2"))
@@ -90,7 +90,7 @@ test_that("HTSeq, RSEM, Salmon, kallisto and merged tables are read", {
   writeLines(c("gene_id\tgene_name\tf3\tm3", sprintf("%s\t%s\t%.1f\t%.1f", ens[names(female)], names(female), female, male)),
              file.path(d, "salmon.merged.gene_counts.tsv"))
   res <- run(file.path(d, "salmon.merged.gene_counts.tsv"))
-  expect_equal(res$results$replicate, c("f3", "m3"))
+  expect_equal(res$results$sample, c("f3", "m3"))
   expect_equal(calls(res), c("F", "M"))
 })
 
@@ -113,19 +113,19 @@ write_cellranger <- function(dir, per_gene, n_cells = 20) {
   invisible(dir)
 }
 
-test_that("Cell Ranger matrix folders are read as one replicate each", {
+test_that("Cell Ranger matrix folders are read as one sample each", {
   d <- tmp_dir()
   write_cellranger(file.path(d, "f1", "outs", "filtered_feature_bc_matrix"), female[1:4])
   write_cellranger(file.path(d, "m1", "outs", "filtered_feature_bc_matrix"), male[1:4])
   sig <- extractRNA(file.path(d, "f1", "outs"), hs)
-  expect_equal(sig$replicate, "f1")
+  expect_equal(sig$sample, "f1")
   expect_equal(sig$n_cells, 20)
   res <- run(file.path(d, c("f1", "m1"), "outs", "filtered_feature_bc_matrix"))
-  expect_equal(res$results$replicate, c("f1", "m1"))
+  expect_equal(res$results$sample, c("f1", "m1"))
   expect_equal(calls(res), c("F", "M"))
-  # one value per barcode splits a folder into replicates
-  split <- suppressWarnings(extractRNA(file.path(d, "f1", "outs"), hs, replicate_labels = rep(c("a", "b"), each = 10)))
-  expect_equal(split$replicate, c("a", "b"))
+  # one value per barcode splits a folder into samples
+  split <- suppressWarnings(extractRNA(file.path(d, "f1", "outs"), hs, sample_labels = rep(c("a", "b"), each = 10)))
+  expect_equal(split$sample, c("a", "b"))
 })
 
 test_that("Cell Ranger .h5 files are read", {
@@ -146,13 +146,13 @@ test_that("Cell Ranger .h5 files are read", {
   fg[["feature_type"]] <- rep("Gene Expression", 5)
   h5$close_all()
   sig <- extractRNA(f, hs)
-  expect_equal(sig$replicate, "m1")
+  expect_equal(sig$sample, "m1")
   expect_equal(sig$n_cells, 2)
   expect_equal(sig$library_size, sum(m))
   expect_equal(sig$female_signal, 0)
 })
 
-test_that("SummarizedExperiment and DESeqDataSet objects work, one replicate per column", {
+test_that("SummarizedExperiment and DESeqDataSet objects work, one sample per column", {
   skip_if_not_installed("SummarizedExperiment")
   counts <- cbind(f1 = female, m1 = male, f2 = female * 2)
   rownames(counts) <- names(female)
@@ -160,7 +160,7 @@ test_that("SummarizedExperiment and DESeqDataSet objects work, one replicate per
     assays = list(counts = counts),
     colData = S4Vectors::DataFrame(sex = c("female", "male", "male"), row.names = colnames(counts)))
   res <- run(se, reported_sex = "sex")
-  expect_equal(res$results$replicate, c("f1", "f2", "m1"))
+  expect_equal(res$results$sample, c("f1", "f2", "m1"))
   expect_equal(calls(res), c("F", "F", "M"))
   expect_equal(res$results$sex_mismatch, c(FALSE, TRUE, FALSE))
 
@@ -197,11 +197,11 @@ test_that("ATAC BAM files count each read pair once", {
   fb <- make_atac_bam("f1", 200, 0)
   mb <- make_atac_bam("m1", 100, 100)
   sig <- extractATAC(fb, atac)
-  expect_equal(sig$replicate, "f1")
+  expect_equal(sig$sample, "f1")
   expect_equal(sig$female_signal, 200)
   res <- predictSex(c(fb, mb), modality = "ATAC", species = "human", genome_build = "hg38",
                     male_threshold = 0.5, female_threshold = 0.1, verbose = FALSE)
   expect_equal(calls(res), c("F", "M"))
-  expect_error(extractATAC(fb, atac, cell_metadata = data.frame(barcode = "A", replicate = "r")),
-               "counted as one replicate")
+  expect_error(extractATAC(fb, atac, cell_metadata = data.frame(barcode = "A", sample = "r")),
+               "counted as one sample")
 })

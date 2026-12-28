@@ -2,7 +2,7 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{plotSexRatio}
 \alias{plotSexRatio}
-\title{Plot the male/female signal ratio of each replicate}
+\title{Plot the male/female signal ratio of each sample}
 \usage{
 plotSexRatio(
   results,
@@ -20,16 +20,16 @@ plotSexRatio(
 \code{ratio} and \code{predicted_sex} columns (e.g. \code{classifySex()} output, or
 \code{predictSex()$results}). With the list, the thresholds are taken from
 its \code{parameters} unless given below. A \code{reported_sex} column splits the
-replicates by reported sex (without it, or where it is missing, they are
+samples by reported sex (without it, or where it is missing, they are
 in a row labeled \code{"Unknown"}) and adds mismatch coloring; with a
-\code{replicate} column too, mismatches are listed and labeled.}
+\code{sample} column too, mismatches are listed and labeled.}
 
 \item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},
 taken from \code{results$parameters} when \code{results} is the \code{predictSex()}
 list, otherwise 1 and 0.1.}
 
-\item{plot_type}{\code{"dotplot"} (default; one point per replicate) or
-\code{"histogram"} (for many replicates). The dot plot spreads overlapping
+\item{plot_type}{\code{"dotplot"} (default; one point per sample) or
+\code{"histogram"} (for many samples). The dot plot spreads overlapping
 points with the \code{ggbeeswarm} package and labels mismatches with
 \code{ggrepel}, when they are installed.}
 
@@ -38,7 +38,7 @@ points with the \code{ggbeeswarm} package and labels mismatches with
 \item{bins}{number of histogram bins (histogram only).}
 
 \item{title, subtitle}{optional. The default subtitle lists the mismatches
-and any replicate that cannot be plotted (e.g. a ratio of 0 on the log
+and any sample that cannot be plotted (e.g. a ratio of 0 on the log
 scale). The thresholds used are in \code{results$parameters$threshold_note}.}
 }
 \value{
@@ -46,7 +46,7 @@ a \code{ggplot2} object.
 }
 \description{
 Shows the ratio of male to female marker signal that each call rests on,
-for any modality. By default a dot plot: one point per replicate along
+for any modality. By default a dot plot: one point per sample along
 the ratio, in one row per reported sex, colored by predicted sex, with
 mismatches (predicted sex different from reported sex) highlighted and
 labeled. The thresholds are drawn as dashed lines and the female,
@@ -55,7 +55,7 @@ ambiguous and male zones are shaded.
 \examples{
 data(sample_data)
 res <- predictSex(sample_data, modality = "RNA", species = "human",
-                  replicate_labels = "replicate", reported_sex = "reported_sex",
+                  sample_labels = "sample", reported_sex = "reported_sex",
                   verbose = FALSE)
 if (requireNamespace("ggplot2", quietly = TRUE)) plotSexRatio(res)
 

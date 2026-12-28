@@ -12,16 +12,16 @@
 #' package source, in `data-raw/`.
 #'
 #' @format A Seurat object with 11 features (the 10 human RNA marker genes
-#'   and `other-genes`) and 600 cells (12 replicates of 50 cells):
+#'   and `other-genes`) and 600 cells (12 samples of 50 cells):
 #' \describe{
 #'   \item{counts}{raw counts (assay `"RNA"`, layer `"counts"`)}
-#'   \item{meta.data}{includes columns `replicate` (`"S1"` to `"S12"`, one
+#'   \item{meta.data}{includes columns `sample` (`"S1"` to `"S12"`, one
 #'   per donor) and `reported_sex` (`"Male"` or `"Female"`)}
 #' }
 #'
 #' @examples
 #' data(sample_data)
 #' if (requireNamespace("SeuratObject", quietly = TRUE)) {
-#'   table(sample_data$replicate, sample_data$reported_sex)
+#'   table(sample_data$sample, sample_data$reported_sex)
 #' }
 "sample_data"

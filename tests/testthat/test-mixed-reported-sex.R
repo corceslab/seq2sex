@@ -4,13 +4,13 @@ test_that("reported sex 'mixed' is recognised, not read as 'M' (0.3.0)", {
   expect_equal(std, c(rep("mixed", 6), "M", "M", "F", "F", NA, NA, NA, "M"))
 })
 
-test_that("a confident call on a mixed replicate is a mismatch; ambiguous is not", {
+test_that("a confident call on a mixed sample is a mismatch; ambiguous is not", {
   expect_equal(seq2sex:::.isSexMismatch(c("M", "F", "ambiguous", "insufficient_evidence", "M"),
                                         c("mixed", "mixed", "mixed", "mixed", "male")),
                c(TRUE, TRUE, FALSE, NA, FALSE))
 })
 
-test_that("mixed replicates are left out when the thresholds are set from the data", {
+test_that("mixed samples are left out when the thresholds are set from the data", {
   # 2 M and 2 F plus 10 'mixed' in between: the groups are found on the 4 alone
   std <- seq2sex:::.standardizeReportedSex
   r <- seq2sex:::.chooseThresholds(c(50, 60, 0, 0, rep(5, 10)), c(0, 0, 50, 60, rep(5, 10)),
@@ -22,8 +22,8 @@ test_that("mixed replicates are left out when the thresholds are set from the da
   expect_equal(r$male_threshold, r2$male_threshold)
 })
 
-test_that("predictSex on a signal table flags confident calls on mixed replicates", {
-  sig <- data.frame(replicate = c("a", "b", "c", "d"), male_signal = c(100, 0, 100, 40), female_signal = c(0, 100, 0, 60),
+test_that("predictSex on a signal table flags confident calls on mixed samples", {
+  sig <- data.frame(sample = c("a", "b", "c", "d"), male_signal = c(100, 0, 100, 40), female_signal = c(0, 100, 0, 60),
                     reported_sex = c("male", "female", "mixed", "mixed"))
   out <- suppressWarnings(predictSex(input = sig, modality = "RNA", species = "human", male_threshold = 1,
                                      female_threshold = 0.1, verbose = FALSE))$results

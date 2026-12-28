@@ -2,10 +2,10 @@
 #'
 #' Sums the counts of the matrix features (peaks or genome tiles) that
 #' overlap the male and female marker regions, and returns one pseudobulk row
-#' per replicate in the same form as `extractATAC()`. Use it when only a count
+#' per sample in the same form as `extractATAC()`. Use it when only a count
 #' matrix is available, without fragment files.
 #'
-#' @param object the counts, features (peaks or tiles) x cells or replicates, as
+#' @param object the counts, features (peaks or tiles) x cells or samples, as
 #'   one of:
 #'   \itemize{
 #'     \item a path: a Cell Ranger ATAC or ARC matrix folder
@@ -28,30 +28,30 @@
 #' @param markers a markers tibble from `getSexMarkers(assay = "ATAC", ...)`,
 #'   with columns `chrom`, `start`, `end`, `class`. The genome build must
 #'   match the one the matrix features use.
-#' @param replicate_labels which replicate each cell (column) belongs to: a
+#' @param sample_labels which sample each cell (column) belongs to: a
 #'   cell metadata column name (object metadata, or `cell_metadata` for a
 #'   path), or a vector with one value per column (with `cell_metadata`: one
-#'   value per row of it). Cells with a missing replicate are left out.
+#'   value per row of it). Cells with a missing sample are left out.
 #'   Default `NULL`:
 #'   \itemize{
-#'     \item a path with `cell_metadata`: its `"replicate"` column, or one
-#'     replicate named after the file or folder if it has none;
-#'     \item a path without `cell_metadata`: one replicate named after the
+#'     \item a path with `cell_metadata`: its `"sample"` column, or one
+#'     sample named after the file or folder if it has none;
+#'     \item a path without `cell_metadata`: one sample named after the
 #'     file or folder;
-#'     \item a Seurat object or `SingleCellExperiment`: one replicate for all
+#'     \item a Seurat object or `SingleCellExperiment`: one sample for all
 #'     cells (`"all_cells"`);
 #'     \item a `SummarizedExperiment` with a `Sample` column (e.g. from
-#'     `ArchR::getMatrixFromProject()`): one replicate per `Sample` value;
-#'     \item a plain matrix or other `SummarizedExperiment`: one replicate
+#'     `ArchR::getMatrixFromProject()`): one sample per `Sample` value;
+#'     \item a plain matrix or other `SummarizedExperiment`: one sample
 #'     per column.
 #'   }
-#' @param reported_sex optional reported sex, given like `replicate_labels`,
-#'   reduced to one value per replicate and returned as a `reported_sex`
+#' @param reported_sex optional reported sex, given like `sample_labels`,
+#'   reduced to one value per sample and returned as a `reported_sex`
 #'   column. With `cell_metadata`, its `"reported_sex"` column is used if
 #'   this is `NULL`.
 #' @param cell_metadata for a path only: optional data frame with one row per
 #'   cell, holding the cell barcodes and the columns named by
-#'   `replicate_labels` and `reported_sex`, as for a pooled fragment file in
+#'   `sample_labels` and `reported_sex`, as for a pooled fragment file in
 #'   `extractATAC()`. Matrix columns whose barcode is not in `cell_metadata`
 #'   are left out.
 #' @param barcode_labels with `cell_metadata`: the column holding the cell
@@ -61,11 +61,11 @@
 #' @param use_assay for a Seurat object or `SummarizedExperiment`: the assay
 #'   to read (default: the active assay, or `"counts"`, or the first one). For
 #'   an `.h5ad` file: a layer name (default: `X`).
-#' @param min_marker_reads_per_replicate as in `extractATAC()`: counts in the marker
+#' @param min_marker_reads_per_sample as in `extractATAC()`: counts in the marker
 #'   regions needed for a call (default 50). Not used for a call from chrX
 #'   alone; see below.
 #'
-#' @return a tibble with one row per replicate, with the columns of
+#' @return a tibble with one row per sample, with the columns of
 #'   `extractATAC()`.
 #'
 #' @details
@@ -85,7 +85,7 @@
 #' FIRRE), so the female signal of such a matrix is low and can even be higher
 #' in males than in females. The male signal (chrY) is not affected, so the
 #' calls still separate the sexes, mainly on the male signal. If the
-#' `female_signal` of known female replicates is unexpectedly low, check whether
+#' `female_signal` of known female samples is unexpectedly low, check whether
 #' the tiles holding the female regions are missing from the matrix.
 #'
 #' **Matrices without chrY.** Some pipelines remove chrY, so the male signal
@@ -97,11 +97,11 @@
 #' female-region count per million reference counts, and `male_signal` is 0.
 #' Two columns are added: `female_counts` (the raw count) and
 #' `autosomal_reference_counts` (the reference chromosome count), and
-#' `absent_marker_class` is `"male"`. A replicate with fewer than 50,000
+#' `absent_marker_class` is `"male"`. A sample with fewer than 50,000
 #' reference counts is `"insufficient_evidence"`; this replaces
-#' `min_marker_reads_per_replicate`, which is not used here. A minimum on the female-region counts would mark males (who have few
+#' `min_marker_reads_per_sample`, which is not used here. A minimum on the female-region counts would mark males (who have few
 #' such counts) as having too little evidence, while the reference count
-#' measures the depth of every replicate alike. `predictSex()` then uses its
+#' measures the depth of every sample alike. `predictSex()` then uses its
 #' own cutoffs (see `male_threshold` there). This is not done for tile
 #' matrices, where the female regions do not separate the sexes well, for
 #' other species, or with your own markers.
@@ -119,36 +119,36 @@
 #' \dontrun{
 #' markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
 #' extractATACMatrix("sample1/outs/filtered_peak_bc_matrix.h5", markers)
-#' extractATACMatrix(peak_matrix_se, markers, replicate_labels = "donor")
+#' extractATACMatrix(peak_matrix_se, markers, sample_labels = "donor")
 #' }
 #'
 #' @export
 extractATACMatrix <- function(object,
                               markers,
-                              replicate_labels = NULL,
+                              sample_labels = NULL,
                               reported_sex = NULL,
                               cell_metadata = NULL,
                               barcode_labels = NULL,
                               use_assay = NULL,
-                              min_marker_reads_per_replicate = 50) {
-  .checkMinMarkerReads(min_marker_reads_per_replicate)
+                              min_marker_reads_per_sample = 50) {
+  .checkMinMarkerReads(min_marker_reads_per_sample)
   # The reference chromosome is read too, for a call from chrX alone when the
   # matrix has no chrY features
   read_markers <- .withChrXOnlyReference(markers)
   if (is.character(object)) {
     if (length(object) != 1) stop("Give one matrix file or folder at a time.", call. = FALSE)
     rd <- .readATACMatrixFile(object, read_markers, use_assay)
-    name <- .replicateNameFromPath(object)
+    name <- .sampleNameFromPath(object)
     if (!is.null(cell_metadata)) {
       # Same rules as a pooled fragment file; cells not in cell_metadata are
       # left out
-      cells <- .atacCellTable(NULL, cell_metadata, replicate_labels, reported_sex, default_replicates = name,
+      cells <- .atacCellTable(NULL, cell_metadata, sample_labels, reported_sex, default_samples = name,
                               barcode_labels = barcode_labels, from_cell_metadata = TRUE)
       cm <- as.data.frame(cell_metadata)
       if (!any(cells$cell %in% rd$cells) && is.null(barcode_labels) && .row_names_info(cm) > 0 &&
           any(rownames(cm) %in% rd$cells)) {
         # The barcodes are the row names, not the "barcode" column
-        cells <- .atacCellTable(NULL, cm, replicate_labels, reported_sex, default_replicates = name,
+        cells <- .atacCellTable(NULL, cm, sample_labels, reported_sex, default_samples = name,
                                 barcode_labels = rownames(cm), from_cell_metadata = TRUE)
       }
       if (!any(cells$cell %in% rd$cells)) {
@@ -158,13 +158,13 @@ extractATACMatrix <- function(object,
       cells <- cells[cells$cell %in% rd$cells, , drop = FALSE]
       cells <- cells[order(match(cells$cell, rd$cells)), , drop = FALSE]
     } else {
-      for (x in list(replicate_labels, reported_sex)) {
+      for (x in list(sample_labels, reported_sex)) {
         if (is.character(x) && length(x) == 1 && length(rd$cells) != 1) {
-          stop("A column name was given for replicate_labels or reported_sex, but no cell_metadata.",
+          stop("A column name was given for sample_labels or reported_sex, but no cell_metadata.",
                call. = FALSE)
         }
       }
-      cells <- .atacCellTable(rd$cells, data.frame(row.names = seq_along(rd$cells)), replicate_labels,
+      cells <- .atacCellTable(rd$cells, data.frame(row.names = seq_along(rd$cells)), sample_labels,
                               reported_sex, name)
     }
   } else {
@@ -173,26 +173,26 @@ extractATACMatrix <- function(object,
       "all_cells"
     } else if (methods::is(object, "SummarizedExperiment") && "Sample" %in% names(rd$meta) &&
                !anyNA(rd$meta$Sample)) {
-      # e.g. ArchR getMatrixFromProject(): one replicate per Sample value, not per cell
+      # e.g. ArchR getMatrixFromProject(): one sample per Sample value, not per cell
       as.character(rd$meta$Sample)
     } else {
       rd$cells
     }
-    cells <- .atacCellTable(rd$cells, rd$meta, replicate_labels, reported_sex, default)
+    cells <- .atacCellTable(rd$cells, rd$meta, sample_labels, reported_sex, default)
   }
   chrX_only <- .checkMatrixFeatures(rd, read_markers)
   region_counts <- rd$A %*% rd$counts[, match(cells$cell, rd$cells), drop = FALSE]
   is_ref <- read_markers$class == "reference"
   result <- if (chrX_only) {
-    .summariseChrXOnly(region_counts, read_markers, cells$replicate)
+    .summariseChrXOnly(region_counts, read_markers, cells$sample)
   } else {
-    levels <- unique(cells$replicate)
-    .summariseWithReference(.pseudobulkRegions(region_counts, cells$replicate, levels), read_markers, levels,
-                            min_marker_reads_per_replicate,
+    levels <- unique(cells$sample)
+    .summariseWithReference(.pseudobulkRegions(region_counts, cells$sample, levels), read_markers, levels,
+                            min_marker_reads_per_sample,
                             reference_found = any(is_ref) && .plainChrom(read_markers$chrom[is_ref][1]) %in% rd$chroms)
   }
   if ("reported_sex" %in% names(cells)) {
-    result$reported_sex <- .collapsePerCellToReplicate(cells$reported_sex, cells$replicate, result$replicate)
+    result$reported_sex <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
   }
   result
 }
@@ -320,7 +320,7 @@ extractATACMatrix <- function(object,
 # whole small autosome (human chr21, mouse chr19): female_signal =
 # female-region counts per million reference counts. Peak matrices: human
 # females about 20x males (524 donors with reported sex); mouse 2,000 vs 70
-# (one kidney dataset, 2 F / 3 M replicates), so the mouse cutoffs are set wide.
+# (one kidney dataset, 2 F / 3 M samples), so the mouse cutoffs are set wide.
 # Tile matrices do not separate this way and are refused.
 #   min_reference_counts: fewer reference counts -> insufficient_evidence
 #   male_cutoff / female_cutoff: default cutoffs on female_signal
@@ -350,7 +350,7 @@ extractATACMatrix <- function(object,
   out
 }
 
-# One row per replicate, in the form of .summariseATAC(), with the male
+# One row per sample, in the form of .summariseATAC(), with the male
 # class marked absent and female_signal scaled to the reference chromosome
 .summariseChrXOnly <- function(mat, markers, reps) {
   min_reference_counts <- .CHRX_ONLY[[.chrXOnlySpecies(markers)]]$min_reference_counts
@@ -361,7 +361,7 @@ extractATACMatrix <- function(object,
   autosomal_reference_counts <- pb[which(markers$class == "reference")[1], ]
   n_female <- as.integer(colSums(pb[fem, , drop = FALSE] > 0))
   tibble::tibble(
-    replicate = levels,
+    sample = levels,
     male_signal = 0,
     female_signal = ifelse(autosomal_reference_counts > 0, 1e6 * female_counts / autosomal_reference_counts, NA_real_),
     marker_reads = female_counts,

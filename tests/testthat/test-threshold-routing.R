@@ -20,11 +20,11 @@ test_that("a clear male and female group sets the thresholds in the middle of th
   # midpoint 1 (log 0), gap 10,000-fold (4 on the log10 scale), h = 0.6
   expect_equal(log10(r$male_threshold), 0.6)
   expect_equal(log10(r$female_threshold), -0.6)
-  expect_match(r$note, "5 replicate\\(s\\) around ratio 0.01 and 5 around ratio 100")
+  expect_match(r$note, "5 sample\\(s\\) around ratio 0.01 and 5 around ratio 100")
   expect_match(r$note, "middle 30%")
 })
 
-test_that("two replicates per group are enough, one is not", {
+test_that("two samples per group are enough, one is not", {
   expect_equal(choose(c(0.01, 0.012, 100, 120))$method, "auto_detected")
   r <- choose(c(0.01, 0.012, 0.011, 100))
   expect_equal(r$method, "default")
@@ -62,7 +62,7 @@ test_that("the reported sex never moves the thresholds, and disagreement warns",
   expect_equal(r$method, "default")
 })
 
-test_that("replicates reported 'mixed' are left out of the groups", {
+test_that("samples reported 'mixed' are left out of the groups", {
   x <- c(0.01, 0.012, 100, 120, rep(1, 6))
   r <- choose(x, rs = c(rep(NA, 4), rep("mixed", 6)))
   expect_equal(r$method, "auto_detected")
@@ -95,7 +95,7 @@ test_that("single-marker-class and chrX-only thresholds are described on their o
 
 test_that("predictSex records method, markers_used and a full note", {
   s <- bimodal()
-  sig <- data.frame(replicate = paste0("r", 1:20), male_signal = s$male, female_signal = s$female)
+  sig <- data.frame(sample = paste0("r", 1:20), male_signal = s$male, female_signal = s$female)
   res <- predictSex(sig, modality = "RNA", species = "human", verbose = FALSE)
   expect_equal(res$parameters$threshold_method, "auto_detected")
   expect_equal(res$parameters$markers_used, "both")
@@ -108,32 +108,32 @@ test_that("predictSex records method, markers_used and a full note", {
 })
 
 test_that("own markers with no split are uncalibrated, with a warning", {
-  sig <- data.frame(replicate = paste0("r", 1:3), male_signal = c(100, 0, 50), female_signal = c(0, 100, 50))
+  sig <- data.frame(sample = paste0("r", 1:3), male_signal = c(100, 0, 50), female_signal = c(0, 100, 50))
   testthat::local_mocked_bindings(.predictSexFromSignal = function(signal, ...) {
     out <- tibble::as_tibble(signal); out$evidence_ok <- TRUE; out$ratio <- NA_real_
     out$predicted_sex <- NA_character_; out
   }, .package = "seq2sex")
   expect_warning(res <- seq2sex:::.finishPrediction(
-    tibble::tibble(replicate = sig$replicate, male_signal = sig$male_signal, female_signal = sig$female_signal,
+    tibble::tibble(sample = sig$sample, male_signal = sig$male_signal, female_signal = sig$female_signal,
                    evidence_ok = TRUE, ratio = NA_real_, predicted_sex = NA_character_),
     parameters = list(modality = "RNA", pseudocount = 1), auto_threshold = TRUE, male_threshold = NULL,
     female_threshold = NULL, default_male = 1, default_female = 0.1, counts_type = "raw", species = "human",
-    atac_matrix = FALSE, own_markers = TRUE, donor_labels = NULL, input = NULL, replicate_labels = NULL,
+    atac_matrix = FALSE, own_markers = TRUE, donor_labels = NULL, input = NULL, sample_labels = NULL,
     cell_metadata = NULL, n_files = NULL, verbose = FALSE), "uncalibrated")
   expect_equal(res$parameters$threshold_method, "uncalibrated")
   expect_equal(res$results$predicted_sex, rep("uncalibrated", 3))
   expect_false("mixed_signal" %in% names(res$results))
 })
 
-test_that("most replicates ambiguous with the defaults gives a warning", {
-  sig <- data.frame(replicate = paste0("r", 1:5), male_signal = 50, female_signal = c(100, 120, 90, 110, 100))
+test_that("most samples ambiguous with the defaults gives a warning", {
+  sig <- data.frame(sample = paste0("r", 1:5), male_signal = 50, female_signal = c(100, 120, 90, 110, 100))
   w <- testthat::capture_warnings(predictSex(sig, modality = "RNA", species = "human", verbose = FALSE))
-  expect_true(any(grepl("Most replicates \\(5 of 5\\) are ambiguous", w)))
+  expect_true(any(grepl("Most samples \\(5 of 5\\) are ambiguous", w)))
 })
 
 test_that("automatic thresholds are reported in a message, hand-set ones are not", {
   s <- bimodal()
-  sig <- data.frame(replicate = paste0("r", 1:20), male_signal = s$male, female_signal = s$female)
+  sig <- data.frame(sample = paste0("r", 1:20), male_signal = s$male, female_signal = s$female)
   msgs <- testthat::capture_messages(predictSex(sig, modality = "RNA", species = "human"))
   expect_true(any(grepl("Thresholds \\(auto_detected\\)", msgs)))
   msgs <- testthat::capture_messages(
@@ -144,32 +144,32 @@ test_that("automatic thresholds are reported in a message, hand-set ones are not
 
 # mixed_signal ---------------------------
 
-test_that("RNA replicates with both sexes' signal are flagged, with a warning, and calls unchanged", {
-  sig <- data.frame(replicate = paste0("r", 1:6), male_signal = c(80, 90, 0.1, 0.2, 40, 9),
+test_that("RNA samples with both sexes' signal are flagged, with a warning, and calls unchanged", {
+  sig <- data.frame(sample = paste0("r", 1:6), male_signal = c(80, 90, 0.1, 0.2, 40, 9),
                     female_signal = c(0.1, 0.2, 90, 100, 40, 12))
   expect_warning(res <- predictSex(sig, modality = "RNA", species = "human", male_threshold = 1,
                                    female_threshold = 0.1, verbose = FALSE),
-                 "2 of 6 replicate\\(s\\) carry both male and female marker signal")
+                 "2 of 6 sample\\(s\\) carry both male and female marker signal")
   expect_equal(res$results$mixed_signal, c(FALSE, FALSE, FALSE, FALSE, TRUE, TRUE))
   expect_equal(res$results$predicted_sex, c("M", "M", "F", "F", "ambiguous", "ambiguous"))
 })
 
 test_that("mixed_signal: dataset-wide wording, NA without evidence, none for inflated levels", {
-  sig <- data.frame(replicate = paste0("r", 1:5), male_signal = c(40, 50, 30, 45, 40),
+  sig <- data.frame(sample = paste0("r", 1:5), male_signal = c(40, 50, 30, 45, 40),
                     female_signal = c(40, 30, 50, 45, 40), evidence_ok = c(TRUE, TRUE, TRUE, TRUE, FALSE))
   w <- testthat::capture_warnings(res <- predictSex(sig, modality = "RNA", species = "human", male_threshold = 1,
                                                      female_threshold = 0.1, verbose = FALSE))
   expect_true(any(grepl("whole dataset", w)))
   expect_true(is.na(res$results$mixed_signal[5]))
   # CPM over the marker genes alone (e.g. an object holding only them): no flag
-  big <- data.frame(replicate = paste0("r", 1:4), male_signal = c(1e5, 1e5, 500, 400),
+  big <- data.frame(sample = paste0("r", 1:4), male_signal = c(1e5, 1e5, 500, 400),
                     female_signal = c(1e4, 1e4, 4e5, 4e5))
   res <- predictSex(big, modality = "RNA", species = "human", verbose = FALSE)
   expect_false("mixed_signal" %in% names(res$results))
 })
 
 test_that("ATAC mixed_signal uses autosomal_reference_counts and is skipped without them", {
-  sig <- data.frame(replicate = paste0("r", 1:3), male_signal = c(900, 5, 400), female_signal = c(100, 1600, 600),
+  sig <- data.frame(sample = paste0("r", 1:3), male_signal = c(900, 5, 400), female_signal = c(100, 1600, 600),
                     autosomal_reference_counts = 1e5)
   res <- suppressWarnings(predictSex(sig, modality = "ATAC", species = "human", verbose = FALSE))
   # per million chr21: male 9,000 / 50 / 4,000; female 1,000 / 16,000 / 6,000

@@ -1,8 +1,8 @@
-# donor_labels: which donor each replicate comes from, and whether the calls
-# of a donor's replicates agree.
+# donor_labels: which donor each sample comes from, and whether the calls
+# of a donor's samples agree.
 
 donor_signal <- function() {
-  data.frame(replicate = c("a1", "a2", "b1", "b2", "c1", "d1", "d2"),
+  data.frame(sample = c("a1", "a2", "b1", "b2", "c1", "d1", "d2"),
              male_signal = c(500, 400, 2, 3, 1, 600, 5),
              female_signal = c(5, 4, 300, 200, 150, 6, 400),
              donor = c("A", "A", "B", "B", "C", "D", "D"))
@@ -12,22 +12,22 @@ test_that("a signal-table column gives the donors, and a donor with M and F call
   expect_warning(
     r <- predictSex(donor_signal(), modality = "ATAC", donor_labels = "donor",
                     male_threshold = 0.5, female_threshold = 0.1, verbose = FALSE),
-    "1 donor\\(s\\) have replicates called both M and F: D")
+    "1 donor\\(s\\) have samples called both M and F: D")
   expect_equal(r$results$donor, c("A", "A", "B", "B", "C", "D", "D"))
   d <- r$donors
   expect_equal(d$donor, c("A", "B", "C", "D"))
-  expect_equal(d$n_replicates, c(2L, 2L, 1L, 2L))
+  expect_equal(d$n_samples, c(2L, 2L, 1L, 2L))
   expect_equal(d$donor_sex, c("M", "F", "F", "conflicting"))
   expect_equal(d$calls_agree, c(TRUE, TRUE, NA, FALSE))
 })
 
-test_that("a named vector works, and unlisted replicates get an NA donor", {
+test_that("a named vector works, and unlisted samples get an NA donor", {
   sig <- donor_signal()[1:4, 1:3]
   map <- c(a1 = "A", a2 = "A", b1 = "B")
   expect_warning(r <- predictSex(sig, modality = "ATAC", donor_labels = map, verbose = FALSE),
-                 "1 replicate\\(s\\) are not in donor_labels")
+                 "1 sample\\(s\\) are not in donor_labels")
   expect_equal(r$results$donor, c("A", "A", "B", NA))
-  expect_equal(r$donors$n_replicates, c(2L, 1L))
+  expect_equal(r$donors$n_samples, c(2L, 1L))
 })
 
 test_that("without donor_labels the output is unchanged", {
@@ -35,13 +35,13 @@ test_that("without donor_labels the output is unchanged", {
   expect_equal(names(r), c("results", "parameters", "time"))
 })
 
-test_that("one replicate per donor is noted, not flagged", {
+test_that("one sample per donor is noted, not flagged", {
   expect_message(predictSex(donor_signal()[c(1, 3, 5), ], modality = "ATAC", donor_labels = "donor"),
-                 "Each donor has one replicate")
+                 "Each donor has one sample")
 })
 
-test_that("ambiguous and uncalled replicates are counted but do not make a conflict", {
-  sig <- data.frame(replicate = c("x1", "x2", "x3"), male_signal = c(500, 30, 0),
+test_that("ambiguous and uncalled samples are counted but do not make a conflict", {
+  sig <- data.frame(sample = c("x1", "x2", "x3"), male_signal = c(500, 30, 0),
                     female_signal = c(5, 100, 0), evidence_ok = c(TRUE, TRUE, FALSE))
   r <- predictSex(sig, modality = "ATAC", donor_labels = c(x1 = "X", x2 = "X", x3 = "X"),
                   male_threshold = 0.5, female_threshold = 0.1, verbose = FALSE)
@@ -52,28 +52,28 @@ test_that("ambiguous and uncalled replicates are counted but do not make a confl
   expect_true(is.na(r$donors$calls_agree))
 })
 
-test_that("a replicate listed under two donors is an error", {
+test_that("a sample listed under two donors is an error", {
   expect_error(predictSex(donor_signal(), modality = "ATAC", donor_labels = c(a1 = "A", a1 = "B"),
                           verbose = FALSE),
-               "Each replicate must come from one donor")
+               "Each sample must come from one donor")
   expect_error(predictSex(donor_signal(), modality = "ATAC", donor_labels = "no_such_column", verbose = FALSE),
                "donor_labels must be a column of the signal table")
 })
 
-test_that("per-cell donor labels are read next to the replicate labels", {
-  meta <- data.frame(replicate = c("r1", "r1", "r2", "r3"), donor = c("A", "A", "A", "B"))
-  map <- seq2sex:::.resolveDonorLabels("donor", data.frame(replicate = c("r1", "r2", "r3")), NULL,
-                                       "replicate", meta)
+test_that("per-cell donor labels are read next to the sample labels", {
+  meta <- data.frame(sample = c("r1", "r1", "r2", "r3"), donor = c("A", "A", "A", "B"))
+  map <- seq2sex:::.resolveDonorLabels("donor", data.frame(sample = c("r1", "r2", "r3")), NULL,
+                                       "sample", meta)
   expect_equal(map, c(r1 = "A", r2 = "A", r3 = "B"))
   meta$donor[2] <- "B"
-  expect_error(seq2sex:::.addDonors(tibble::tibble(replicate = "r1", predicted_sex = "M"),
-                                    seq2sex:::.resolveDonorLabels("donor", data.frame(replicate = "r1"), NULL,
-                                                                  "replicate", meta), FALSE),
+  expect_error(seq2sex:::.addDonors(tibble::tibble(sample = "r1", predicted_sex = "M"),
+                                    seq2sex:::.resolveDonorLabels("donor", data.frame(sample = "r1"), NULL,
+                                                                  "sample", meta), FALSE),
                "more than one")
 })
 
 test_that("batch mode matches an unnamed donor_labels to the files by position", {
-  res <- data.frame(replicate = c("f1", "f2", "f3"))
+  res <- data.frame(sample = c("f1", "f2", "f3"))
   expect_equal(seq2sex:::.resolveDonorLabels(c("A", "A", "B"), res, c("f1.tsv.gz", "f2.tsv.gz", "f3.tsv.gz"),
                                              NULL, NULL, n_files = 3),
                c(f1 = "A", f2 = "A", f3 = "B"))
@@ -84,9 +84,9 @@ test_that("predictSex reads donor_labels from Seurat metadata", {
   counts <- makeTestCellCounts()
   object <- suppressWarnings(Seurat::CreateSeuratObject(
     counts = counts,
-    meta.data = data.frame(replicate = makeTestCellReplicates(), donor = "D1", row.names = colnames(counts))))
+    meta.data = data.frame(sample = makeTestCellSamples(), donor = "D1", row.names = colnames(counts))))
   expect_warning(
-    r <- predictSex(object, modality = "RNA", species = "human", replicate_labels = "replicate",
+    r <- predictSex(object, modality = "RNA", species = "human", sample_labels = "sample",
                     donor_labels = "donor", male_markers = c("geneY1", "geneY2"),
                     female_markers = "geneX1", male_threshold = 1, female_threshold = 0.1, verbose = FALSE),
     "D1")

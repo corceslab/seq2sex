@@ -15,7 +15,7 @@ test_that(".summariseWGS returns length-normalized signals and evidence_ok = TRU
   out <- seq2sex:::.summariseWGS(makeTestIdxstats(), wgs_markers, "s1")
   expect_equal(out$female_signal, 1)      # 1000 / 1000
   expect_equal(out$male_signal, 0.1)      # 50 / 500
-  expect_equal(out$replicate, "s1")
+  expect_equal(out$sample, "s1")
   expect_true(out$evidence_ok)
 })
 
@@ -44,7 +44,7 @@ test_that(".summariseWGS errors when no marker contigs are in the index", {
                "None of the marker chromosomes")
 })
 
-test_that("a zero-chrX WGS replicate ends up insufficient_evidence even with pseudocount 0", {
+test_that("a zero-chrX WGS sample ends up insufficient_evidence even with pseudocount 0", {
   out <- seq2sex:::.summariseWGS(makeTestIdxstats(x_mapped = 0), wgs_markers, "s1")
   cls <- classifySex(out$male_signal, out$female_signal, pseudocount = 0,
                      male_threshold = 0.5, female_threshold = 0.2,

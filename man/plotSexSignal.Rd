@@ -20,7 +20,7 @@ plotSexSignal(
 \code{classifySex()} output, or \code{predictSex()$results}). With the list, the
 thresholds and pseudocount are taken from its \code{parameters} unless given
 below. A \code{reported_sex}
-column adds mismatch coloring; with a \code{replicate} column too, the
+column adds mismatch coloring; with a \code{sample} column too, the
 mismatches are listed and labeled.}
 
 \item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},
@@ -36,7 +36,7 @@ otherwise 1.}
 (default) or the signal.}
 
 \item{title, subtitle}{optional. The default subtitle lists the mismatches
-and any replicate that cannot be plotted (e.g. a zero signal on the log
+and any sample that cannot be plotted (e.g. a zero signal on the log
 scale with \code{pseudocount = 0}). The thresholds used are in
 \code{results$parameters$threshold_note}.}
 }
@@ -45,7 +45,7 @@ a \code{ggplot2} object.
 }
 \description{
 Scatter plot of female marker signal (x) against male marker signal (y),
-one point per replicate, for any modality. The two thresholds are drawn
+one point per sample, for any modality. The two thresholds are drawn
 as dashed lines, and the male (above the upper line), ambiguous and female
 (below the lower line) zones are shaded. Points are colored as in
 \code{plotSexRatio()}, and mismatches are labeled (with the \code{ggrepel} package,
@@ -54,7 +54,7 @@ if installed).
 \examples{
 data(sample_data)
 res <- predictSex(sample_data, modality = "RNA", species = "human",
-                  replicate_labels = "replicate", reported_sex = "reported_sex",
+                  sample_labels = "sample", reported_sex = "reported_sex",
                   verbose = FALSE)
 if (requireNamespace("ggplot2", quietly = TRUE)) plotSexSignal(res)
 

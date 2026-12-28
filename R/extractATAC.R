@@ -6,8 +6,8 @@
 #' marker regions are read; without one the file is streamed. Chromosome
 #' names are matched with or without the `"chr"` prefix. Needs `bedtools` and
 #' `tabix` on `PATH` (see `checkDependencies()`). For a pooled, multi-donor
-#' file, give `cell_metadata` or `barcode_labels`/`replicate_labels` to get
-#' one pseudobulk row per replicate.
+#' file, give `cell_metadata` or `barcode_labels`/`sample_labels` to get
+#' one pseudobulk row per sample.
 #'
 #' An indexed BAM or CRAM file of aligned ATAC reads can be given instead of
 #' a fragment file; it needs `samtools` instead of `bedtools` and `tabix`.
@@ -16,18 +16,18 @@
 #' are found); a single-end read, or a read whose mate is not properly
 #' paired, counts by its own alignment. Reads with mapping quality below 10,
 #' and unmapped, secondary, supplementary and duplicate-flagged reads, are
-#' left out. The whole file is one replicate, so a pooled file needs a
+#' left out. The whole file is one sample, so a pooled file needs a
 #' fragment file and `cell_metadata`.
 #'
 #' A peak or tile count matrix (a Cell Ranger ATAC matrix folder or `.h5`
 #' file, an `.mtx` file, an `.h5ad` file, or a table with one region per row)
 #' can also be given; it is read by `extractATACMatrix()`, with
-#' `cell_metadata`, `barcode_labels`, `replicate_labels` and `reported_sex`
+#' `cell_metadata`, `barcode_labels`, `sample_labels` and `reported_sex`
 #' used as for a pooled fragment file (matched to the matrix column names).
 #'
 #' @param frag_file path to an ATAC fragment file (bgzipped `*.tsv.gz`;
 #'   gzip and plain text also work), or to an indexed BAM or CRAM file.
-#'   Without `cell_metadata`, the replicate is named after the file, without
+#'   Without `cell_metadata`, the sample is named after the file, without
 #'   its extensions and a `fragments` suffix (`sample1.fragments.tsv.gz`
 #'   gives `sample1`), or after its folder when the file name is generic
 #'   (`sample1/outs/fragments.tsv.gz` gives `sample1`).
@@ -36,41 +36,41 @@
 #'   `end`, `class`.
 #' @param cell_metadata optional data frame with one row per cell, for a
 #'   **pooled, multi-donor** fragment file; the fragments are split into one
-#'   pseudobulk per replicate. Barcodes in the fragment file that are not in
-#'   `cell_metadata` are dropped, and so are cells with a missing replicate.
+#'   pseudobulk per sample. Barcodes in the fragment file that are not in
+#'   `cell_metadata` are dropped, and so are cells with a missing sample.
 #'   It stops if no barcode in the file is in `cell_metadata`, and warns if
 #'   fewer than 10% of the fragments in the marker regions are. Not needed if
-#'   `barcode_labels` and `replicate_labels` are given as vectors.
-#' @param barcode_labels,replicate_labels each a column name in
+#'   `barcode_labels` and `sample_labels` are given as vectors.
+#' @param barcode_labels,sample_labels each a column name in
 #'   `cell_metadata`, or a vector with one value per cell. With
 #'   `cell_metadata`, a vector must have one value per row of it, and a
 #'   `NULL` falls back to the column `"barcode"` (or, if there is none, the
-#'   row names of `cell_metadata`) or `"replicate"`. Without
+#'   row names of `cell_metadata`) or `"sample"`. Without
 #'   `cell_metadata`, both must be given as vectors of the same length.
 #'   Barcodes must be unique.
 #' @param reported_sex optional reported sex per cell, in the same
 #'   column-name-or-vector form as `barcode_labels`. Reduced to one value per
-#'   replicate (the first one seen, or `"mixed"`, with a warning, when the
-#'   replicate's cells carry more than one sex) and returned as a
+#'   sample (the first one seen, or `"mixed"`, with a warning, when the
+#'   sample's cells carry more than one sex) and returned as a
 #'   `reported_sex` column.
 #'   If `NULL`, a `"reported_sex"` column in `cell_metadata` is used if there
 #'   is one. Ignored, with a warning, for a single-donor file: give it to
 #'   `predictSex()` instead.
-#' @param min_marker_reads_per_replicate minimum number of fragments in the marker regions
-#'   (male and female together) for a replicate to be called; below it the
-#'   replicate is `"insufficient_evidence"`. Default 50: with fewer
+#' @param min_marker_reads_per_sample minimum number of fragments in the marker regions
+#'   (male and female together) for a sample to be called; below it the
+#'   sample is `"insufficient_evidence"`. Default 50: with fewer
 #'   fragments, chance alone can make a female look ambiguous or a single
 #'   chrY fragment give a male call.
 #'
-#' @return a tibble with one row per replicate and columns `replicate`,
+#' @return a tibble with one row per sample and columns `sample`,
 #'   `male_signal`, `female_signal` (fragment counts), `marker_reads`
 #'   (fragments in the marker regions, male and female together),
 #'   `n_female_regions_detected`, `n_male_regions_detected`,
 #'   `n_total_regions_detected`, `autosomal_reference_counts`, `evidence_ok`
-#'   (`marker_reads` at least `min_marker_reads_per_replicate`) and, if a reported sex was resolved, `reported_sex`.
+#'   (`marker_reads` at least `min_marker_reads_per_sample`) and, if a reported sex was resolved, `reported_sex`.
 #'   `autosomal_reference_counts` is the number of fragments on a whole small autosome
 #'   (human chr21, mouse chr19) from the same cells: a measure of sequencing
-#'   depth, so that marker counts can be compared between replicates. It is
+#'   depth, so that marker counts can be compared between samples. It is
 #'   given for the built-in human and mouse markers only, and is `NA` when the
 #'   file has no such chromosome.
 #'
@@ -79,27 +79,27 @@ extractATAC <- function(frag_file,
                         markers, 
                         cell_metadata = NULL,
                         barcode_labels = NULL,
-                        replicate_labels = NULL,
+                        sample_labels = NULL,
                         reported_sex = NULL,
-                        min_marker_reads_per_replicate = 50) {
-  .checkMinMarkerReads(min_marker_reads_per_replicate)
+                        min_marker_reads_per_sample = 50) {
+  .checkMinMarkerReads(min_marker_reads_per_sample)
   # Organize cell metadata
-  if (is.null(cell_metadata) && (!is.null(barcode_labels) || !is.null(replicate_labels))) {
-    if (is.null(barcode_labels) || is.null(replicate_labels)) {
-      stop("Without cell_metadata, both barcode_labels and replicate_labels must be ",
+  if (is.null(cell_metadata) && (!is.null(barcode_labels) || !is.null(sample_labels))) {
+    if (is.null(barcode_labels) || is.null(sample_labels)) {
+      stop("Without cell_metadata, both barcode_labels and sample_labels must be ",
            "supplied directly as vectors (one value per cell).", call. = FALSE)
     }
-    if (length(barcode_labels) != length(replicate_labels)) {
-      stop("barcode_labels and replicate_labels must be the same length.", call. = FALSE)
+    if (length(barcode_labels) != length(sample_labels)) {
+      stop("barcode_labels and sample_labels must be the same length.", call. = FALSE)
     }
     if (!is.null(reported_sex) && length(reported_sex) != length(barcode_labels)) {
-      stop("reported_sex must be the same length as barcode_labels/replicate_labels.", call. = FALSE)
+      stop("reported_sex must be the same length as barcode_labels/sample_labels.", call. = FALSE)
     }
-    cell_metadata <- data.frame(barcode = barcode_labels, replicate = replicate_labels,
+    cell_metadata <- data.frame(barcode = barcode_labels, sample = sample_labels,
                                stringsAsFactors = FALSE)
     if (!is.null(reported_sex)) cell_metadata$reported_sex <- reported_sex
     barcode_labels <- "barcode"
-    replicate_labels <- "replicate"
+    sample_labels <- "sample"
     reported_sex <- if ("reported_sex" %in% names(cell_metadata)) "reported_sex" else NULL
   }
 
@@ -110,49 +110,49 @@ extractATAC <- function(frag_file,
 
   if (.isATACMatrixPath(frag_file)) {
     if (is.null(cell_metadata)) reported_sex <- NULL
-    return(extractATACMatrix(frag_file, markers, replicate_labels = replicate_labels, reported_sex = reported_sex,
+    return(extractATACMatrix(frag_file, markers, sample_labels = sample_labels, reported_sex = reported_sex,
                              cell_metadata = cell_metadata, barcode_labels = barcode_labels,
-                             min_marker_reads_per_replicate = min_marker_reads_per_replicate))
+                             min_marker_reads_per_sample = min_marker_reads_per_sample))
   }
 
   if (.isBamPath(frag_file)) {
     if (!is.null(cell_metadata)) {
-      stop("A BAM file is counted as one replicate. To split a pooled file by donor, give its fragment ",
+      stop("A BAM file is counted as one sample. To split a pooled file by donor, give its fragment ",
            "file with cell_metadata.", call. = FALSE)
     }
-    return(.extractATACBam(frag_file, markers, min_marker_reads_per_replicate))
+    return(.extractATACBam(frag_file, markers, min_marker_reads_per_sample))
   }
 
   checkDependencies("ATAC")
 
   if (!is.null(cell_metadata)) {
-    return(.extractATACByReplicate(frag_file, markers, cell_metadata,
-                                   barcode_labels, replicate_labels, reported_sex,
-                                   min_marker_reads_per_replicate))
+    return(.extractATACBySample(frag_file, markers, cell_metadata,
+                                   barcode_labels, sample_labels, reported_sex,
+                                   min_marker_reads_per_sample))
   }
 
-  name <- .replicateNameFromPath(frag_file)
+  name <- .sampleNameFromPath(frag_file)
   read_markers <- .withFragmentReference(markers)
   hits <- .fragmentRegionCounts(frag_file, read_markers)
   pb <- .regionCountsFromHits(hits$region, rep(name, nrow(hits)), name, nrow(read_markers), hits$n)
-  .summariseWithReference(pb, read_markers, name, min_marker_reads_per_replicate,
+  .summariseWithReference(pb, read_markers, name, min_marker_reads_per_sample,
                           attr(hits, "reference_found"))
 }
 
 # Pooled multi-donor extraction path for extractATAC() ---------------------------
 #
-# Splits one pooled fragment file into one pseudobulk row per replicate.
+# Splits one pooled fragment file into one pseudobulk row per sample.
 
-.extractATACByReplicate <- function(frag_file,
+.extractATACBySample <- function(frag_file,
                                     markers,
                                     cell_metadata,
                                     barcode_labels,
-                                    replicate_labels,
+                                    sample_labels,
                                     reported_sex,
-                                    min_marker_reads_per_replicate) {
-  cells <- .atacCellTable(NULL, cell_metadata, replicate_labels, reported_sex,
+                                    min_marker_reads_per_sample) {
+  cells <- .atacCellTable(NULL, cell_metadata, sample_labels, reported_sex,
                           barcode_labels = barcode_labels, from_cell_metadata = TRUE)
-  replicate_levels <- unique(cells$replicate)
+  sample_levels <- unique(cells$sample)
 
   read_markers <- .withFragmentReference(markers)
   hits <- .fragmentRegionCounts(frag_file, read_markers)
@@ -160,11 +160,11 @@ extractATAC <- function(frag_file,
   in_markers <- read_markers$class[hits$region] %in% c("male", "female")
   .checkBarcodeMatch(hits$barcode[in_markers], hits$n[in_markers], row[in_markers], cells$cell, frag_file)
 
-  pb <- .regionCountsFromHits(hits$region, cells$replicate[row], replicate_levels, nrow(read_markers), hits$n)
-  result <- .summariseWithReference(pb, read_markers, replicate_levels, min_marker_reads_per_replicate, attr(hits, "reference_found"))
+  pb <- .regionCountsFromHits(hits$region, cells$sample[row], sample_levels, nrow(read_markers), hits$n)
+  result <- .summariseWithReference(pb, read_markers, sample_levels, min_marker_reads_per_sample, attr(hits, "reference_found"))
 
   if ("reported_sex" %in% names(cells)) {
-    result$reported_sex <- .collapsePerCellToReplicate(cells$reported_sex, cells$replicate, result$replicate)
+    result$reported_sex <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
   }
   result
 }
@@ -173,7 +173,7 @@ extractATAC <- function(frag_file,
 #
 # Fragments on a whole small autosome (human chr21, mouse chr19) from the
 # same cells, returned as autosomal_reference_counts: a measure of sequencing depth, so
-# that marker counts can be compared between replicates. Only for the shipped
+# that marker counts can be compared between samples. Only for the shipped
 # human and mouse markers. The reference row ends at 1e9 so that tabix reads
 # the whole chromosome.
 .withFragmentReference <- function(markers) {
@@ -185,12 +185,12 @@ extractATAC <- function(frag_file,
 # .summariseATACCounts() on the marker rows, plus an autosomal_reference_counts column
 # when the markers include a reference row (NA if the file has no such
 # chromosome)
-.summariseWithReference <- function(pb, read_markers, replicate_names, min_marker_reads_per_replicate, reference_found = TRUE) {
+.summariseWithReference <- function(pb, read_markers, sample_names, min_marker_reads_per_sample, reference_found = TRUE) {
   pb <- as.matrix(pb)
-  if (ncol(pb) == 0) pb <- matrix(0, nrow(read_markers), length(replicate_names))
+  if (ncol(pb) == 0) pb <- matrix(0, nrow(read_markers), length(sample_names))
   is_ref <- read_markers$class %in% "reference"
   result <- .summariseATACCounts(pb[!is_ref, , drop = FALSE], read_markers[!is_ref, , drop = FALSE],
-                                 replicate_names, min_marker_reads_per_replicate)
+                                 sample_names, min_marker_reads_per_sample)
   if (!any(is_ref)) return(result)
   ref <- if (isTRUE(reference_found)) unname(pb[which(is_ref)[1], ]) else NA_real_
   tibble::add_column(result, autosomal_reference_counts = ref, .before = "evidence_ok")
@@ -318,10 +318,10 @@ extractATAC <- function(frag_file,
 # properly paired) count by their own alignment. A pair counts once. Reads
 # left out: mapping quality below 10, unmapped (0x4), secondary (0x100),
 # duplicate (0x400) and supplementary (0x800).
-.extractATACBam <- function(bam_file, markers, min_marker_reads_per_replicate) {
+.extractATACBam <- function(bam_file, markers, min_marker_reads_per_sample) {
   checkDependencies("WGS") # samtools
   if (!file.exists(bam_file)) stop("File not found: ", bam_file, call. = FALSE)
-  replicate_name <- .replicateNameFromPath(bam_file)
+  sample_name <- .sampleNameFromPath(bam_file)
   idx <- .samtoolsIdxstats(bam_file)
   bam_chrom <- .matchChromNames(markers$chrom, idx$chrom)
   if (all(is.na(bam_chrom))) {
@@ -335,11 +335,11 @@ extractATAC <- function(frag_file,
   read_markers <- .withFragmentReference(markers)
   is_ref <- read_markers$class %in% "reference"
   if (!any(is_ref)) {
-    return(.summariseATACCounts(matrix(n_frags, ncol = 1), markers, replicate_name, min_marker_reads_per_replicate))
+    return(.summariseATACCounts(matrix(n_frags, ncol = 1), markers, sample_name, min_marker_reads_per_sample))
   }
   ref_chrom <- .matchChromNames(read_markers$chrom[is_ref][1], idx$chrom)
   ref_n <- if (is.na(ref_chrom)) 0 else .samtoolsChromFragments(bam_file, ref_chrom, .MIN_BAM_MAPPING_QUALITY)
-  .summariseWithReference(matrix(c(n_frags, ref_n), ncol = 1), read_markers, replicate_name, min_marker_reads_per_replicate, reference_found = !is.na(ref_chrom))
+  .summariseWithReference(matrix(c(n_frags, ref_n), ncol = 1), read_markers, sample_name, min_marker_reads_per_sample, reference_found = !is.na(ref_chrom))
 }
 
 # Fragments on a whole chromosome of a BAM file, with the same read filters

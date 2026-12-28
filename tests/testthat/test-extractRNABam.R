@@ -33,7 +33,7 @@ test_that(".summariseRNABam flags too few marker reads", {
   out <- seq2sex:::.summariseRNABam(c(XIST = 10, DDX3Y = 0), 1000, hg38, "s1")
   expect_equal(out$marker_reads, 10)
   expect_false(out$evidence_ok)
-  out <- seq2sex:::.summariseRNABam(c(XIST = 10, DDX3Y = 0), 1000, hg38, "s1", min_marker_reads_per_replicate = 5)
+  out <- seq2sex:::.summariseRNABam(c(XIST = 10, DDX3Y = 0), 1000, hg38, "s1", min_marker_reads_per_sample = 5)
   expect_true(out$evidence_ok)
 })
 
@@ -92,7 +92,7 @@ test_that("extractRNABam counts reads on marker genes from a BAM", {
   d <- tmp_dir()
   f <- make_bam(d, "fem", c(female_reads, DDX3Y = 50), mapq = 60)
   out <- extractRNABam(f, hg38)
-  expect_equal(out$replicate, "fem")
+  expect_equal(out$sample, "fem")
   expect_equal(out$library_size, 5000 + 320 + 50)
   # XIST and TSIX overlap, so a read on both counts for both
   expect_equal(out$n_female_genes_present, 2)
@@ -127,11 +127,11 @@ test_that("predictSex calls sex from a batch of RNA BAM files", {
                     reported_sex = c("F", "F", "M", "F"), verbose = FALSE)
   expect_equal(res$results$predicted_sex, c("F", "F", "M", "M"))
   expect_equal(res$results$sex_mismatch, c(FALSE, FALSE, FALSE, TRUE))
-  expect_equal(res$results$replicate, c("f1", "f2", "m1", "m2"))
+  expect_equal(res$results$sample, c("f1", "f2", "m1", "m2"))
 
   one <- predictSex(files[1], modality = "RNA", species = "human", genome_build = "hg38",
-                    replicate_labels = "donor1", verbose = FALSE)
-  expect_equal(one$results$replicate, "donor1")
+                    sample_labels = "donor1", verbose = FALSE)
+  expect_equal(one$results$sample, "donor1")
   expect_equal(one$results$predicted_sex, "F")
 })
 

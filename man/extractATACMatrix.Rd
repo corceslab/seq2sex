@@ -7,16 +7,16 @@
 extractATACMatrix(
   object,
   markers,
-  replicate_labels = NULL,
+  sample_labels = NULL,
   reported_sex = NULL,
   cell_metadata = NULL,
   barcode_labels = NULL,
   use_assay = NULL,
-  min_marker_reads_per_replicate = 50
+  min_marker_reads_per_sample = 50
 )
 }
 \arguments{
-\item{object}{the counts, features (peaks or tiles) x cells or replicates, as
+\item{object}{the counts, features (peaks or tiles) x cells or samples, as
 one of:
 \itemize{
 \item a path: a Cell Ranger ATAC or ARC matrix folder
@@ -41,32 +41,32 @@ from its row ranges.}
 with columns \code{chrom}, \code{start}, \code{end}, \code{class}. The genome build must
 match the one the matrix features use.}
 
-\item{replicate_labels}{which replicate each cell (column) belongs to: a
+\item{sample_labels}{which sample each cell (column) belongs to: a
 cell metadata column name (object metadata, or \code{cell_metadata} for a
 path), or a vector with one value per column (with \code{cell_metadata}: one
-value per row of it). Cells with a missing replicate are left out.
+value per row of it). Cells with a missing sample are left out.
 Default \code{NULL}:
 \itemize{
-\item a path with \code{cell_metadata}: its \code{"replicate"} column, or one
-replicate named after the file or folder if it has none;
-\item a path without \code{cell_metadata}: one replicate named after the
+\item a path with \code{cell_metadata}: its \code{"sample"} column, or one
+sample named after the file or folder if it has none;
+\item a path without \code{cell_metadata}: one sample named after the
 file or folder;
-\item a Seurat object or \code{SingleCellExperiment}: one replicate for all
+\item a Seurat object or \code{SingleCellExperiment}: one sample for all
 cells (\code{"all_cells"});
 \item a \code{SummarizedExperiment} with a \code{Sample} column (e.g. from
-\code{ArchR::getMatrixFromProject()}): one replicate per \code{Sample} value;
-\item a plain matrix or other \code{SummarizedExperiment}: one replicate
+\code{ArchR::getMatrixFromProject()}): one sample per \code{Sample} value;
+\item a plain matrix or other \code{SummarizedExperiment}: one sample
 per column.
 }}
 
-\item{reported_sex}{optional reported sex, given like \code{replicate_labels},
-reduced to one value per replicate and returned as a \code{reported_sex}
+\item{reported_sex}{optional reported sex, given like \code{sample_labels},
+reduced to one value per sample and returned as a \code{reported_sex}
 column. With \code{cell_metadata}, its \code{"reported_sex"} column is used if
 this is \code{NULL}.}
 
 \item{cell_metadata}{for a path only: optional data frame with one row per
 cell, holding the cell barcodes and the columns named by
-\code{replicate_labels} and \code{reported_sex}, as for a pooled fragment file in
+\code{sample_labels} and \code{reported_sex}, as for a pooled fragment file in
 \code{extractATAC()}. Matrix columns whose barcode is not in \code{cell_metadata}
 are left out.}
 
@@ -79,18 +79,18 @@ the row names of \code{cell_metadata} if there is no such column.}
 to read (default: the active assay, or \code{"counts"}, or the first one). For
 an \code{.h5ad} file: a layer name (default: \code{X}).}
 
-\item{min_marker_reads_per_replicate}{as in \code{extractATAC()}: counts in the marker
+\item{min_marker_reads_per_sample}{as in \code{extractATAC()}: counts in the marker
 regions needed for a call (default 50). Not used for a call from chrX
 alone; see below.}
 }
 \value{
-a tibble with one row per replicate, with the columns of
+a tibble with one row per sample, with the columns of
 \code{extractATAC()}.
 }
 \description{
 Sums the counts of the matrix features (peaks or genome tiles) that
 overlap the male and female marker regions, and returns one pseudobulk row
-per replicate in the same form as \code{extractATAC()}. Use it when only a count
+per sample in the same form as \code{extractATAC()}. Use it when only a count
 matrix is available, without fragment files.
 }
 \details{
@@ -110,7 +110,7 @@ include the most female-specific tiles (the XIST promoter and parts of
 FIRRE), so the female signal of such a matrix is low and can even be higher
 in males than in females. The male signal (chrY) is not affected, so the
 calls still separate the sexes, mainly on the male signal. If the
-\code{female_signal} of known female replicates is unexpectedly low, check whether
+\code{female_signal} of known female samples is unexpectedly low, check whether
 the tiles holding the female regions are missing from the matrix.
 
 \strong{Matrices without chrY.} Some pipelines remove chrY, so the male signal
@@ -122,11 +122,11 @@ reference chromosome (human chr21, mouse chr19): \code{female_signal} is the
 female-region count per million reference counts, and \code{male_signal} is 0.
 Two columns are added: \code{female_counts} (the raw count) and
 \code{autosomal_reference_counts} (the reference chromosome count), and
-\code{absent_marker_class} is \code{"male"}. A replicate with fewer than 50,000
+\code{absent_marker_class} is \code{"male"}. A sample with fewer than 50,000
 reference counts is \code{"insufficient_evidence"}; this replaces
-\code{min_marker_reads_per_replicate}, which is not used here. A minimum on the female-region counts would mark males (who have few
+\code{min_marker_reads_per_sample}, which is not used here. A minimum on the female-region counts would mark males (who have few
 such counts) as having too little evidence, while the reference count
-measures the depth of every replicate alike. \code{predictSex()} then uses its
+measures the depth of every sample alike. \code{predictSex()} then uses its
 own cutoffs (see \code{male_threshold} there). This is not done for tile
 matrices, where the female regions do not separate the sexes well, for
 other species, or with your own markers.
@@ -144,7 +144,7 @@ files are read in one pass without loading the whole matrix.
 \dontrun{
 markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
 extractATACMatrix("sample1/outs/filtered_peak_bc_matrix.h5", markers)
-extractATACMatrix(peak_matrix_se, markers, replicate_labels = "donor")
+extractATACMatrix(peak_matrix_se, markers, sample_labels = "donor")
 }
 
 }

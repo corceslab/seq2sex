@@ -25,22 +25,22 @@ test_that("a Signac object gives the same calls as its fragment file", {
   frag <- Signac::CreateFragmentObject(frag_path, cells = stats::setNames(meta$barcode, cells),
                                        validate.fragments = FALSE, verbose = FALSE)
   assay <- suppressWarnings(Signac::CreateChromatinAssay(counts, sep = c("-", "-"), fragments = frag))
-  md <- data.frame(donor = meta$replicate, sex = meta$reported_sex, row.names = cells)
+  md <- data.frame(donor = meta$sample, sex = meta$reported_sex, row.names = cells)
   obj <- SeuratObject::CreateSeuratObject(assay, assay = "peaks", meta.data = md)
 
-  sig <- extractATACObject(obj, atac_markers, replicate_labels = "donor", reported_sex = "sex")
-  expect_setequal(sig$replicate, unique(meta$replicate))
+  sig <- extractATACObject(obj, atac_markers, sample_labels = "donor", reported_sex = "sex")
+  expect_setequal(sig$sample, unique(meta$sample))
   expect_true(all(sig$marker_reads > 0))
 
   res <- predictSex(obj, modality = "ATAC", species = "human", genome_build = "hg38",
-                    replicate_labels = "donor", reported_sex = "sex", male_threshold = 0.5,
+                    sample_labels = "donor", reported_sex = "sex", male_threshold = 0.5,
                     female_threshold = 0.1, verbose = FALSE)
   expect_equal(sum(res$results$sex_mismatch, na.rm = TRUE), 0)
   expect_true(all(res$results$predicted_sex %in% c("M", "F")))
 
-  # without replicate_labels: one replicate per fragment file
+  # without sample_labels: one sample per fragment file
   one <- suppressWarnings(extractATACObject(obj, atac_markers))
-  expect_equal(one$replicate, "ATAC")
+  expect_equal(one$sample, "ATAC")
   expect_equal(one$marker_reads, sum(sig$marker_reads))
 })
 
@@ -62,10 +62,10 @@ test_that("BPCells fragments give the same counts as the fragment file read by S
   meta <- read.delim(file.path(atac_dir, "ATAC_cell_metadata.tsv"))
   frags <- sample_bpcells_fragments()
   cells <- BPCells::cellNames(frags)
-  donor <- meta$replicate[match(cells, meta$barcode)]
+  donor <- meta$sample[match(cells, meta$barcode)]
   sex <- meta$reported_sex[match(cells, meta$barcode)]
-  sig <- extractATACObject(frags, atac_markers, replicate_labels = donor, reported_sex = sex)
-  expect_setequal(sig$replicate, unique(meta$replicate))
+  sig <- extractATACObject(frags, atac_markers, sample_labels = donor, reported_sex = sex)
+  expect_setequal(sig$sample, unique(meta$sample))
 
   counts <- Matrix::sparseMatrix(i = c(1, 2), j = c(1, 2), x = 1, dims = c(2, nrow(meta)),
                                  dimnames = list(c("chr1-1000-2000", "chr1-5000-6000"), meta$barcode))
@@ -73,20 +73,20 @@ test_that("BPCells fragments give the same counts as the fragment file read by S
                                        validate.fragments = FALSE, verbose = FALSE)
   assay <- suppressWarnings(Signac::CreateChromatinAssay(counts, sep = c("-", "-"), fragments = frag))
   obj <- SeuratObject::CreateSeuratObject(assay, assay = "peaks",
-                                          meta.data = data.frame(donor = meta$replicate, row.names = meta$barcode))
-  ref <- extractATACObject(obj, atac_markers, replicate_labels = "donor")
-  ref <- ref[match(sig$replicate, ref$replicate), ]
+                                          meta.data = data.frame(donor = meta$sample, row.names = meta$barcode))
+  ref <- extractATACObject(obj, atac_markers, sample_labels = "donor")
+  ref <- ref[match(sig$sample, ref$sample), ]
   expect_equal(sig$male_signal, ref$male_signal)
   expect_equal(sig$female_signal, ref$female_signal)
 
   res <- predictSex(frags, modality = "ATAC", species = "human", genome_build = "hg38",
-                    replicate_labels = donor, reported_sex = sex, male_threshold = 0.5,
+                    sample_labels = donor, reported_sex = sex, male_threshold = 0.5,
                     female_threshold = 0.1, verbose = FALSE)
   expect_equal(sum(res$results$sex_mismatch, na.rm = TRUE), 0)
 
-  # without replicate_labels: all cells as one replicate
+  # without sample_labels: all cells as one sample
   one <- extractATACObject(frags, atac_markers)
-  expect_equal(one$replicate, "all_cells")
+  expect_equal(one$sample, "all_cells")
   expect_equal(one$marker_reads, sum(sig$marker_reads))
 })
 
@@ -112,24 +112,24 @@ test_that("a MarchR project is read dataset by dataset", {
   local_mocked_bindings(.marchr = function(fn, ...) fns[[fn]](...))
   proj <- structure(list(), class = "MarchRProject")
 
-  sig <- extractATACObject(proj, atac_markers, replicate_labels = "replicate", reported_sex = "reported_sex")
+  sig <- extractATACObject(proj, atac_markers, sample_labels = "sample", reported_sex = "reported_sex")
   cells <- BPCells::cellNames(frags)
-  ref <- extractATACObject(frags, atac_markers, replicate_labels = meta$replicate[match(cells, meta$barcode)])
-  ref <- ref[match(sig$replicate, ref$replicate), ]
+  ref <- extractATACObject(frags, atac_markers, sample_labels = meta$sample[match(cells, meta$barcode)])
+  ref <- ref[match(sig$sample, ref$sample), ]
   expect_equal(sig$male_signal, ref$male_signal)
   expect_equal(sig$female_signal, ref$female_signal)
   expect_true("reported_sex" %in% names(sig))
 
-  # default: one replicate per dataset
+  # default: one sample per dataset
   by_ds <- extractATACObject(proj, atac_markers)
-  expect_setequal(by_ds$replicate, c("run1", "run2"))
+  expect_setequal(by_ds$sample, c("run1", "run2"))
   expect_equal(sum(by_ds$marker_reads), sum(sig$marker_reads))
 
   res <- predictSex(proj, modality = "ATAC", species = "human", genome_build = "hg38",
-                    replicate_labels = "replicate", reported_sex = "reported_sex",
+                    sample_labels = "sample", reported_sex = "reported_sex",
                     male_threshold = 0.5, female_threshold = 0.1, verbose = FALSE)
   expect_equal(sum(res$results$sex_mismatch, na.rm = TRUE), 0)
-  expect_error(extractATACObject(proj, atac_markers, replicate_labels = "nope"), "not found in the MarchR")
+  expect_error(extractATACObject(proj, atac_markers, sample_labels = "nope"), "not found in the MarchR")
 })
 
 # Autosomal reference counts ---------------------------
@@ -148,13 +148,13 @@ test_that("BPCells fragments report the chr21 fragments as autosomal_reference_c
   skip_if_not_installed("BPCells")
   fr <- ref_frags()
   frags <- BPCells::convert_to_fragments(fr[order(fr$chr, fr$start), ], zero_based_coords = TRUE)
-  sig <- extractATACObject(frags, atac_markers, replicate_labels = c(c1 = "a", c2 = "b", c3 = "b")[BPCells::cellNames(frags)],
-                           min_marker_reads_per_replicate = 0)
-  expect_equal(sig$autosomal_reference_counts[match(c("a", "b"), sig$replicate)], c(2, 2))
+  sig <- extractATACObject(frags, atac_markers, sample_labels = c(c1 = "a", c2 = "b", c3 = "b")[BPCells::cellNames(frags)],
+                           min_marker_reads_per_sample = 0)
+  expect_equal(sig$autosomal_reference_counts[match(c("a", "b"), sig$sample)], c(2, 2))
   # no chr21 in the fragments: NA
   no_ref <- fr[fr$chr != "chr21", ]
   frags2 <- BPCells::convert_to_fragments(no_ref, zero_based_coords = TRUE)
-  expect_true(is.na(extractATACObject(frags2, atac_markers, min_marker_reads_per_replicate = 0)$autosomal_reference_counts))
+  expect_true(is.na(extractATACObject(frags2, atac_markers, min_marker_reads_per_sample = 0)$autosomal_reference_counts))
 })
 
 test_that("Signac fragment files are counted on chr21 cell by cell, window by window", {
@@ -186,6 +186,6 @@ test_that("ArchR-style fragments are counted on chr21 cell by cell, window by wi
   expect_true(all(is.na(.grangesWindowCounts(read_window, "chr19", c("c1", "c2")))))
 })
 
-test_that("per-cell values are summed per replicate, NA if any cell is NA", {
-  expect_equal(.sumByReplicate(c(1, 2, NA, 4), c("a", "a", "b", "c"), c("a", "b", "c")), c(3, NA, 4))
+test_that("per-cell values are summed per sample, NA if any cell is NA", {
+  expect_equal(.sumBySample(c(1, 2, NA, 4), c("a", "a", "b", "c"), c("a", "b", "c")), c(3, NA, 4))
 })

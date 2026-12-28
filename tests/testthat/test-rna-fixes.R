@@ -1,4 +1,4 @@
-# RNA input, WGS and replicate naming.
+# RNA input, WGS and sample naming.
 
 hs <- getSexMarkers(species = "human", assay = "RNA")
 
@@ -23,10 +23,10 @@ tmp_dir <- function() {
   d
 }
 
-# --- Replicate names -------------------------------------------------------
+# --- Sample names -------------------------------------------------------
 
 test_that("standard aligner and Cell Ranger file names take the folder name", {
-  nm <- seq2sex:::.replicateNameFromPath
+  nm <- seq2sex:::.sampleNameFromPath
   expect_equal(nm("/x/S1/outs/possorted_genome_bam.bam"), "S1")
   expect_equal(nm("/x/S1/outs/possorted_bam.bam"), "S1")
   expect_equal(nm("/x/S1/outs/atac_possorted_bam.bam"), "S1")
@@ -65,7 +65,7 @@ test_that("extractWGS reads the shipped sample file and refuses a missing file",
   bam <- system.file("extdata", "sample_data", "WGS", "HG00096.chrXY.subset.bam", package = "seq2sex")
   skip_if(bam == "")
   out <- extractWGS(bam, getSexMarkers(species = "human", assay = "WGS"))
-  expect_equal(out$replicate, "HG00096.chrXY.subset")
+  expect_equal(out$sample, "HG00096.chrXY.subset")
   expect_true(out$female_signal > 0)
   expect_error(extractWGS(file.path(tempdir(), "missing.bam"), getSexMarkers(species = "human", assay = "WGS")),
                "File not found")
@@ -127,9 +127,9 @@ test_that("RNA BAM files with a standard aligner name are named after their fold
   d <- tmp_dir()
   dir.create(file.path(d, "S1", "outs"), recursive = TRUE)
   f <- write_rna_bam(file.path(d, "S1", "outs", "possorted_genome_bam.bam"))
-  expect_equal(extractRNABam(f, mk_small)$replicate, "S1")
+  expect_equal(extractRNABam(f, mk_small)$sample, "S1")
   g <- write_rna_bam(file.path(d, "S2.sorted.dedup.bam"))
-  expect_equal(extractRNABam(g, mk_small)$replicate, "S2")
+  expect_equal(extractRNABam(g, mk_small)$sample, "S2")
 })
 
 test_that("CRAM files are counted without the reference, and a failure names the reference", {
@@ -158,24 +158,24 @@ test_that("a SingleCellExperiment without a counts assay stops and lists the ass
   x <- rna_cells()
   sce <- SingleCellExperiment::SingleCellExperiment(list(logcounts = log1p(x$counts)))
   sce$rep <- x$rep
-  expect_error(extractRNA(sce, hs, replicate_labels = "rep"), "no assay named 'counts'.*logcounts")
+  expect_error(extractRNA(sce, hs, sample_labels = "rep"), "no assay named 'counts'.*logcounts")
   sce2 <- SingleCellExperiment::SingleCellExperiment(list(raw = x$counts))
   sce2$rep <- x$rep
-  out <- extractRNA(sce2, hs, replicate_labels = "rep", use_assay = "raw")
-  expect_equal(out, extractRNA(x$counts, hs, replicate_labels = x$rep))
+  out <- extractRNA(sce2, hs, sample_labels = "rep", use_assay = "raw")
+  expect_equal(out, extractRNA(x$counts, hs, sample_labels = x$rep))
 })
 
-test_that("bulk SummarizedExperiment replicates have no cell count", {
+test_that("bulk SummarizedExperiment samples have no cell count", {
   skip_if_not_installed("SummarizedExperiment")
   x <- rna_cells(n_rep = 6, per_rep = 1)
   m <- cbind(x$counts, x$counts) * 100
   colnames(m) <- paste0("run", 1:12)
   se <- SummarizedExperiment::SummarizedExperiment(list(counts = m))
   se$sample <- rep(paste0("S", 1:6), 2)
-  out <- extractRNA(se, hs, replicate_labels = "sample")
+  out <- extractRNA(se, hs, sample_labels = "sample")
   expect_true(all(is.na(out$n_cells)))
   expect_true(all(out$evidence_ok))
-  # one replicate per column (the default): n_cells is NA too
+  # one sample per column (the default): n_cells is NA too
   expect_true(all(is.na(extractRNA(se, hs)$n_cells)))
 })
 
@@ -186,7 +186,7 @@ test_that("count files have no cell count", {
   utils::write.table(data.frame(gene = rownames(x$counts), A = x$counts[, 1], B = x$counts[, 3]),
                      f, sep = "\t", quote = FALSE, row.names = FALSE)
   out <- extractRNA(f, hs)
-  expect_equal(out$replicate, c("A", "B"))
+  expect_equal(out$sample, c("A", "B"))
   expect_true(all(is.na(out$n_cells)))
 })
 
@@ -198,15 +198,15 @@ test_that("getMarkerCPM and plotMarkerGenes accept a bulk SummarizedExperiment",
   se <- SummarizedExperiment::SummarizedExperiment(list(counts = x$counts))
   se$sex <- c("F", "F", "M", "M")
   cpm <- getMarkerCPM(se, hs)
-  expect_setequal(unique(cpm$replicate), colnames(se))
-  xist <- cpm$cpm[cpm$gene == "XIST" & cpm$replicate == "c1"]
+  expect_setequal(unique(cpm$sample), colnames(se))
+  xist <- cpm$cpm[cpm$gene == "XIST" & cpm$sample == "c1"]
   expect_equal(xist, x$counts["XIST", 1] / sum(x$counts[, 1]) * 1e6)
   p <- plotMarkerGenes(se, hs, reported_sex = "sex", verbose = FALSE)
-  rs <- unique(p$data[, c("replicate", "reported_sex")])
-  expect_equal(rs$reported_sex[match(c("c1", "c2", "c3", "c4"), rs$replicate)], c("F", "F", "M", "M"))
+  rs <- unique(p$data[, c("sample", "reported_sex")])
+  expect_equal(rs$reported_sex[match(c("c1", "c2", "c3", "c4"), rs$sample)], c("F", "F", "M", "M"))
 })
 
-test_that("plotMarkerGenes reduces reported_sex given as a column name or per cell to one value per replicate", {
+test_that("plotMarkerGenes reduces reported_sex given as a column name or per cell to one value per sample", {
   skip_if_not_installed("SeuratObject")
   skip_if_not_installed("ggplot2")
   skip_if_not_installed("tidyr")
@@ -216,13 +216,13 @@ test_that("plotMarkerGenes reduces reported_sex given as a column name or per ce
   so$sex <- x$sex
   expected <- c(D1 = "F", D2 = "F", D3 = "M", D4 = "M", D5 = "M", D6 = "M", D7 = "M", D8 = "M")
   check <- function(p) {
-    rs <- unique(p$data[, c("replicate", "reported_sex")])
+    rs <- unique(p$data[, c("sample", "reported_sex")])
     expect_equal(nrow(rs), 8)
-    expect_equal(rs$reported_sex[match(names(expected), rs$replicate)], unname(expected))
+    expect_equal(rs$reported_sex[match(names(expected), rs$sample)], unname(expected))
   }
-  check(plotMarkerGenes(so, hs, replicate_labels = "rep", reported_sex = "sex", verbose = FALSE))
-  check(plotMarkerGenes(so, hs, replicate_labels = "rep", reported_sex = x$sex, verbose = FALSE))
-  check(plotMarkerGenes(so, hs, replicate_labels = "rep", reported_sex = expected, verbose = FALSE))
+  check(plotMarkerGenes(so, hs, sample_labels = "rep", reported_sex = "sex", verbose = FALSE))
+  check(plotMarkerGenes(so, hs, sample_labels = "rep", reported_sex = x$sex, verbose = FALSE))
+  check(plotMarkerGenes(so, hs, sample_labels = "rep", reported_sex = expected, verbose = FALSE))
 })
 
 # --- Seurat -------------------------------------------------------------
@@ -235,32 +235,32 @@ test_that("Seurat v5 counts split over several layers are read together", {
   split_so <- so
   split_so[["RNA"]] <- split(split_so[["RNA"]], f = rep(c("a", "b"), length.out = ncol(so)))
   expect_true(length(SeuratObject::Layers(split_so[["RNA"]], search = "counts")) == 2)
-  expect_equal(extractRNA(split_so, hs, replicate_labels = "rep"), extractRNA(so, hs, replicate_labels = "rep"))
-  expect_equal(getMarkerCPM(split_so, hs, replicate_labels = "rep"), getMarkerCPM(so, hs, replicate_labels = "rep"))
+  expect_equal(extractRNA(split_so, hs, sample_labels = "rep"), extractRNA(so, hs, sample_labels = "rep"))
+  expect_equal(getMarkerCPM(split_so, hs, sample_labels = "rep"), getMarkerCPM(so, hs, sample_labels = "rep"))
 })
 
-test_that("cells with an NA replicate label are left out, with a message", {
+test_that("cells with an NA sample label are left out, with a message", {
   x <- rna_cells()
   rep_na <- x$rep
   rep_na[1:5] <- NA
-  expect_message(out <- extractRNA(x$counts, hs, replicate_labels = rep_na), "5 of 240 columns")
-  expect_equal(out, extractRNA(x$counts[, -(1:5)], hs, replicate_labels = x$rep[-(1:5)]))
-  expect_equal(out$n_cells[out$replicate == "D1"], 25)
-  expect_error(suppressMessages(extractRNA(x$counts, hs, replicate_labels = rep(NA, ncol(x$counts)))),
-               "Every replicate label is NA")
+  expect_message(out <- extractRNA(x$counts, hs, sample_labels = rep_na), "5 of 240 columns")
+  expect_equal(out, extractRNA(x$counts[, -(1:5)], hs, sample_labels = x$rep[-(1:5)]))
+  expect_equal(out$n_cells[out$sample == "D1"], 25)
+  expect_error(suppressMessages(extractRNA(x$counts, hs, sample_labels = rep(NA, ncol(x$counts)))),
+               "Every sample label is NA")
 })
 
-test_that("a replicate_labels name that is not a metadata column is an error", {
+test_that("a sample_labels name that is not a metadata column is an error", {
   skip_if_not_installed("SeuratObject")
   x <- rna_cells()
   so <- suppressWarnings(SeuratObject::CreateSeuratObject(methods::as(x$counts, "CsparseMatrix")))
   so$rep <- x$rep
-  expect_error(extractRNA(so, hs, replicate_labels = "donor"), "not a column of the cell metadata")
+  expect_error(extractRNA(so, hs, sample_labels = "donor"), "not a column of the cell metadata")
 })
 
 # --- Count tables with numeric gene IDs ------------------------------------------
 
-test_that("count tables with a numeric gene ID column read it as IDs, not as a replicate", {
+test_that("count tables with a numeric gene ID column read it as IDs, not as a sample", {
   d <- tmp_dir()
   x <- rna_cells(n_rep = 2, per_rep = 1)
   genes <- rownames(x$counts)

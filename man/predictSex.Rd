@@ -15,11 +15,11 @@ predictSex(
   female_threshold = NULL,
   pseudocount = NULL,
   reported_sex = NULL,
-  replicate_labels = NULL,
+  sample_labels = NULL,
   donor_labels = NULL,
   barcode_labels = NULL,
   cell_metadata = NULL,
-  min_marker_reads_per_replicate = NULL,
+  min_marker_reads_per_sample = NULL,
   use_assay = NULL,
   use_layer = NULL,
   counts_type = c("raw", "normalized"),
@@ -33,11 +33,11 @@ fragment file, or a vector of paths (batch mode). For \code{"WGS"}: path to
 an indexed BAM/CRAM, or a vector of paths. For \code{"RNA"}: one Seurat,
 SingleCellExperiment, SummarizedExperiment (e.g. a DESeq2
 \code{DESeqDataSet}), MarchR project or plain matrix object (counts held in
-memory or on disk with BPCells; one object can hold many replicates;
-see \code{replicate_labels}); a path, or vector of paths, to Cell
+memory or on disk with BPCells; one object can hold many samples;
+see \code{sample_labels}); a path, or vector of paths, to Cell
 Ranger output or count files from STAR, featureCounts, HTSeq, RSEM,
 Salmon or kallisto (see \code{extractRNA()}); or a path, or vector of paths,
-to indexed RNA-seq BAM/CRAM files, one replicate per file (needs
+to indexed RNA-seq BAM/CRAM files, one sample per file (needs
 \code{genome_build}; see \code{extractRNABam()}). An ATAC \code{input} can also be an
 indexed BAM/CRAM file (see \code{extractATAC()}), a Signac object, an
 ArchR or MarchR project, or BPCells fragments (see
@@ -45,7 +45,7 @@ ArchR or MarchR project, or BPCells fragments (see
 Ranger ATAC folder or \code{.h5}, \code{.mtx}, \code{.h5ad}, a table with one region
 per row) or a matrix, \code{SummarizedExperiment} or Seurat object without
 fragment files (see \code{extractATACMatrix()}). For any modality, \code{input} can instead be a
-\strong{signal table}: a data frame with columns \code{replicate}, \code{male_signal}
+\strong{signal table}: a data frame with columns \code{sample}, \code{male_signal}
 and \code{female_signal}, such as the row-bound output of several
 \code{extractATAC()}, \code{extractRNA()}, \code{extractRNABam()} or \code{extractWGS()} calls. See
 "Signal-table input" below.}
@@ -85,21 +85,21 @@ If only one of the two is given, the shipped markers are kept for the
 other class. A marker may not appear in both.}
 
 \item{male_threshold, female_threshold}{the classification thresholds. Each
-replicate gets
+sample gets
 \code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)}
 and is called \code{"M"} if \code{ratio > male_threshold}, \code{"F"} if
 \code{ratio <= female_threshold}, and \code{"ambiguous"} in between. Give both as
 numbers to set them by hand (\code{threshold_method} \code{"manual"}), or leave
 both \code{NULL} (default) or \code{"auto"} to choose them automatically. Setting
 only one of the two is an error, because they are chosen as a pair.
-Automatic thresholds use only replicates with enough evidence (replicates
+Automatic thresholds use only samples with enough evidence (samples
 reported \code{"mixed"} are left out, then classified), and are chosen in this
 order:
 \itemize{
-\item \strong{From the data} (\code{"auto_detected"}). The replicates, with or
+\item \strong{From the data} (\code{"auto_detected"}). The samples, with or
 without a reported sex, are split into a low and a high group on
 \code{log10(ratio)}. They count as a male and a female group when each has
-at least 2 replicates and they are clearly apart, with one group on
+at least 2 samples and they are clearly apart, with one group on
 each side of the default thresholds. How far apart is measured on the
 log scale: at least 70\% of the usual male-female distance with the
 built-in markers. For RNA, males and females are usually about
@@ -115,17 +115,17 @@ the two groups' centres (medians), and the middle 30\% of the gap is
 \item \strong{Defaults} (\code{"default"}), for the built-in markers on raw
 counts: RNA male > 2, female <= 0.1; ATAC male > 0.5, female <= 0.1;
 WGS male > 0.5, female <= 0.2. They sit where males and females
-usually meet with these markers. For RNA, replicates with little
+usually meet with these markers. For RNA, samples with little
 signal of either sex can reach a ratio just above 1 whatever their
 sex, so a ratio between 0.1 and 2 is \code{"ambiguous"}.
 \item \strong{None} (\code{"uncalibrated"}). With normalized data (see
 \code{counts_type}) or your own markers, the defaults do not apply; if the
-replicates do not split into two groups either, \code{ratio} is kept but
+samples do not split into two groups either, \code{ratio} is kept but
 \code{predicted_sex} is \code{"uncalibrated"}, with a warning. Set the thresholds
 by hand to call them.
 }
 The reported sex never sets the thresholds: it only checks the calls
-(\code{sex_mismatch}), with a warning when fewer than 75\% of the replicates
+(\code{sex_mismatch}), with a warning when fewer than 75\% of the samples
 with a reported sex fall in the matching group.
 
 What the call rests on is recorded in \code{parameters$markers_used}:
@@ -139,9 +139,9 @@ CPM; with the male markers absent, \code{"F"} if \code{female_signal} >= 20 CPM
 and \code{"M"} if < 2 CPM. A call that rests on the absence of signal (\code{"F"}
 without female markers, \code{"M"} without male markers) also needs enough
 depth: at the calling level the measured marker genes must expect at
-least 10 reads, otherwise the replicate is \code{"insufficient_evidence"}.
-This depth check replaces \code{min_marker_reads_per_replicate}, which a replicate of
-the absent sex cannot pass (it has almost no marker reads). Replicates with and without a
+least 10 reads, otherwise the sample is \code{"insufficient_evidence"}.
+This depth check replaces \code{min_marker_reads_per_sample}, which a sample of
+the absent sex cannot pass (it has almost no marker reads). Samples with and without a
 marker class (e.g. files aligned to different gene models) cannot
 share thresholds: run them in separate calls.
 \item \code{"female_only"}, ATAC peak matrix without chrY (human and mouse;
@@ -160,14 +160,14 @@ plots stay consistent. The values used are in \code{parameters$male_threshold}
 and \code{parameters$female_threshold}, and \code{parameters$threshold_note}
 describes them in full: what the call rests on, how the thresholds were
 chosen (and, for the defaults, why they were not set from the data) and
-the cutoffs on the scale of the call. When most replicates are ambiguous
+the cutoffs on the scale of the call. When most samples are ambiguous
 with the default thresholds, a warning says so.}
 
 \item{pseudocount}{added to both signals before taking the ratio, so that
 the ratio stays defined and stable when one signal is low or zero.
 Default \code{NULL} means 1 for \code{"RNA"} and \code{"ATAC"} and 0 for \code{"WGS"}; the
 value used is recorded in \code{parameters$pseudocount}. WGS uses 0 because
-chrX coverage should never be zero; a WGS replicate with zero chrX signal
+chrX coverage should never be zero; a WGS sample with zero chrX signal
 is labeled \code{"insufficient_evidence"} instead. If a marker class is absent
 and \code{pseudocount} is 0, 1 is used for classification, with a warning. A
 pseudocount that is large compared with the signal pulls every ratio
@@ -179,7 +179,7 @@ called directly defaults to 1.)}
 \code{reported_sex} and \code{sex_mismatch} columns to the results. Values are
 read by their first letter, ignoring case, so \code{"M"}/\code{"F"} and
 \code{"male"}/\code{"female"} both work. \code{"mixed"} (also \code{"both"}, \code{"M/F"},
-\code{"male and female"} and similar) marks a replicate known to hold cells
+\code{"male and female"} and similar) marks a sample known to hold cells
 of both sexes, such as a pool of male and female donors: it is left
 out when the thresholds are set from the data, its expected call is
 \code{"ambiguous"}, and an
@@ -187,17 +187,17 @@ out when the thresholds are set from the data, its expected call is
 \code{"unknown"}) is treated as missing. Default \code{NULL} skips the check.
 Accepted forms:
 \itemize{
-\item A \strong{named vector}, matched to the \code{replicate} column by name.
+\item A \strong{named vector}, matched to the \code{sample} column by name.
 Works for every input, including a vector of files.
 \item \code{"RNA"} only: a \strong{metadata column name} on a Seurat,
 SingleCellExperiment or MarchR \code{input}. Values are read per cell and reduced to
-one per replicate with \code{replicate_labels}.
+one per sample with \code{sample_labels}.
 \item \code{"RNA"} only: an \strong{unnamed vector with one value per cell} of
 \code{input}.
 \item A vector of files: an \strong{unnamed vector the same length as
 \code{input}}, one value per file (matched by position). It is used for
-files that give one replicate; for a file that gives several (e.g. a
-count table with several replicates) give a named vector instead.
+files that give one sample; for a file that gives several (e.g. a
+count table with several samples) give a named vector instead.
 \item \code{"ATAC"}/\code{"WGS"}: a single value for a single file.
 \item \code{"ATAC"} \strong{with \code{cell_metadata} or \code{barcode_labels}}: a column
 name in \code{cell_metadata}, or a vector with one value per cell (the same
@@ -205,52 +205,52 @@ length as \code{barcode_labels} or \code{cell_metadata}).
 \item \code{"ATAC"} \strong{Signac object, ArchR or MarchR project, or BPCells
 fragments}: a cell metadata column name (not for BPCells fragments),
 a vector with one value per cell (not for MarchR), or a vector named
-by replicate.
+by sample.
 }}
 
-\item{replicate_labels}{how replicates are named or grouped:
+\item{sample_labels}{how samples are named or grouped:
 \itemize{
 \item \code{"RNA"} object: passed to \code{extractRNA()}; a metadata column
-name, or a vector assigning each column (cell) to a replicate. For a
+name, or a vector assigning each column (cell) to a sample. For a
 bulk \code{SummarizedExperiment}, it defaults to the column names. For a
-MarchR project: a cell metadata column name; default: one replicate
+MarchR project: a cell metadata column name; default: one sample
 per dataset.
-\item \code{"RNA"} files: optional; replaces the replicate name taken from each
+\item \code{"RNA"} files: optional; replaces the sample name taken from each
 file or folder name, as for ATAC/WGS files below. For a single Cell
 Ranger folder or file, a vector with one value per cell barcode splits
-it into replicates.
+it into samples.
 \item \code{"ATAC"}/\code{"WGS"} \strong{without} \code{cell_metadata}/\code{barcode_labels}:
-replaces the replicate name taken from each file name. A single value
+replaces the sample name taken from each file name. A single value
 for a single file, or a vector the same length as \code{input} (same order)
-in batch mode. The names of files that give one replicate each must
+in batch mode. The names of files that give one sample each must
 be unique; this is checked before any file is read. A count matrix
-file that gives several replicates keeps their names.
+file that gives several samples keeps their names.
 \item \code{"ATAC"} \strong{with \code{cell_metadata} or \code{barcode_labels}}: a column
 name in \code{cell_metadata}, or a vector with one value per cell (the same
 length as \code{barcode_labels} when \code{cell_metadata} is not given).
 \item \code{"ATAC"} \strong{Signac object, ArchR or MarchR project, or BPCells
 fragments}: a cell metadata column name (Signac, ArchR, MarchR), or a
 vector with one value per cell (Signac, ArchR, BPCells fragments, in
-the order of \code{BPCells::cellNames()}). Default: one replicate per
+the order of \code{BPCells::cellNames()}). Default: one sample per
 fragment file (Signac), the \code{Sample} column (ArchR), one per dataset
 (MarchR), or all cells together (BPCells fragments).
 }}
 
-\item{donor_labels}{optional donor of each replicate, to check whether the
-calls of one donor's replicates agree. Only useful when some donors have
-more than one replicate (for example several libraries, runs or
-tissues per donor); each replicate is still called on its own. Adds a
+\item{donor_labels}{optional donor of each sample, to check whether the
+calls of one donor's samples agree. Only useful when some donors have
+more than one sample (for example several libraries, runs or
+tissues per donor); each sample is still called on its own. Adds a
 \code{donor} column to the results and a \code{donors} table to the output (see
-Value), and warns when a donor has replicates called both \code{"M"} and
-\code{"F"}, which can mean mislabeled replicates or replicates that mix cells of
-several donors. Each replicate must come from a single donor. Accepted
+Value), and warns when a donor has samples called both \code{"M"} and
+\code{"F"}, which can mean mislabeled samples or samples that mix cells of
+several donors. Each sample must come from a single donor. Accepted
 forms:
 \itemize{
-\item A \strong{named vector}, names = replicate names, values = donors.
+\item A \strong{named vector}, names = sample names, values = donors.
 Works for every input.
 \item A \strong{column name} of a signal-table input, of \code{cell_metadata},
 or of the cell metadata of a Seurat or SingleCellExperiment \code{input}
-(with \code{replicate_labels} also a column or one value per cell).
+(with \code{sample_labels} also a column or one value per cell).
 \item A \strong{vector with one value per cell}, in the same cases.
 \item \code{"ATAC"}/\code{"WGS"} batch mode: an \strong{unnamed vector the same length
 as \code{input}}, one donor per file (matched by position).
@@ -259,23 +259,23 @@ Default \code{NULL} skips the check.}
 
 \item{barcode_labels}{\code{"ATAC"} only, for a \strong{pooled, multi-donor}
 fragment file whose fragments are split into one pseudobulk per
-replicate. Either a column name in \code{cell_metadata}, or a vector with one
+sample. Either a column name in \code{cell_metadata}, or a vector with one
 value per cell that matches the fragment file's barcode column exactly.
 Leave \code{NULL} (default) for a single-donor file, a batch of files or any
 other modality.}
 
 \item{cell_metadata}{\code{"ATAC"} only. Optional data frame with one row per
 cell, for a \strong{pooled, multi-donor} fragment file; its fragments are
-split into one pseudobulk per replicate. Not needed if \code{barcode_labels}
-and \code{replicate_labels} are given as vectors. Default \code{NULL}.}
+split into one pseudobulk per sample. Not needed if \code{barcode_labels}
+and \code{sample_labels} are given as vectors. Default \code{NULL}.}
 
-\item{min_marker_reads_per_replicate}{minimum number of reads in the sex markers, male
-and female together, for a replicate to be called; below it the
-replicate is \code{"insufficient_evidence"}. For ATAC these are fragments in
+\item{min_marker_reads_per_sample}{minimum number of reads in the sex markers, male
+and female together, for a sample to be called; below it the
+sample is \code{"insufficient_evidence"}. For ATAC these are fragments in
 the marker regions, for RNA counts on the marker genes, for WGS mapped
 reads on chrX and chrY. \code{NULL} (default) uses 50 for ATAC, 20 for RNA and
 500 for WGS: with fewer, chance alone makes many calls ambiguous. Each
-replicate's count is in the \code{marker_reads} column. Not applied to
+sample's count is in the \code{marker_reads} column. Not applied to
 normalized data, to an ATAC peak matrix without chrY (which
 needs 50,000 counts on the reference chromosome instead, see
 \code{extractATACMatrix()}), or to RNA with a single marker class (see
@@ -302,7 +302,7 @@ independent of scale, but the default thresholds were set on counts. For
 clearly separate groups) or be given by hand. Otherwise \code{ratio} is kept
 but \code{predicted_sex} becomes \code{"uncalibrated"} (with a warning) and
 \code{parameters$threshold_method} is \code{"uncalibrated"}. Normalized values are
-not read counts, so \code{min_marker_reads_per_replicate} is not applied to
+not read counts, so \code{min_marker_reads_per_sample} is not applied to
 them. Only RNA count input (an object, a matrix or count files) can be
 normalized: for ATAC, WGS and BAM input, \code{"normalized"} gives a warning
 and is ignored. Recorded in \code{parameters$counts_type}.}
@@ -318,7 +318,7 @@ are always given. Default \code{TRUE}.}
 a list with \code{results}, \code{parameters}, \code{time} and, with
 \code{donor_labels}, \code{donors}:
 \describe{
-\item{results}{a tibble with one row per replicate: the extractor's
+\item{results}{a tibble with one row per sample: the extractor's
 columns (see \code{extractATAC()}, \code{extractRNA()}, \code{extractWGS()}), plus
 \code{ratio}, \code{predicted_sex} and, if \code{reported_sex} was given,
 \code{reported_sex} and \code{sex_mismatch}. \code{predicted_sex} is \code{"M"}, \code{"F"},
@@ -327,41 +327,41 @@ columns (see \code{extractATAC()}, \code{extractRNA()}, \code{extractWGS()}), pl
 \code{sex_mismatch} is \code{TRUE} when \code{predicted_sex} (including
 \code{"ambiguous"}) differs from the reported sex, and \code{NA} when there is
 no reported sex or the call is \code{"insufficient_evidence"} or
-\code{"uncalibrated"}. \code{mixed_signal} is \code{TRUE} when a replicate carries
+\code{"uncalibrated"}. \code{mixed_signal} is \code{TRUE} when a sample carries
 both male and female marker signal, each at least a share of its usual
 level in males and in females (RNA 10\%, ATAC 25\%), so it holds signal
-of both sexes: e.g. a replicate pooled from more than one donor,
-ambient RNA or DNA from other replicates, a tumour, or a sex-chromosome
+of both sexes: e.g. a sample pooled from more than one donor,
+ambient RNA or DNA from other samples, a tumour, or a sex-chromosome
 variant such as XXY. The call is not changed, and a warning names the
-flagged replicates. It is given for human and mouse RNA and human ATAC
+flagged samples. It is given for human and mouse RNA and human ATAC
 (ATAC needs \code{autosomal_reference_counts}, see \code{extractATAC()}) with the built-in
 markers on raw counts and both marker classes present, and not when the
 input's own male or female levels sit more than 10x above the usual
 ones (e.g. an object that holds only the marker genes). It is \code{NA} for
-replicates without enough evidence. In batch mode, a file that fails
+samples without enough evidence. In batch mode, a file that fails
 to extract gets a row with \code{NA} signal and call and the error message
 in an \code{error} column.}
 \item{parameters}{a list of the values used: \code{modality}, \code{species},
 \code{genome_build}, \code{pseudocount}, \code{counts_type},
-\code{min_marker_reads_per_replicate} (\code{NA} for a signal table, 0 for
+\code{min_marker_reads_per_sample} (\code{NA} for a signal table, 0 for
 normalized data), \code{male_threshold},
 \code{female_threshold}, \code{threshold_method} (\code{"manual"}, \code{"auto_detected"},
 \code{"default"} or \code{"uncalibrated"}), \code{markers_used} (\code{"both"},
 \code{"male_only"} or \code{"female_only"}) and \code{threshold_note} (see
 \code{male_threshold} and \code{counts_type}).}
 \item{donors}{only with \code{donor_labels}: one row per donor, with
-\code{n_replicates}, the number of replicates called \code{"M"} (\code{n_M}), \code{"F"}
+\code{n_samples}, the number of samples called \code{"M"} (\code{n_M}), \code{"F"}
 (\code{n_F}) and \code{"ambiguous"} (\code{n_ambiguous}), and not called
 (\code{n_not_called}: \code{"insufficient_evidence"}, \code{"uncalibrated"} or
 failed); \code{donor_sex}, the sex of the donor's \code{"M"}/\code{"F"} calls
 (\code{"conflicting"} when there are both, \code{NA} when there are none); and
-\code{calls_agree}, \code{FALSE} when the donor has replicates called both
+\code{calls_agree}, \code{FALSE} when the donor has samples called both
 \code{"M"} and \code{"F"}, \code{TRUE} when two or more are called and all agree, and
 \code{NA} with fewer than two \code{"M"}/\code{"F"} calls.}
 \item{time}{a one-row data frame with the time each step took, in
 seconds (\code{difftime}): \code{total}, \code{step1_setup} (checking the inputs and
 resolving the markers), \code{step2_extraction} (reading the data and
-measuring the marker signal of each replicate, including
+measuring the marker signal of each sample, including
 pseudobulking; 0 for a signal table) and \code{step3_classification}
 (choosing the thresholds and calling sex). For a batch of files,
 \code{step2_extraction} covers all of them.}
@@ -369,13 +369,13 @@ pseudobulking; 0 for a signal table) and \code{step3_classification}
 }
 \description{
 Loads the marker reference for a species and modality, extracts male- and
-female-associated signal, and classifies each replicate as \code{"M"}, \code{"F"},
+female-associated signal, and classifies each sample as \code{"M"}, \code{"F"},
 \code{"ambiguous"} or \code{"insufficient_evidence"}. \code{input} can be a vector of
 file paths, which are processed as a batch and classified together.
 }
 \section{Signal-table input}{
 
-A data frame \code{input} with columns \code{replicate}, \code{male_signal} and
+A data frame \code{input} with columns \code{sample}, \code{male_signal} and
 \code{female_signal} skips extraction and goes straight to classification and
 the choice of thresholds. Use it to classify signal from separate
 extraction calls together, so that the thresholds are set on all of it: for
@@ -387,23 +387,23 @@ row-bound. Optional columns:
 \code{"insufficient_evidence"} (missing column = all \code{TRUE}).
 \item \code{reported_sex}: used when the \code{reported_sex} argument is \code{NULL}.
 The argument can also name another column, or be a named vector matched
-by \code{replicate}.
+by \code{sample}.
 \item \code{absent_marker_class} and \code{error}, as written by the extractors and
 by batch mode.
 }
 Columns \code{ratio}, \code{predicted_sex} and \code{sex_mismatch} from an earlier call
-are replaced. \code{replicate} values must be unique. No marker file is read,
-so \code{female_markers}, \code{male_markers}, \code{replicate_labels}, \code{barcode_labels},
+are replaced. \code{sample} values must be unique. No marker file is read,
+so \code{female_markers}, \code{male_markers}, \code{sample_labels}, \code{barcode_labels},
 \code{cell_metadata}, \code{use_assay}, \code{use_layer} and
-\code{min_marker_reads_per_replicate} are ignored with a warning; apply them when
+\code{min_marker_reads_per_sample} are ignored with a warning; apply them when
 extracting.
 }
 
 \examples{
-# RNA: a Seurat object, pseudobulked by replicate
+# RNA: a Seurat object, pseudobulked by sample
 data(sample_data)
 res <- predictSex(sample_data, modality = "RNA", species = "human",
-                  replicate_labels = "replicate", reported_sex = "reported_sex",
+                  sample_labels = "sample", reported_sex = "reported_sex",
                   verbose = FALSE)
 res$results
 res$parameters$threshold_method
@@ -414,7 +414,7 @@ if (nzchar(Sys.which("samtools"))) {
                      pattern = "\\\\.bam$", full.names = TRUE)
   # the example files hold only a small subset of reads, so the minimum is lowered
   predictSex(bams, modality = "WGS", species = "human",
-             min_marker_reads_per_replicate = 100, verbose = FALSE)$results
+             min_marker_reads_per_sample = 100, verbose = FALSE)$results
 }
 
 }

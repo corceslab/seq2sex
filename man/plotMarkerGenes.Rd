@@ -2,14 +2,14 @@
 % Please edit documentation in R/PlottingUtils.R
 \name{plotMarkerGenes}
 \alias{plotMarkerGenes}
-\title{Plot the CPM of each marker gene per replicate (RNA)}
+\title{Plot the CPM of each marker gene per sample (RNA)}
 \usage{
 plotMarkerGenes(
   object,
   markers = NULL,
   results = NULL,
   species = NULL,
-  replicate_labels = NULL,
+  sample_labels = NULL,
   use_assay = NULL,
   use_layer = NULL,
   reported_sex = NULL,
@@ -25,7 +25,7 @@ plotMarkerGenes(
 \arguments{
 \item{object}{any RNA input that \code{extractRNA()} accepts: a \code{Seurat},
 \code{SingleCellExperiment} or \code{SummarizedExperiment} object, a MarchR
-project, a plain feature (gene) x cell/replicate matrix of raw counts, or
+project, a plain feature (gene) x cell/sample matrix of raw counts, or
 the path to a count file or Cell Ranger output.}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.
@@ -33,18 +33,18 @@ If \code{NULL} (default), the shipped RNA markers for \code{species} are used;
 give \code{markers} for a custom marker set.}
 
 \item{results}{optional: the list returned by \code{predictSex()} for the same
-\code{object} and \code{replicate_labels}. The predicted and reported sex of each
-replicate are taken from it (matched by replicate name), and so is the
+\code{object} and \code{sample_labels}. The predicted and reported sex of each
+sample are taken from it (matched by sample name), and so is the
 species when \code{markers} and \code{species} are not given.}
 
 \item{species}{used only when \code{markers} is \code{NULL}: the species whose
 shipped RNA markers to use (see \code{predictSex()}). Default \code{NULL}: the
 species of \code{results}, otherwise \code{"human"}.}
 
-\item{replicate_labels}{which replicate each column belongs to, as for
+\item{sample_labels}{which sample each column belongs to, as for
 \code{extractRNA()}: a metadata column name, or a vector of length
 \code{ncol(object)}. Required for cell-level data; bulk
-\code{SummarizedExperiment} objects and count files default to one replicate
+\code{SummarizedExperiment} objects and count files default to one sample
 per column or file.}
 
 \item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}:
@@ -58,17 +58,17 @@ layers (\code{counts.1}, \code{counts.2}, ..., e.g. after \code{split()}) are re
 together.}
 
 \item{reported_sex, predicted_sex}{optional, instead of \code{results}: one
-value per replicate, as a vector named by replicate (or, unnamed, one
-value per replicate in the sorted order of the replicate names).
+value per sample, as a vector named by sample (or, unnamed, one
+value per sample in the sorted order of the sample names).
 \code{reported_sex} can also be a metadata column name or a vector with one
-value per cell, reduced to one value per replicate as in \code{predictSex()};
+value per cell, reduced to one value per sample as in \code{predictSex()};
 it is read by its first letter, ignoring case. Values given here replace
 those from \code{results}.}
 
-\item{plot_type}{\code{"dotplot"} (default; one point per replicate, split by
-reported sex, with replicates without one under \code{"Unknown"}) or
+\item{plot_type}{\code{"dotplot"} (default; one point per sample, split by
+reported sex, with samples without one under \code{"Unknown"}) or
 \code{"histogram"} (a histogram for each gene instead of points; for many
-replicates). The dot plot spreads overlapping points with the
+samples). The dot plot spreads overlapping points with the
 \code{ggbeeswarm} package and labels mismatches with \code{ggrepel}, when they are
 installed. Marker genes missing from the data are named in the caption.}
 
@@ -85,9 +85,9 @@ mismatches.}
 a \code{ggplot2} object.
 }
 \description{
-Shows the CPM of every marker gene in every replicate, one panel per
+Shows the CPM of every marker gene in every sample, one panel per
 gene, to show which genes drove a call. By default a dot plot: one point
-per replicate, split by reported sex and colored by predicted sex, with
+per sample, split by reported sex and colored by predicted sex, with
 mismatches (predicted sex different from reported sex) highlighted and
 labeled. With the \code{ggh4x} package installed, each gene's panel header is
 colored by its class (female or male marker).
@@ -95,10 +95,10 @@ colored by its class (female or male marker).
 \examples{
 data(sample_data)
 res <- predictSex(sample_data, modality = "RNA", species = "human",
-                  replicate_labels = "replicate", reported_sex = "reported_sex",
+                  sample_labels = "sample", reported_sex = "reported_sex",
                   verbose = FALSE)
 if (requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)) {
-  plotMarkerGenes(sample_data, results = res, replicate_labels = "replicate", verbose = FALSE)
+  plotMarkerGenes(sample_data, results = res, sample_labels = "sample", verbose = FALSE)
 }
 
 }

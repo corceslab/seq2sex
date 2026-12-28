@@ -5,12 +5,12 @@
 
 # Pooled ATAC with vectors (bug fix) ---------------------------
 
-test_that("predictSex accepts per-cell barcode_labels/replicate_labels vectors for one pooled ATAC file", {
+test_that("predictSex accepts per-cell barcode_labels/sample_labels vectors for one pooled ATAC file", {
   captured_args <- NULL
   testthat::local_mocked_bindings(
     extractATAC = function(...) {
       captured_args <<- list(...)
-      tibble::tibble(replicate = c("d1", "d2"), male_signal = c(500, 1),
+      tibble::tibble(sample = c("d1", "d2"), male_signal = c(500, 1),
                      female_signal = c(10, 500), evidence_ok = TRUE,
                      reported_sex = c("M", "F"))
     },
@@ -18,19 +18,19 @@ test_that("predictSex accepts per-cell barcode_labels/replicate_labels vectors f
   )
   out <- predictSex(verbose = FALSE, input = "pooled.tsv.gz", modality = "ATAC",
                     species = "human", genome_build = "hg38",
-                    barcode_labels = c("a", "b", "c"), replicate_labels = c("d1", "d1", "d2"),
+                    barcode_labels = c("a", "b", "c"), sample_labels = c("d1", "d1", "d2"),
                     reported_sex = c("M", "M", "F"))
-  expect_equal(captured_args$replicate_labels, c("d1", "d1", "d2"))
+  expect_equal(captured_args$sample_labels, c("d1", "d1", "d2"))
   expect_equal(captured_args$barcode_labels, c("a", "b", "c"))
   expect_equal(captured_args$reported_sex, c("M", "M", "F"))
   expect_equal(out$results$predicted_sex, c("M", "F"))
   expect_equal(out$results$sex_mismatch, c(FALSE, FALSE))
 })
 
-test_that("a non-pooled single ATAC file still needs a single replicate_labels value", {
+test_that("a non-pooled single ATAC file still needs a single sample_labels value", {
   expect_error(
     predictSex(verbose = FALSE, input = "one.tsv.gz", modality = "ATAC",
-               species = "human", genome_build = "hg38", replicate_labels = c("a", "b")),
+               species = "human", genome_build = "hg38", sample_labels = c("a", "b")),
     "must be a single value"
   )
 })
@@ -40,15 +40,15 @@ test_that("batch mode passes pooled-ATAC per-cell vectors whole to every file", 
   testthat::local_mocked_bindings(
     extractATAC = function(frag_file, markers, ...) {
       a <- list(...)
-      seen[[frag_file]] <<- a$replicate_labels
-      tibble::tibble(replicate = paste0(frag_file, c("_d1", "_d2")), male_signal = c(500, 1),
+      seen[[frag_file]] <<- a$sample_labels
+      tibble::tibble(sample = paste0(frag_file, c("_d1", "_d2")), male_signal = c(500, 1),
                      female_signal = c(10, 500), evidence_ok = TRUE)
     },
     .package = "seq2sex"
   )
   out <- predictSex(verbose = FALSE, input = c("f1", "f2", "f3"), modality = "ATAC",
                     species = "human", genome_build = "hg38",
-                    barcode_labels = c("a", "b"), replicate_labels = c("d1", "d2"))
+                    barcode_labels = c("a", "b"), sample_labels = c("d1", "d2"))
   expect_equal(seen$f1, c("d1", "d2"))
   expect_equal(seen$f3, c("d1", "d2"))
   expect_equal(nrow(out$results), 6)
@@ -56,19 +56,19 @@ test_that("batch mode passes pooled-ATAC per-cell vectors whole to every file", 
 
 # n_cells for already-pseudobulked RNA ---------------------------
 
-# a pseudobulk with marker rows + one __other__ row, one column per replicate
+# a pseudobulk with marker rows + one __other__ row, one column per sample
 makePseudobulk <- function() {
   m <- makeTestCounts()[c("geneY1", "geneY2", "geneX1"), ]
   rbind(m, `__other__` = 1000 - colSums(m))
 }
 
-test_that("a pseudobulk matrix is read with one replicate per column", {
-  expect_message(sig <- extractRNA(makePseudobulk(), makeTestMarkers(), replicate_labels = paste0("s", 1:4)),
+test_that("a pseudobulk matrix is read with one sample per column", {
+  expect_message(sig <- extractRNA(makePseudobulk(), makeTestMarkers(), sample_labels = paste0("s", 1:4)),
                  "n_cells is NA")
   expect_true(all(sig$evidence_ok))
   expect_true(all(is.na(sig$n_cells)))
-  # columns pooled into replicates keep their count
-  sig2 <- extractRNA(makePseudobulk(), makeTestMarkers(), replicate_labels = c("a", "a", "b", "b"))
+  # columns pooled into samples keep their count
+  sig2 <- extractRNA(makePseudobulk(), makeTestMarkers(), sample_labels = c("a", "a", "b", "b"))
   expect_equal(sig2$n_cells, c(2, 2))
 })
 
@@ -76,7 +76,7 @@ test_that("a pseudobulk matrix is read with one replicate per column", {
 
 makeSignalTable <- function() {
   tibble::tibble(
-    replicate = paste0("r", 1:6),
+    sample = paste0("r", 1:6),
     male_signal = c(400, 350, 500, 0, 1, 2),
     female_signal = c(2, 1, 0, 300, 450, 380),
     evidence_ok = c(TRUE, TRUE, TRUE, TRUE, TRUE, FALSE),
@@ -87,7 +87,7 @@ makeSignalTable <- function() {
 test_that("predictSex classifies a signal table without reading markers", {
   out <- predictSex(verbose = FALSE, input = makeSignalTable(), modality = "ATAC",
                     species = "rat", genome_build = "anything")   # no ATAC file needed
-  expect_equal(out$results$replicate, paste0("r", 1:6))
+  expect_equal(out$results$sample, paste0("r", 1:6))
   expect_equal(out$results$predicted_sex, c("M", "M", "M", "F", "F", "insufficient_evidence"))
   expect_true(all(c("ratio", "n_cells") %in% names(out$results)))
 })
@@ -108,7 +108,7 @@ test_that("a signal table takes reported_sex from a column, a column name, or a 
 
 test_that("a joint signal table is calibrated across all its rows", {
   set.seed(1)
-  st <- tibble::tibble(replicate = paste0("r", 1:20),
+  st <- tibble::tibble(sample = paste0("r", 1:20),
                        male_signal = c(stats::rpois(10, 300), stats::rpois(10, 3)),
                        female_signal = c(stats::rpois(10, 3), stats::rpois(10, 300)),
                        reported_sex = rep(c("M", "F"), each = 10))
@@ -123,7 +123,7 @@ test_that("a signal table is validated and replaces earlier classification colum
   out <- predictSex(verbose = FALSE, input = st, modality = "ATAC", species = "human", genome_build = "hg38")
   expect_equal(sum(names(out$results) == "predicted_sex"), 1)
   expect_false("old" %in% out$results$predicted_sex)
-  dup <- makeSignalTable(); dup$replicate[2] <- "r1"
+  dup <- makeSignalTable(); dup$sample[2] <- "r1"
   expect_error(predictSex(verbose = FALSE, input = dup, modality = "ATAC", species = "human",
                           genome_build = "hg38"), "unique")
   neg <- makeSignalTable(); neg$male_signal[1] <- -1
@@ -133,9 +133,9 @@ test_that("a signal table is validated and replaces earlier classification colum
 
 test_that("a signal table warns about extraction-only arguments", {
   expect_warning(predictSex(verbose = FALSE, input = makeSignalTable(), modality = "RNA",
-                            species = "human", min_marker_reads_per_replicate = 10), "min_marker_reads_per_replicate")
+                            species = "human", min_marker_reads_per_sample = 10), "min_marker_reads_per_sample")
   expect_warning(predictSex(verbose = FALSE, input = makeSignalTable(), modality = "RNA",
-                            species = "human", replicate_labels = "x"), "replicate_labels")
+                            species = "human", sample_labels = "x"), "sample_labels")
 })
 
 test_that("batch-mode rows with an extraction error keep NA calls in a signal table", {

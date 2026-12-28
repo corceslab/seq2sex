@@ -1,5 +1,5 @@
 # ATAC input handling: chromosome naming, barcode checks, overlap rules,
-# cell metadata for matrix files, replicate names, Seurat v5 layers, BAM
+# cell metadata for matrix files, sample names, Seurat v5 layers, BAM
 # fragments.
 
 atac_markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
@@ -41,7 +41,7 @@ test_that("fragment files with X/Y chromosome names are counted (with and withou
   skip_without_bedtools()
   for (index in c(TRUE, FALSE)) {
     f <- write_fragments(frag_table("X", "Y"), index = index)
-    sig <- extractATAC(f, two_markers, min_marker_reads_per_replicate = 0)
+    sig <- extractATAC(f, two_markers, min_marker_reads_per_sample = 0)
     expect_equal(sig$female_signal, 2)
     expect_equal(sig$male_signal, 1)
   }
@@ -69,8 +69,8 @@ test_that("a fragment overlapping two regions counts once per region, with or wi
                          class = c("female", "female", "male"), stringsAsFactors = FALSE)
   frags <- data.frame(chrom = c("chrX", "chrY"), start = c(1900, 5100), end = c(2100, 5200),
                       barcode = c("A", "B"), n = 1, stringsAsFactors = FALSE)
-  with_index <- extractATAC(write_fragments(frags), adjacent, min_marker_reads_per_replicate = 0)
-  without <- extractATAC(write_fragments(frags, index = FALSE), adjacent, min_marker_reads_per_replicate = 0)
+  with_index <- extractATAC(write_fragments(frags), adjacent, min_marker_reads_per_sample = 0)
+  without <- extractATAC(write_fragments(frags, index = FALSE), adjacent, min_marker_reads_per_sample = 0)
   expect_equal(with_index$female_signal, 2)
   expect_equal(with_index$n_female_regions_detected, 2L)
   expect_equal(with_index[, -1], without[, -1])
@@ -96,7 +96,7 @@ test_that("marker coordinates are written without scientific notation", {
   expect_equal(bed, "chrX\t131000000\t131500000\t1")
 })
 
-test_that("fragment-file replicates are named like other files", {
+test_that("fragment-file samples are named like other files", {
   testthat::local_mocked_bindings(
     checkDependencies = function(...) invisible(TRUE),
     .fragmentRegionCounts = function(...) data.frame(barcode = "A", region = 1L, n = 60),
@@ -106,10 +106,10 @@ test_that("fragment-file replicates are named like other files", {
   dir.create(dir, recursive = TRUE)
   f <- file.path(dir, "fragments.tsv.gz")
   file.create(f)
-  expect_equal(extractATAC(f, two_markers)$replicate, "donor7")
+  expect_equal(extractATAC(f, two_markers)$sample, "donor7")
   g <- file.path(dir, "donor8_atac_fragments.tsv.gz")
   file.create(g)
-  expect_equal(extractATAC(g, two_markers)$replicate, "donor8")
+  expect_equal(extractATAC(g, two_markers)$sample, "donor8")
 })
 
 # Pooled fragment files ---------------------------
@@ -117,12 +117,12 @@ test_that("fragment-file replicates are named like other files", {
 pooled_hits <- data.frame(barcode = c("AAAC-1", "AAAG-1", "AAAT-1", "AAAC-1", "NOTACELL-1"),
                           region = c(1L, 1L, 2L, 2L, 1L), n = c(3, 2, 4, 1, 1), stringsAsFactors = FALSE)
 
-test_that("the pooled route sums fragments per replicate and region", {
+test_that("the pooled route sums fragments per sample and region", {
   testthat::local_mocked_bindings(.fragmentRegionCounts = function(...) pooled_hits, .package = "seq2sex")
-  meta <- data.frame(barcode = c("AAAC-1", "AAAG-1", "AAAT-1"), replicate = c("d1", "d1", "d2"),
+  meta <- data.frame(barcode = c("AAAC-1", "AAAG-1", "AAAT-1"), sample = c("d1", "d1", "d2"),
                      reported_sex = c("F", "F", "M"))
-  sig <- seq2sex:::.extractATACByReplicate("x.tsv.gz", two_markers, meta, NULL, NULL, NULL, 0)
-  expect_equal(sig$replicate, c("d1", "d2"))
+  sig <- seq2sex:::.extractATACBySample("x.tsv.gz", two_markers, meta, NULL, NULL, NULL, 0)
+  expect_equal(sig$sample, c("d1", "d2"))
   expect_equal(sig$female_signal, c(5, 0))
   expect_equal(sig$male_signal, c(1, 4))
   expect_equal(sig$reported_sex, c("F", "M"))
@@ -130,30 +130,30 @@ test_that("the pooled route sums fragments per replicate and region", {
 
 test_that("the pooled route stops when no barcode matches cell_metadata, and warns when few do", {
   testthat::local_mocked_bindings(.fragmentRegionCounts = function(...) pooled_hits, .package = "seq2sex")
-  prefixed <- data.frame(barcode = paste0("s1#", c("AAAC-1", "AAAG-1", "AAAT-1")), replicate = "d1")
-  expect_error(seq2sex:::.extractATACByReplicate("x.tsv.gz", two_markers, prefixed, NULL, NULL, NULL, 0),
+  prefixed <- data.frame(barcode = paste0("s1#", c("AAAC-1", "AAAG-1", "AAAT-1")), sample = "d1")
+  expect_error(seq2sex:::.extractATACBySample("x.tsv.gz", two_markers, prefixed, NULL, NULL, NULL, 0),
                "None of the barcodes.*s1#AAAC-1")
   few <- pooled_hits
   few$n[few$barcode == "NOTACELL-1"] <- 1000
   testthat::local_mocked_bindings(.fragmentRegionCounts = function(...) few, .package = "seq2sex")
-  meta <- data.frame(barcode = "AAAT-1", replicate = "d1")
-  expect_warning(seq2sex:::.extractATACByReplicate("x.tsv.gz", two_markers, meta, NULL, NULL, NULL, 0),
+  meta <- data.frame(barcode = "AAAT-1", sample = "d1")
+  expect_warning(seq2sex:::.extractATACBySample("x.tsv.gz", two_markers, meta, NULL, NULL, NULL, 0),
                  "Only 0.4% of the fragments")
 })
 
-test_that("the pooled route drops cells without a replicate and returns character replicates", {
+test_that("the pooled route drops cells without a sample and returns character samples", {
   testthat::local_mocked_bindings(.fragmentRegionCounts = function(...) pooled_hits, .package = "seq2sex")
-  meta <- data.frame(barcode = c("AAAC-1", "AAAG-1", "AAAT-1"), replicate = factor(c("d1", NA, "d2")))
-  sig <- seq2sex:::.extractATACByReplicate("x.tsv.gz", two_markers, meta, NULL, NULL, NULL, 0)
-  expect_type(sig$replicate, "character")
-  expect_equal(sig$replicate, c("d1", "d2"))
+  meta <- data.frame(barcode = c("AAAC-1", "AAAG-1", "AAAT-1"), sample = factor(c("d1", NA, "d2")))
+  sig <- seq2sex:::.extractATACBySample("x.tsv.gz", two_markers, meta, NULL, NULL, NULL, 0)
+  expect_type(sig$sample, "character")
+  expect_equal(sig$sample, c("d1", "d2"))
   expect_equal(sig$female_signal, c(3, 0))
 })
 
 test_that("the pooled route takes barcodes from the row names when there is no barcode column", {
   testthat::local_mocked_bindings(.fragmentRegionCounts = function(...) pooled_hits, .package = "seq2sex")
-  meta <- data.frame(replicate = c("d1", "d1", "d2"), row.names = c("AAAC-1", "AAAG-1", "AAAT-1"))
-  sig <- seq2sex:::.extractATACByReplicate("x.tsv.gz", two_markers, meta, NULL, NULL, NULL, 0)
+  meta <- data.frame(sample = c("d1", "d1", "d2"), row.names = c("AAAC-1", "AAAG-1", "AAAT-1"))
+  sig <- seq2sex:::.extractATACBySample("x.tsv.gz", two_markers, meta, NULL, NULL, NULL, 0)
   expect_equal(sig$female_signal, c(5, 0))
 })
 
@@ -193,34 +193,34 @@ small_matrix_file <- function() {
 
 test_that("a matrix file uses the cell_metadata defaults, like a fragment file", {
   x <- small_matrix_file()
-  cm <- data.frame(barcode = x$cells, replicate = rep(c("D1", "D2"), each = 3), reported_sex = rep(c("M", "F"), each = 3))
-  ref <- extractATACMatrix(x$mat, atac_markers, replicate_labels = cm$replicate, reported_sex = cm$reported_sex)
+  cm <- data.frame(barcode = x$cells, sample = rep(c("D1", "D2"), each = 3), reported_sex = rep(c("M", "F"), each = 3))
+  ref <- extractATACMatrix(x$mat, atac_markers, sample_labels = cm$sample, reported_sex = cm$reported_sex)
   expect_equal(extractATAC(x$path, atac_markers, cell_metadata = cm), ref)
   expect_equal(extractATACMatrix(x$path, atac_markers, cell_metadata = cm), ref)
   # a barcode vector with cell_metadata, and vectors without it
-  expect_equal(extractATAC(x$path, atac_markers, cell_metadata = cm[, c("replicate", "reported_sex")],
+  expect_equal(extractATAC(x$path, atac_markers, cell_metadata = cm[, c("sample", "reported_sex")],
                            barcode_labels = cm$barcode), ref)
-  expect_equal(extractATAC(x$path, atac_markers, barcode_labels = cm$barcode, replicate_labels = cm$replicate,
+  expect_equal(extractATAC(x$path, atac_markers, barcode_labels = cm$barcode, sample_labels = cm$sample,
                            reported_sex = cm$reported_sex), ref)
   # cells missing from cell_metadata are left out
   part <- extractATAC(x$path, atac_markers, cell_metadata = cm[1:4, ])
   expect_equal(part$marker_reads,
                c(ref$marker_reads[1], sum(x$mat[atac_markers$class %in% c("male", "female"), 4])))
-  # without a replicate column: one replicate named after the file
+  # without a sample column: one sample named after the file
   one <- extractATAC(x$path, atac_markers, cell_metadata = cm[, "barcode", drop = FALSE])
-  expect_equal(one$replicate, seq2sex:::.replicateNameFromPath(x$path))
-  expect_error(extractATAC(x$path, atac_markers, cell_metadata = data.frame(barcode = "nope", replicate = "D1")),
+  expect_equal(one$sample, seq2sex:::.sampleNameFromPath(x$path))
+  expect_error(extractATAC(x$path, atac_markers, cell_metadata = data.frame(barcode = "nope", sample = "D1")),
                "None of the matrix cell barcodes")
 })
 
-test_that("a SummarizedExperiment with a Sample column has one replicate per Sample value by default", {
+test_that("a SummarizedExperiment with a Sample column has one sample per Sample value by default", {
   skip_if_not_installed("SummarizedExperiment")
   x <- small_matrix_file()
   se <- SummarizedExperiment::SummarizedExperiment(list(counts = x$mat),
                                                    colData = S4Vectors::DataFrame(Sample = rep(c("S1", "S2"), each = 3)))
   sig <- extractATACMatrix(se, atac_markers)
-  expect_equal(sig$replicate, c("S1", "S2"))
-  # without it, one replicate per column
+  expect_equal(sig$sample, c("S1", "S2"))
+  # without it, one sample per column
   se$Sample <- NULL
   expect_equal(nrow(extractATACMatrix(se, atac_markers)), 6)
 })
@@ -231,10 +231,10 @@ test_that("a Seurat v5 object with split counts layers is read", {
   so <- suppressWarnings(SeuratObject::CreateSeuratObject(
     SeuratObject::CreateAssay5Object(counts = methods::as(x$mat, "dgCMatrix")), assay = "peaks"))
   so$donor <- rep(c("A", "B"), each = 3)
-  ref <- extractATACMatrix(so, atac_markers, replicate_labels = "donor")
+  ref <- extractATACMatrix(so, atac_markers, sample_labels = "donor")
   split_so <- suppressWarnings(split(so, f = so$donor))
   expect_true(length(SeuratObject::Layers(split_so[["peaks"]], search = "counts")) > 1)
-  expect_equal(extractATACMatrix(split_so, atac_markers, replicate_labels = "donor"), ref)
+  expect_equal(extractATACMatrix(split_so, atac_markers, sample_labels = "donor"), ref)
 })
 
 test_that("a multiome matrix with more genes than peaks is read", {
@@ -280,13 +280,13 @@ test_that("an ATAC BAM counts each read pair once, by the span of the fragment",
   system2("samtools", c("index", shQuote(bam)), stdout = FALSE, stderr = FALSE)
   # p3b: 700-1000, touches the region start without overlapping it
   expect_equal(seq2sex:::.samtoolsFragmentCount(bam, "chrX", 1000, 2000, 10), 4)
-  sig <- extractATAC(bam, two_markers, min_marker_reads_per_replicate = 0)
-  expect_equal(sig$replicate, "donor1")
+  sig <- extractATAC(bam, two_markers, min_marker_reads_per_sample = 0)
+  expect_equal(sig$sample, "donor1")
   expect_equal(sig$female_signal, 4)
   expect_equal(sig$male_signal, 0)
   # 4 marker fragments: enough for a minimum of 4, not of 5
-  expect_true(extractATAC(bam, two_markers, min_marker_reads_per_replicate = 4)$evidence_ok)
-  expect_false(extractATAC(bam, two_markers, min_marker_reads_per_replicate = 5)$evidence_ok)
+  expect_true(extractATAC(bam, two_markers, min_marker_reads_per_sample = 4)$evidence_ok)
+  expect_false(extractATAC(bam, two_markers, min_marker_reads_per_sample = 5)$evidence_ok)
 })
 
 # Reference chromosome counts (sequencing depth) ---------------------------
@@ -302,25 +302,25 @@ test_that("fragment files report the fragments on chr21 as autosomal_reference_c
                  data.frame(chrom = "chr21", start = c(100L, 5000000L, 40000000L), end = c(300L, 5000200L, 40000150L),
                             barcode = c("AAAC-1", "AAAG-1", "AAAT-1"), n = 1))
   for (index in c(TRUE, FALSE)) {
-    sig <- extractATAC(write_fragments(frags, index = index), human_two_markers, min_marker_reads_per_replicate = 0)
+    sig <- extractATAC(write_fragments(frags, index = index), human_two_markers, min_marker_reads_per_sample = 0)
     expect_equal(sig$autosomal_reference_counts, 3)
     expect_equal(sig$female_signal, 2)
     expect_equal(sig$male_signal, 1)
     expect_equal(sig$marker_reads, 3)
   }
-  # Pooled: per replicate, from the same cells only
-  meta <- data.frame(barcode = c("AAAC-1", "AAAG-1", "AAAT-1"), replicate = c("d1", "d1", "d2"))
-  sig <- extractATAC(write_fragments(frags), human_two_markers, cell_metadata = meta, min_marker_reads_per_replicate = 0)
-  expect_equal(sig$autosomal_reference_counts[match(c("d1", "d2"), sig$replicate)], c(2, 1))
+  # Pooled: per sample, from the same cells only
+  meta <- data.frame(barcode = c("AAAC-1", "AAAG-1", "AAAT-1"), sample = c("d1", "d1", "d2"))
+  sig <- extractATAC(write_fragments(frags), human_two_markers, cell_metadata = meta, min_marker_reads_per_sample = 0)
+  expect_equal(sig$autosomal_reference_counts[match(c("d1", "d2"), sig$sample)], c(2, 1))
 })
 
 test_that("autosomal_reference_counts is NA when the file has no chr21, and absent for markers without a species", {
   skip_without_bedtools()
   f <- write_fragments(frag_table())
-  sig <- extractATAC(f, human_two_markers, min_marker_reads_per_replicate = 0)
+  sig <- extractATAC(f, human_two_markers, min_marker_reads_per_sample = 0)
   expect_true(is.na(sig$autosomal_reference_counts))
   expect_equal(sig$female_signal, 2)
-  expect_false("autosomal_reference_counts" %in% names(extractATAC(f, two_markers, min_marker_reads_per_replicate = 0)))
+  expect_false("autosomal_reference_counts" %in% names(extractATAC(f, two_markers, min_marker_reads_per_sample = 0)))
 })
 
 test_that("an ATAC BAM reports read pairs and single-end reads on chr21 as autosomal_reference_counts", {
@@ -344,7 +344,7 @@ test_that("an ATAC BAM reports read pairs and single-end reads on chr21 as autos
   system2("samtools", c("sort", "-o", shQuote(bam), shQuote(sam)), stdout = FALSE, stderr = FALSE)
   system2("samtools", c("index", shQuote(bam)), stdout = FALSE, stderr = FALSE)
   # r1, r2 (pairs, once each) and r3 (single-end); r4 low mapping quality, r5 duplicate
-  sig <- extractATAC(bam, human_two_markers, min_marker_reads_per_replicate = 0)
+  sig <- extractATAC(bam, human_two_markers, min_marker_reads_per_sample = 0)
   expect_equal(sig$autosomal_reference_counts, 3)
   expect_equal(sig$female_signal, 1)
 })
@@ -354,10 +354,10 @@ test_that("an indexed fragment file without chrY warns that its male signal is z
   frags <- frag_table()
   frags <- frags[frags$chrom != "chrY", ]
   expect_warning(sig <- extractATAC(write_fragments(frags, index = TRUE), two_markers,
-                                    min_marker_reads_per_replicate = 0),
+                                    min_marker_reads_per_sample = 0),
                  "None of the male marker chromosomes \\(chrY\\)")
   expect_equal(sig$male_signal, 0)
   # with chrY present there is no such warning
   expect_no_warning(extractATAC(write_fragments(frag_table(), index = TRUE), two_markers,
-                                min_marker_reads_per_replicate = 0))
+                                min_marker_reads_per_sample = 0))
 })

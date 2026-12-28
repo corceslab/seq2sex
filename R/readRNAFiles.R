@@ -5,16 +5,16 @@
 #   - Cell Ranger: a matrix folder (matrix.mtx, features.tsv/genes.tsv,
 #     barcodes.tsv, gzipped or not), a folder holding one (e.g. outs/), or a
 #     feature-barcode .h5 file. One column per cell.
-#   - Bulk counts, one file per replicate: STAR ReadsPerGene.out.tab, HTSeq,
+#   - Bulk counts, one file per sample: STAR ReadsPerGene.out.tab, HTSeq,
 #     RSEM *.genes.results, Salmon quant.sf / quant.genes.sf, kallisto
 #     abundance.tsv (or the folder holding quant.sf / abundance.tsv).
-#   - Count tables with several replicates: featureCounts output, or any table
-#     with gene columns (ID, name) and one numeric column per replicate (e.g.
+#   - Count tables with several samples: featureCounts output, or any table
+#     with gene columns (ID, name) and one numeric column per sample (e.g.
 #     nf-core/rnaseq *.merged.gene_counts.tsv).
 
 .isBamPath <- function(path) grepl("\\.(bam|cram)$", path, ignore.case = TRUE)
 
-# Replicate name from a file path: the file name without known suffixes, or the
+# Sample name from a file path: the file name without known suffixes, or the
 # nearest folder name when the file name is a generic one (quant.sf,
 # abundance.tsv, filtered_feature_bc_matrix, outs, possorted_genome_bam.bam,
 # Aligned.sortedByCoord.out.bam, ...). Processing steps at the end of a file
@@ -34,7 +34,7 @@
                              "[._-](sortedByCoord\\.out|sortedByCoord|sorted|sort|srt|dedup|deduped|dedupped|",
                              "markdup|markdups|markeddups|mkdup|rmdup))$")
 
-.replicateNameFromPath <- function(path) {
+.sampleNameFromPath <- function(path) {
   path <- normalizePath(path, mustWork = FALSE)
   strip <- function(x) {
     x <- sub("\\.b?gz$", "", x, ignore.case = TRUE)
@@ -81,26 +81,26 @@
   if (length(hit)) hit[1] else ""
 }
 
-# Reads any supported RNA file or folder. Returns list(counts, replicate_labels,
-# kind): counts is a feature x column matrix; replicate_labels names each
-# column's replicate (the file or folder name for Cell Ranger, the column name for
+# Reads any supported RNA file or folder. Returns list(counts, sample_labels,
+# kind): counts is a feature x column matrix; sample_labels names each
+# column's sample (the file or folder name for Cell Ranger, the column name for
 # count tables).
 .readRNAFile <- function(path) {
   type <- .rnaFileType(path)
-  name <- .replicateNameFromPath(path)
+  name <- .sampleNameFromPath(path)
   switch(type,
     bam = stop("For an RNA BAM file use extractRNABam(), or predictSex() with genome_build.", call. = FALSE),
     cellranger_dir = {
       m <- .readCellRangerDir(path)
-      list(counts = m, replicate_labels = rep(name, ncol(m)), kind = "cells")
+      list(counts = m, sample_labels = rep(name, ncol(m)), kind = "cells")
     },
     cellranger_h5 = {
       m <- .readCellRangerH5(path)
-      list(counts = m, replicate_labels = rep(name, ncol(m)), kind = "cells")
+      list(counts = m, sample_labels = rep(name, ncol(m)), kind = "cells")
     },
     count_file = {
       m <- .readCountFile(path, name)
-      list(counts = m, replicate_labels = colnames(m), kind = "bulk")
+      list(counts = m, sample_labels = colnames(m), kind = "bulk")
     }
   )
 }
@@ -195,7 +195,7 @@
     d <- utils::read.delim(path, comment.char = "#", check.names = FALSE)
     m <- as.matrix(d[, -(1:6), drop = FALSE])
     rownames(m) <- d$Geneid
-    colnames(m) <- vapply(colnames(m), .replicateNameFromPath, character(1))
+    colnames(m) <- vapply(colnames(m), .sampleNameFromPath, character(1))
     if (ncol(m) == 1) colnames(m) <- name
     return(m)
   }
@@ -218,8 +218,8 @@
     d <- d[!grepl("^__", d[[1]]), , drop = FALSE]
     return(.countMatrix(d[[1]], d[[2]], name))
   }
-  # A table with gene columns and one numeric column per replicate. Numeric
-  # gene ID columns (e.g. Entrez IDs) are IDs, not replicates: a column with a
+  # A table with gene columns and one numeric column per sample. Numeric
+  # gene ID columns (e.g. Entrez IDs) are IDs, not samples: a column with a
   # known ID name, or a first column of unique whole numbers.
   d <- utils::read.delim(path, check.names = FALSE, comment.char = "#")
   num <- vapply(d, is.numeric, logical(1))
@@ -227,7 +227,7 @@
   if (!any(num) || all(num)) {
     stop("Could not read ", path, " as a count file. Supported: STAR ReadsPerGene.out.tab, featureCounts, ",
          "HTSeq, RSEM genes.results, Salmon quant.sf, kallisto abundance.tsv, a Cell Ranger matrix ",
-         "folder or .h5 file, or a table with a gene column and one count column per replicate.", call. = FALSE)
+         "folder or .h5 file, or a table with a gene column and one count column per sample.", call. = FALSE)
   }
   id_cols <- names(d)[!num]
   name_col <- id_cols[tolower(id_cols) %in% c("gene_name", "gene_symbol", "symbol", "gene", "genesymbol",
@@ -274,5 +274,5 @@
   if (grepl("quant\\.genes\\.sf$", path) || !any(grepl("^ENS[A-Z]*T[0-9]", id))) return(id)
   stop(path, " has transcript-level counts with plain transcript IDs, which cannot be matched to marker ",
        "genes. Use Salmon's gene-level quant.genes.sf, or sum to genes first (e.g. with tximport) and give ",
-       "the gene x replicate count matrix.", call. = FALSE)
+       "the gene x sample count matrix.", call. = FALSE)
 }

@@ -16,9 +16,9 @@ makeTestMarkers <- function() {
 
 # Small deterministic bulk-like count matrix ---------------------------
 #
-# 4 replicates x 4 genes (2 markers, geneOther (a non-marker that counts toward
+# 4 samples x 4 genes (2 markers, geneOther (a non-marker that counts toward
 # library size) and geneZero (all zero)). Every column sums to 1000, so CPM
-# is easy to check by hand. Replicates 1-2 are male-like, 3-4 female-like.
+# is easy to check by hand. Samples 1-2 are male-like, 3-4 female-like.
 makeTestCounts <- function() {
   matrix(
     c(
@@ -42,7 +42,7 @@ makeTestCounts <- function() {
 #
 # 4 cells x the genes of makeTestCounts(), pseudobulked 2:1 into rep1
 # (cell1 + cell2) and rep2 (cell3 + cell4). Each cell has 500 counts, so each
-# replicate's library is 1000 and rep1/rep2 match s1/s3 of makeTestCounts().
+# sample's library is 1000 and rep1/rep2 match s1/s3 of makeTestCounts().
 makeTestCellCounts <- function() {
   matrix(
     c(
@@ -62,15 +62,15 @@ makeTestCellCounts <- function() {
   )
 }
 
-# Replicate labels matching makeTestCellCounts() ---------------------------
-makeTestCellReplicates <- function() {
+# Sample labels matching makeTestCellCounts() ---------------------------
+makeTestCellSamples <- function() {
   c("rep1", "rep1", "rep2", "rep2")
 }
 
 # Hand-computed expected output for the aggregated cell fixture ---------------------------
 expectedRNASignalCell <- function() {
   tibble::tibble(
-    replicate = c("rep1", "rep2"),
+    sample = c("rep1", "rep2"),
     male_signal = c(75000, 0),
     female_signal = c(0, 200000),
     n_cells = c(2L, 2L),
@@ -86,7 +86,7 @@ expectedRNASignalCell <- function() {
 # hand from makeTestCounts(), not from the function under test.
 expectedRNASignal <- function() {
   tibble::tibble(
-    replicate = c("s1", "s2", "s3", "s4"),
+    sample = c("s1", "s2", "s3", "s4"),
     male_signal = c(75000, 80000, 0, 0),         # mean(geneY1, geneY2) CPM
     female_signal = c(0, 0, 200000, 220000),     # geneX1 CPM
     n_male_genes_present = c(2L, 2L, 0L, 0L),

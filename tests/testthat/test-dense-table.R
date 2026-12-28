@@ -36,8 +36,8 @@ test_that("wide and narrow dense tables match the in-memory matrix", {
     for (chrY in c(TRUE, FALSE)) {
       m <- dense_counts(n_cells, chrY)
       a <- extractATACMatrix(write_dense(m), dense_markers)
-      b <- extractATACMatrix(Matrix::Matrix(m, sparse = TRUE), dense_markers, replicate_labels = rep("s", n_cells))
-      a$replicate <- b$replicate
+      b <- extractATACMatrix(Matrix::Matrix(m, sparse = TRUE), dense_markers, sample_labels = rep("s", n_cells))
+      a$sample <- b$sample
       expect_equal(a, b)
     }
   }

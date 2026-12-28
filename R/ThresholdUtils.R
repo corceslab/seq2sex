@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------------------
 #
 # One rule for every input, on log10(ratio) with males high. In order:
-#   auto_detected  the replicates split into two clearly separate groups: the
+#   auto_detected  the samples split into two clearly separate groups: the
 #                  thresholds sit in the middle of the gap between the two
 #                  groups' centres (medians), and the middle 30% of the gap
 #                  is ambiguous.
@@ -22,14 +22,14 @@
 
 .AUTO_AMBIGUOUS_SHARE <- 0.30  # middle 30% of the gap between the groups is ambiguous
 .AUTO_MIN_SEPARATION <- 0.7    # two groups at least 70% as far apart as usual
-.AUTO_MIN_REPLICATES_PER_GROUP <- 2  # replicates needed in each group
+.AUTO_MIN_SAMPLES_PER_GROUP <- 2  # samples needed in each group
 
 # Usual distance (log10) between where males and females sit with the
-# built-in markers on raw counts, from replicates whose call agreed with the
-# reported sex: RNA 2,176 human replicates (males ratio ~46, females ~0.014);
+# built-in markers on raw counts, from samples whose call agreed with the
+# reported sex: RNA 2,176 human samples (males ratio ~46, females ~0.014);
 # ATAC 292 (fragment files); WGS 8 (1000 Genomes donors); RNA with one
 # marker class absent, from the usual male Y-gene and female XIST levels;
-# ATAC without chrY, 545 human peak-matrix replicates and a mouse kidney
+# ATAC without chrY, 545 human peak-matrix samples and a mouse kidney
 # dataset (females ~2,000, males ~70).
 .USUAL_DISTANCE <- list(
   both = c(RNA = 3.5, ATAC = 3.8, WGS = 1.0),
@@ -155,20 +155,20 @@
   describe <- function(m, f) .describeThresholds(markers_used, m, f, pc)
   level <- function(v) .describeLevel(markers_used, v, pc)
 
-  g <- if (length(x) >= 2 * .AUTO_MIN_REPLICATES_PER_GROUP) .splitTwoGroups(x) else NULL
+  g <- if (length(x) >= 2 * .AUTO_MIN_SAMPLES_PER_GROUP) .splitTwoGroups(x) else NULL
   why <- NULL
   if (is.null(g)) {
-    why <- sprintf("%d replicate(s) with enough evidence are too few to look for a male and a female group (need %d)",
-                   length(x), 2 * .AUTO_MIN_REPLICATES_PER_GROUP)
+    why <- sprintf("%d sample(s) with enough evidence are too few to look for a male and a female group (need %d)",
+                   length(x), 2 * .AUTO_MIN_SAMPLES_PER_GROUP)
   } else {
     distance <- g$centre_high - g$centre_low
-    if (min(g$n_low, g$n_high) < .AUTO_MIN_REPLICATES_PER_GROUP) {
-      why <- sprintf("the replicates do not split into two groups of at least %d", .AUTO_MIN_REPLICATES_PER_GROUP)
+    if (min(g$n_low, g$n_high) < .AUTO_MIN_SAMPLES_PER_GROUP) {
+      why <- sprintf("the samples do not split into two groups of at least %d", .AUTO_MIN_SAMPLES_PER_GROUP)
     } else if (defaults_apply) {
       need <- .AUTO_MIN_SEPARATION * usual_distance
       default_mid <- mean(log10(defaults))
       if (distance < need) {
-        why <- sprintf(paste0("the replicates do not split into two clearly separate groups (the best split is ",
+        why <- sprintf(paste0("the samples do not split into two clearly separate groups (the best split is ",
                               "%s apart; %s needed, where males and females are usually %s apart)"),
                        .fmtFold(distance), .fmtFold(need), .fmtFold(usual_distance))
       } else if (!(g$centre_low < default_mid && g$centre_high > default_mid)) {
@@ -184,7 +184,7 @@
       female_ok <- markers_used == "male_only" ||
         log10(stats::median(fs[!high]) / stats::median(fs[high])) >= P$check_fold
       if (distance < P$min_distance || distance < P$min_spread_ratio * (g$spread_low + g$spread_high)) {
-        why <- paste0("the replicates do not split into two clearly separate groups (centres at least 10x ",
+        why <- paste0("the samples do not split into two clearly separate groups (centres at least 10x ",
                       "apart and well separated relative to their spread)")
       } else if (!(male_ok && female_ok)) {
         why <- paste0("the two groups in the data do not differ as males and females do (at least 10x more ",
@@ -199,7 +199,7 @@
     h <- .AUTO_AMBIGUOUS_SHARE / 2 * distance
     mt <- 10^(mid + h)
     ft <- 10^(mid - h)
-    note <- sprintf(paste0("%sThresholds auto-detected from the data: two groups, %d replicate(s) around %s and %d ",
+    note <- sprintf(paste0("%sThresholds auto-detected from the data: two groups, %d sample(s) around %s and %d ",
                            "around %s (%s apart%s). The thresholds sit in the middle of the gap, with ",
                            "the middle 30%% ambiguous: %s."),
                     intro, g$n_low, level(g$centre_low), g$n_high, level(g$centre_high), .fmtFold(distance),
@@ -209,10 +209,10 @@
     n_lab <- sum(lab %in% c("M", "F"))
     agree <- sum(lab[high] %in% "M") + sum(lab[!high] %in% "F")
     if (n_lab > 0 && agree < 0.75 * n_lab) {
-      warning("The replicates split into a male and a female group, but only ", agree, " of ", n_lab,
-              " replicates with a reported sex fall in the matching group. The calls follow the data; ",
+      warning("The samples split into a male and a female group, but only ", agree, " of ", n_lab,
+              " samples with a reported sex fall in the matching group. The calls follow the data; ",
               "check the reported sex (see sex_mismatch).", call. = FALSE)
-      note <- paste0(note, sprintf(" Only %d of %d replicates with a reported sex fall in the matching group.",
+      note <- paste0(note, sprintf(" Only %d of %d samples with a reported sex fall in the matching group.",
                                    agree, n_lab))
     }
     return(list(male_threshold = mt, female_threshold = ft, method = "auto_detected", note = note))
@@ -251,19 +251,19 @@
 
   # A whole marker class absent (single-sex RNA dataset with zero-count genes
   # dropped, or gene models without e.g. XIST): the call rests on the class
-  # that is present. Such ratios are not comparable with those of replicates
+  # that is present. Such ratios are not comparable with those of samples
   # that have both classes, so the two cannot share thresholds.
   absent_by_row <- if ("absent_marker_class" %in% names(results)) results$absent_marker_class[!failed] else NULL
   absent <- unique(stats::na.omit(absent_by_row))
   mixed_classes <- length(absent) > 0 && !chrX_only && (length(absent) > 1 || anyNA(absent_by_row))
   if (mixed_classes) {
     what <- if (length(absent) > 1) {
-      "some replicates have no female marker genes and others have no male marker genes"
+      "some samples have no female marker genes and others have no male marker genes"
     } else {
-      paste0(sum(!is.na(absent_by_row)), " of ", length(absent_by_row), " replicates have no ", absent,
+      paste0(sum(!is.na(absent_by_row)), " of ", length(absent_by_row), " samples have no ", absent,
              " marker genes and the others have both classes")
     }
-    stop("The replicates cannot share thresholds: ", what, " (see the absent_marker_class column of ",
+    stop("The samples cannot share thresholds: ", what, " (see the absent_marker_class column of ",
          "extractRNA() or extractRNABam()). Run the inputs with and without each marker class in separate ",
          "calls.", call. = FALSE)
   }
@@ -329,8 +329,8 @@
       new_predicted[callable] <- "uncalibrated"
       if (any(callable)) {
         warning("The thresholds could not be set: ", no_defaults_why, ", so the default thresholds do not ",
-                "apply, and the replicates do not split into a clear male and a clear female group. ",
-                sum(callable), " replicate(s) are labeled 'uncalibrated' instead of M/F (ratio kept). Set ",
+                "apply, and the samples do not split into a clear male and a clear female group. ",
+                sum(callable), " sample(s) are labeled 'uncalibrated' instead of M/F (ratio kept). Set ",
                 "male_threshold/female_threshold by hand to call them.", call. = FALSE)
       }
     }
@@ -341,8 +341,8 @@
       called <- !failed & evidence_ok_all & new_predicted %in% c("M", "F", "ambiguous")
       n_amb <- sum(new_predicted[called] == "ambiguous")
       if (sum(called) >= 2 && n_amb > 0.5 * sum(called)) {
-        warning("Most replicates (", n_amb, " of ", sum(called), ") are ambiguous with the default thresholds: ",
-                "they sit between typical male and female values. This can mean replicates that hold cells of ",
+        warning("Most samples (", n_amb, " of ", sum(called), ") are ambiguous with the default thresholds: ",
+                "they sit between typical male and female values. This can mean samples that hold cells of ",
                 "both sexes, or data unlike what the defaults were set on; check the calls (and mixed_signal), ",
                 "or set male_threshold/female_threshold by hand.", call. = FALSE)
       }
@@ -366,7 +366,7 @@
 # the female markers are absent, M when the male markers are) needs enough
 # depth for that signal to have shown: at the calling level (5 CPM male,
 # 20 CPM female per gene), the measured marker genes together must expect
-# >= 10 reads. Shallower replicates become insufficient_evidence. Skipped
+# >= 10 reads. Shallower samples become insufficient_evidence. Skipped
 # when library_size or the measured-gene count is missing (e.g. a signal
 # table without them).
 .SINGLE_MARKER_CLASS_MIN_EXPECTED_READS <- 10
@@ -389,17 +389,17 @@
   !is.na(results$autosomal_reference_counts) & results$absent_marker_class %in% "male"
 }
 
-# Both sexes' signal in one replicate ---------------------------
+# Both sexes' signal in one sample ---------------------------
 #
 # mixed_signal is TRUE when the male signal and the female signal are both at
-# least a share of their usual level in males and in females, so the replicate
-# carries both: e.g. a replicate pooled from more than one donor, ambient
-# RNA or DNA from other replicates, a tumour, or a sex-chromosome variant such
+# least a share of their usual level in males and in females, so the sample
+# carries both: e.g. a sample pooled from more than one donor, ambient
+# RNA or DNA from other samples, a tumour, or a sex-chromosome variant such
 # as XXY. The call is not changed. Only for the built-in markers on raw
-# counts with both marker classes. Usual levels (medians in replicates whose
+# counts with both marker classes. Usual levels (medians in samples whose
 # call agreed with the reported sex): RNA mean CPM of the marker genes
-# (human 2,000+ replicates; mouse 53); ATAC counts per million reference
-# chromosome counts (human peak and tile matrices, 106 replicates). Not given
+# (human 2,000+ samples; mouse 53); ATAC counts per million reference
+# chromosome counts (human peak and tile matrices, 106 samples). Not given
 # when the called males or females of the input sit more than 10x above the
 # usual level (the levels cannot be compared). The share
 # is set above the other sex's background: RNA Y genes in females stay below
@@ -435,7 +435,7 @@
   flag
 }
 
-# Adds the mixed_signal column (after the call) and warns about flagged replicates
+# Adds the mixed_signal column (after the call) and warns about flagged samples
 .addMixedSignal <- function(results, modality, species, markers_used) {
   flag <- .mixedSignal(results, modality, species, markers_used)
   if (is.null(flag)) return(results)
@@ -445,15 +445,15 @@
   if (n > 0) {
     assessed <- sum(!is.na(flag))
     share <- if (modality == "RNA") "10%" else "25%"
-    examples <- utils::head(results$replicate[flag %in% TRUE], 5)
+    examples <- utils::head(results$sample[flag %in% TRUE], 5)
     cause <- if (n > 0.5 * assessed && assessed >= 4) {
-      paste0("This affects most replicates, which points to a cause shared by the whole dataset, such as ",
-             "ambient RNA or DNA from other replicates processed together. ")
+      paste0("This affects most samples, which points to a cause shared by the whole dataset, such as ",
+             "ambient RNA or DNA from other samples processed together. ")
     } else {
-      paste0("Possible causes: a replicate pooled from more than one donor, ambient RNA or DNA from other ",
-             "replicates, a tumour, or a sex-chromosome variant such as XXY. ")
+      paste0("Possible causes: a sample pooled from more than one donor, ambient RNA or DNA from other ",
+             "samples, a tumour, or a sex-chromosome variant such as XXY. ")
     }
-    warning(n, " of ", assessed, " replicate(s) carry both male and female marker signal, each at least ", share,
+    warning(n, " of ", assessed, " sample(s) carry both male and female marker signal, each at least ", share,
             " of its usual level (see mixed_signal; e.g. ", paste(examples, collapse = ", "),
             if (n > 5) ", ..." else "", "). ", cause, "Their calls are unchanged.", call. = FALSE)
   }

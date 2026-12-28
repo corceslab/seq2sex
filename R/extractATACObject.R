@@ -3,7 +3,7 @@
 #' Counts fragments in the male and female marker regions for the cells of a
 #' Signac object (a Seurat object with a `ChromatinAssay`), an ArchR or
 #' MarchR project, or a BPCells fragments object, and returns one pseudobulk
-#' row per replicate in the same form as `extractATAC()`.
+#' row per sample in the same form as `extractATAC()`.
 #'
 #' @param object one of: a Seurat object with a Signac `ChromatinAssay`
 #'   whose fragment files are attached (`Signac::Fragments()`); an
@@ -11,25 +11,25 @@
 #'   (`IterableFragments`, e.g. from `BPCells::open_fragments_dir()`).
 #' @param markers a markers tibble from `getSexMarkers(assay = "ATAC", ...)`,
 #'   with columns `chrom`, `start`, `end`, `class`.
-#' @param replicate_labels which replicate each cell belongs to: a cell
+#' @param sample_labels which sample each cell belongs to: a cell
 #'   metadata column name, or a vector with one value per cell. Default
-#'   `NULL`: for Signac, one replicate per fragment file, named after the
-#'   file or its folder; for ArchR, the `Sample` column (one replicate per
-#'   Arrow file); for MarchR, one replicate per dataset; for a BPCells
-#'   fragments object, one replicate for all cells. For MarchR, give a column
+#'   `NULL`: for Signac, one sample per fragment file, named after the
+#'   file or its folder; for ArchR, the `Sample` column (one sample per
+#'   Arrow file); for MarchR, one sample per dataset; for a BPCells
+#'   fragments object, one sample for all cells. For MarchR, give a column
 #'   name; for a BPCells fragments object, a vector with one value per cell in
 #'   the order of `BPCells::cellNames()`.
 #' @param reported_sex optional reported sex: a cell metadata column name or
-#'   a vector with one value per cell, reduced to one value per replicate and
+#'   a vector with one value per cell, reduced to one value per sample and
 #'   returned as a `reported_sex` column.
 #' @param use_assay for Signac: the `ChromatinAssay` to read. Default `NULL`
 #'   uses the default assay if it is a `ChromatinAssay`, otherwise the first
 #'   one. For MarchR: the fragments name (default: the first fragments of
 #'   each dataset).
-#' @param min_marker_reads_per_replicate as in `extractATAC()`: fragments in the marker
+#' @param min_marker_reads_per_sample as in `extractATAC()`: fragments in the marker
 #'   regions needed for a call (default 50).
 #'
-#' @return a tibble with one row per replicate, with the columns of
+#' @return a tibble with one row per sample, with the columns of
 #'   `extractATAC()`, including `autosomal_reference_counts` (the fragments on
 #'   human chr21 or mouse chr19 from the same cells, for the built-in markers;
 #'   `NA` when the fragments have no such chromosome).
@@ -58,42 +58,42 @@
 #' @examples
 #' \dontrun{
 #' markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
-#' extractATACObject(signac_object, markers, replicate_labels = "donor")
+#' extractATACObject(signac_object, markers, sample_labels = "donor")
 #' extractATACObject(archr_project, markers)
-#' extractATACObject(marchr_project, markers, replicate_labels = "donor")
+#' extractATACObject(marchr_project, markers, sample_labels = "donor")
 #' frags <- BPCells::open_fragments_dir("fragments_dir")
-#' extractATACObject(frags, markers, replicate_labels = donor_of_each_cell)
+#' extractATACObject(frags, markers, sample_labels = donor_of_each_cell)
 #' }
 #'
 #' @export
 extractATACObject <- function(object,
                               markers,
-                              replicate_labels = NULL,
+                              sample_labels = NULL,
                               reported_sex = NULL,
                               use_assay = NULL,
-                              min_marker_reads_per_replicate = 50) {
-  .checkMinMarkerReads(min_marker_reads_per_replicate)
+                              min_marker_reads_per_sample = 50) {
+  .checkMinMarkerReads(min_marker_reads_per_sample)
   if (.isMatrixLike(object) ||
       (methods::is(object, "Seurat") && !.seuratHasFragments(object, use_assay))) {
     if (methods::is(object, "Seurat")) {
       message(format(Sys.time(), "%Y-%m-%d %X"), " : No fragment files attached to the object: reading its ",
               "count matrix instead (see ?extractATACMatrix).")
     }
-    return(extractATACMatrix(object, markers, replicate_labels = replicate_labels, reported_sex = reported_sex,
-                             use_assay = use_assay, min_marker_reads_per_replicate = min_marker_reads_per_replicate))
+    return(extractATACMatrix(object, markers, sample_labels = sample_labels, reported_sex = reported_sex,
+                             use_assay = use_assay, min_marker_reads_per_sample = min_marker_reads_per_sample))
   }
   if (methods::is(object, "IterableFragments") || inherits(object, "MarchRProject")) {
-    return(.extractATACBPCells(object, markers, replicate_labels, reported_sex, use_assay,
-                               min_marker_reads_per_replicate))
+    return(.extractATACBPCells(object, markers, sample_labels, reported_sex, use_assay,
+                               min_marker_reads_per_sample))
   }
   ref_chrom <- .autosomalReferenceChrom(markers)
   if (methods::is(object, "ArchRProject")) {
-    cells <- .archrCellTable(object, replicate_labels, reported_sex)
+    cells <- .archrCellTable(object, sample_labels, reported_sex)
     hits <- .archrHits(object, markers, cells$cell)
     cell_ref <- if (!is.null(ref_chrom)) .archrReferenceCounts(object, ref_chrom, cells$cell)
   } else if (methods::is(object, "Seurat")) {
     sig <- .signacFragments(object, use_assay)
-    cells <- .signacCellTable(object, sig, replicate_labels, reported_sex)
+    cells <- .signacCellTable(object, sig, sample_labels, reported_sex)
     hits <- .signacHits(sig, markers, cells$cell)
     cell_ref <- if (!is.null(ref_chrom)) .signacReferenceCounts(sig, ref_chrom, cells$cell)
   } else {
@@ -101,33 +101,33 @@ extractATACObject <- function(object,
          "BPCells fragments object.", call. = FALSE)
   }
 
-  replicate_levels <- unique(cells$replicate)
-  pb <- .regionCountsFromHits(hits$region, cells$replicate[match(hits$cell, cells$cell)], replicate_levels,
+  sample_levels <- unique(cells$sample)
+  pb <- .regionCountsFromHits(hits$region, cells$sample[match(hits$cell, cells$cell)], sample_levels,
                               nrow(markers))
-  result <- .summariseATACCounts(pb, markers, replicate_levels, min_marker_reads_per_replicate)
+  result <- .summariseATACCounts(pb, markers, sample_levels, min_marker_reads_per_sample)
   if (!is.null(ref_chrom)) {
-    ref <- .sumByReplicate(cell_ref[cells$cell], cells$replicate, replicate_levels)
+    ref <- .sumBySample(cell_ref[cells$cell], cells$sample, sample_levels)
     result <- tibble::add_column(result, autosomal_reference_counts = ref, .before = "evidence_ok")
   }
   if ("reported_sex" %in% names(cells)) {
-    result$reported_sex <- .collapsePerCellToReplicate(cells$reported_sex, cells$replicate, result$replicate)
+    result$reported_sex <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
   }
   result
 }
 
 # Per-cell table for every ATAC route ---------------------------
 #
-# Returns cell, replicate and, if given, reported_sex (all character), with
-# the cells that have no replicate left out.
+# Returns cell, sample and, if given, reported_sex (all character), with
+# the cells that have no sample left out.
 #   - from_cell_metadata = TRUE: meta is the user's cell_metadata, one row per
 #     cell. The cell barcodes come from barcode_labels (default: the
 #     "barcode" column, else the row names); labels left NULL fall back to the
-#     "replicate" and "reported_sex" columns; vectors have one value per row.
+#     "sample" and "reported_sex" columns; vectors have one value per row.
 #   - from_cell_metadata = FALSE: meta is the object's own metadata, one row
 #     per cell in the order of `cells`; vectors have one value per cell.
-# default_replicates is used when no replicate labels are found (NULL: they
+# default_samples is used when no sample labels are found (NULL: they
 # are required); a single value applies to every cell.
-.atacCellTable <- function(cells, meta, replicate_labels, reported_sex, default_replicates = NULL,
+.atacCellTable <- function(cells, meta, sample_labels, reported_sex, default_samples = NULL,
                            barcode_labels = NULL, from_cell_metadata = FALSE) {
   if (from_cell_metadata) {
     meta <- as.data.frame(meta)
@@ -135,8 +135,8 @@ extractATACObject <- function(object,
     cells <- if (use_row_names) rownames(meta) else {
       .resolveCellMetadataColumn(meta, barcode_labels, "barcode", "barcode_labels", required = TRUE)
     }
-    reps <- .resolveCellMetadataColumn(meta, replicate_labels, "replicate", "replicate_labels",
-                                       required = is.null(default_replicates))
+    reps <- .resolveCellMetadataColumn(meta, sample_labels, "sample", "sample_labels",
+                                       required = is.null(default_samples))
     rs <- .resolveCellMetadataColumn(meta, reported_sex, "reported_sex", "reported_sex", required = FALSE)
     if (anyDuplicated(stats::na.omit(cells))) {
       stop("barcode values must be unique: each barcode should identify one cell.", call. = FALSE)
@@ -151,13 +151,13 @@ extractATACObject <- function(object,
       }
       x
     }
-    reps <- resolve(replicate_labels, "replicate_labels")
+    reps <- resolve(sample_labels, "sample_labels")
     rs <- resolve(reported_sex, "reported_sex")
   }
-  if (is.null(reps)) reps <- rep_len(as.character(default_replicates), length(cells))
-  out <- data.frame(cell = as.character(cells), replicate = as.character(reps), stringsAsFactors = FALSE)
+  if (is.null(reps)) reps <- rep_len(as.character(default_samples), length(cells))
+  out <- data.frame(cell = as.character(cells), sample = as.character(reps), stringsAsFactors = FALSE)
   if (!is.null(rs)) out$reported_sex <- as.character(rs)
-  out[!is.na(out$cell) & !is.na(out$replicate), , drop = FALSE]
+  out[!is.na(out$cell) & !is.na(out$sample), , drop = FALSE]
 }
 
 # Signac ---------------------------
@@ -197,15 +197,15 @@ extractATACObject <- function(object,
   })
 }
 
-.signacCellTable <- function(object, sig, replicate_labels, reported_sex) {
+.signacCellTable <- function(object, sig, sample_labels, reported_sex) {
   cell_names <- colnames(object)
-  # default: one replicate per fragment file
+  # default: one sample per fragment file
   file_of_cell <- rep(NA_character_, length(cell_names))
   for (s in sig) {
-    nm <- .replicateNameFromPath(s$path)
+    nm <- .sampleNameFromPath(s$path)
     file_of_cell[cell_names %in% names(s$cells)] <- nm
   }
-  .atacCellTable(cell_names, object[[]], replicate_labels, reported_sex, file_of_cell)
+  .atacCellTable(cell_names, object[[]], sample_labels, reported_sex, file_of_cell)
 }
 
 # Fragment-region overlaps from each fragment file: object cell name and
@@ -238,11 +238,11 @@ extractATACObject <- function(object,
 
 # ArchR ---------------------------
 
-.archrCellTable <- function(object, replicate_labels, reported_sex) {
+.archrCellTable <- function(object, sample_labels, reported_sex) {
   meta <- as.data.frame(object@cellColData)
   cell_names <- rownames(meta)
-  if (is.null(replicate_labels)) replicate_labels <- "Sample"
-  .atacCellTable(cell_names, meta, replicate_labels, reported_sex)
+  if (is.null(sample_labels)) sample_labels <- "Sample"
+  .atacCellTable(cell_names, meta, sample_labels, reported_sex)
 }
 
 .archrHits <- function(object, markers, keep_cells) {
@@ -289,8 +289,8 @@ extractATACObject <- function(object,
   ref$chrom[ref$class %in% "reference"][1]
 }
 
-# Per-cell values -> per-replicate sums (NA if any cell's value is NA)
-.sumByReplicate <- function(values, reps, levels) {
+# Per-cell values -> per-sample sums (NA if any cell's value is NA)
+.sumBySample <- function(values, reps, levels) {
   out <- tapply(as.numeric(values), factor(reps, levels = levels),
                 function(x) if (anyNA(x)) NA_real_ else sum(x))
   out[is.na(names(out))] <- NA_real_
@@ -389,10 +389,10 @@ extractATACObject <- function(object,
 .cellKey <- function(x) sub("^.*#", "", x)
 
 # MarchR: one entry per dataset with its fragments and per-cell table
-.marchrDatasets <- function(object, frags_name, replicate_labels, reported_sex) {
-  for (x in list(replicate_labels, reported_sex)) {
+.marchrDatasets <- function(object, frags_name, sample_labels, reported_sex) {
+  for (x in list(sample_labels, reported_sex)) {
     if (!is.null(x) && !(is.character(x) && length(x) == 1)) {
-      stop("For a MarchR project, replicate_labels and reported_sex must be cell metadata column names.",
+      stop("For a MarchR project, sample_labels and reported_sex must be cell metadata column names.",
            call. = FALSE)
     }
   }
@@ -409,47 +409,47 @@ extractATACObject <- function(object,
       if (!x %in% names(meta)) stop("Column '", x, "' not found in the MarchR cell metadata.", call. = FALSE)
       as.character(meta[[x]][row])
     }
-    reps <- col(replicate_labels)
+    reps <- col(sample_labels)
     if (is.null(reps)) reps <- rep(ds, length(cells))
     # cells without metadata (e.g. removed in quality control) are left out
     reps[is.na(row)] <- NA
-    tab <- data.frame(cell = cells, replicate = reps, stringsAsFactors = FALSE)
+    tab <- data.frame(cell = cells, sample = reps, stringsAsFactors = FALSE)
     rs <- col(reported_sex)
     if (!is.null(rs)) tab$reported_sex <- rs
     list(frags = frags, cells = tab)
   })
 }
 
-.extractATACBPCells <- function(object, markers, replicate_labels, reported_sex, use_assay,
-                                min_marker_reads_per_replicate) {
+.extractATACBPCells <- function(object, markers, sample_labels, reported_sex, use_assay,
+                                min_marker_reads_per_sample) {
   .requireBPCells()
   parts <- if (inherits(object, "MarchRProject")) {
-    .marchrDatasets(object, use_assay, replicate_labels, reported_sex)
+    .marchrDatasets(object, use_assay, sample_labels, reported_sex)
   } else {
     cells <- BPCells::cellNames(object)
     list(list(frags = object,
-              cells = .atacCellTable(cells, data.frame(row.names = cells), replicate_labels, reported_sex,
+              cells = .atacCellTable(cells, data.frame(row.names = cells), sample_labels, reported_sex,
                                      "all_cells")))
   }
   read_markers <- .withFragmentReference(markers)
   counts <- lapply(parts, function(p) {
     m <- .regionCountsBPCells(p$frags, read_markers)
-    keep <- !is.na(p$cells$replicate[match(colnames(m), p$cells$cell)])
+    keep <- !is.na(p$cells$sample[match(colnames(m), p$cells$cell)])
     m[, keep, drop = FALSE]
   })
-  cells <- do.call(rbind, lapply(parts, function(p) p$cells[!is.na(p$cells$replicate), , drop = FALSE]))
+  cells <- do.call(rbind, lapply(parts, function(p) p$cells[!is.na(p$cells$sample), , drop = FALSE]))
   reps <- unlist(lapply(seq_along(parts), function(i) {
     p <- parts[[i]]
-    p$cells$replicate[match(colnames(counts[[i]]), p$cells$cell)]
+    p$cells$sample[match(colnames(counts[[i]]), p$cells$cell)]
   }))
   levels <- unique(reps)
   ref_found <- any(vapply(parts, function(p) {
     !is.na(.matchChromNames(read_markers$chrom[read_markers$class %in% "reference"][1], BPCells::chrNames(p$frags)))
   }, logical(1)))
   result <- .summariseWithReference(.pseudobulkRegions(do.call(cbind, counts), reps, levels), read_markers,
-                                    levels, min_marker_reads_per_replicate, reference_found = ref_found)
+                                    levels, min_marker_reads_per_sample, reference_found = ref_found)
   if ("reported_sex" %in% names(cells)) {
-    result$reported_sex <- .collapsePerCellToReplicate(cells$reported_sex, cells$replicate, result$replicate)
+    result$reported_sex <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
   }
   result
 }

@@ -8,7 +8,7 @@
 # of every other gene's counts in the cell, so that each cell's library size
 # (and so the CPM) is the same as in the full data while the object stays tiny.
 # Raw counts from raw/X when the file has it, otherwise X (--counts X or raw/X
-# to choose). Replicates are named S1, S2, ... (donors sorted by donor_id);
+# to choose). Samples are named S1, S2, ... (donors sorted by donor_id);
 # reported_sex is "Male" / "Female".
 #
 # Usage (corehpc):
@@ -110,19 +110,19 @@ counts <- Matrix(M, sparse = TRUE)
 h$close_all()
 
 reported <- ifelse(sex[pick] == "male", "Male", ifelse(sex[pick] == "female", "Female", NA))
-meta <- data.frame(replicate = unname(rep_of_donor[donor[pick]]), reported_sex = reported, row.names = cells)
+meta <- data.frame(sample = unname(rep_of_donor[donor[pick]]), reported_sex = reported, row.names = cells)
 sample_data <- SeuratObject::CreateSeuratObject(counts = counts, meta.data = meta, assay = "RNA")
 save(sample_data, file = file.path(out, "sample_data.rda"), compress = "xz")
-utils::write.csv(data.frame(replicate = rep_of_donor, donor_id = names(rep_of_donor),
+utils::write.csv(data.frame(sample = rep_of_donor, donor_id = names(rep_of_donor),
                             reported_sex = tapply(reported, donor[pick], `[`, 1)[names(rep_of_donor)],
                             n_cells = as.integer(table(donor[pick])[names(rep_of_donor)])),
                  file.path(out, "sample_data_donors.csv"), row.names = FALSE)
 
 cat("\nwrote", file.path(out, "sample_data.rda"), round(file.size(file.path(out, "sample_data.rda")) / 1024, 1),
     "KB:", nrow(counts), "features x", ncol(counts), "cells\n")
-print(table(meta$replicate, meta$reported_sex)[paste0("S", seq_along(donors)), ])
-res <- seq2sex::predictSex(sample_data, modality = "RNA", species = "human", replicate_labels = "replicate",
+print(table(meta$sample, meta$reported_sex)[paste0("S", seq_along(donors)), ])
+res <- seq2sex::predictSex(sample_data, modality = "RNA", species = "human", sample_labels = "sample",
                            reported_sex = "reported_sex", verbose = FALSE)
 cat("\nthreshold_method:", res$parameters$threshold_method, "\n")
-print(as.data.frame(res$results[, c("replicate", "male_signal", "female_signal", "ratio", "marker_reads",
+print(as.data.frame(res$results[, c("sample", "male_signal", "female_signal", "ratio", "marker_reads",
                                      "predicted_sex", "reported_sex")]))

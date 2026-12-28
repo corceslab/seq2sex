@@ -21,12 +21,12 @@ test_that("BPCells matrices give the same signal as in-memory matrices", {
   skip_if_not_installed("BPCells")
   d <- bp_rna_data()
   mk <- getSexMarkers("human", "RNA")
-  ref <- extractRNA(d$sp, mk, replicate_labels = d$donor)
-  expect_equal(extractRNA(d$bp, mk, replicate_labels = d$donor), ref)
+  ref <- extractRNA(d$sp, mk, sample_labels = d$donor)
+  expect_equal(extractRNA(d$bp, mk, sample_labels = d$donor), ref)
   # stored row-major (cells read across genes)
   bpt <- BPCells::transpose_storage_order(d$bp, tmpdir = tempfile("bpcells_t_"))
   expect_equal(BPCells::storage_order(bpt), "row")
-  expect_equal(extractRNA(bpt, mk, replicate_labels = d$donor), ref)
+  expect_equal(extractRNA(bpt, mk, sample_labels = d$donor), ref)
 })
 
 test_that("a SingleCellExperiment with a BPCells counts assay works", {
@@ -36,8 +36,8 @@ test_that("a SingleCellExperiment with a BPCells counts assay works", {
   mk <- getSexMarkers("human", "RNA")
   sce <- SingleCellExperiment::SingleCellExperiment(assays = list(counts = d$bp))
   sce$donor <- d$donor
-  expect_equal(extractRNA(sce, mk, replicate_labels = "donor"),
-               extractRNA(d$sp, mk, replicate_labels = d$donor))
+  expect_equal(extractRNA(sce, mk, sample_labels = "donor"),
+               extractRNA(d$sp, mk, sample_labels = d$donor))
 })
 
 test_that("a Seurat object with a BPCells counts layer works", {
@@ -47,8 +47,8 @@ test_that("a Seurat object with a BPCells counts layer works", {
   mk <- getSexMarkers("human", "RNA")
   obj <- suppressWarnings(SeuratObject::CreateSeuratObject(d$bp, meta.data = data.frame(donor = d$donor, row.names = colnames(d$bp))))
   expect_true(methods::is(SeuratObject::LayerData(obj, "counts"), "IterableMatrix"))
-  expect_equal(extractRNA(obj, mk, replicate_labels = "donor"),
-               extractRNA(d$sp, mk, replicate_labels = d$donor))
+  expect_equal(extractRNA(obj, mk, sample_labels = "donor"),
+               extractRNA(d$sp, mk, sample_labels = d$donor))
 })
 
 # A stand-in for a MarchR project with two datasets; genes are named by
@@ -81,19 +81,19 @@ test_that("a MarchR project's RNA counts are read dataset by dataset", {
   proj <- structure(list(), class = "MarchRProject")
   mk <- getSexMarkers("human", "RNA")
 
-  ref <- extractRNA(d$sp, mk, replicate_labels = d$donor)
-  sig <- extractRNA(proj, mk, replicate_labels = "donor")
-  sig <- sig[match(ref$replicate, sig$replicate), ]
+  ref <- extractRNA(d$sp, mk, sample_labels = d$donor)
+  sig <- extractRNA(proj, mk, sample_labels = "donor")
+  sig <- sig[match(ref$sample, sig$sample), ]
   rownames(sig) <- NULL
   expect_equal(sig$male_signal, ref$male_signal)
   expect_equal(sig$female_signal, ref$female_signal)
 
   by_ds <- extractRNA(proj, mk)
-  expect_setequal(by_ds$replicate, c("run1", "run2"))
+  expect_setequal(by_ds$sample, c("run1", "run2"))
 
-  res <- predictSex(proj, modality = "RNA", species = "human", replicate_labels = "donor",
+  res <- predictSex(proj, modality = "RNA", species = "human", sample_labels = "donor",
                     reported_sex = "sex", male_threshold = 1, female_threshold = 0.1, verbose = FALSE)
-  expect_equal(res$results$reported_sex[match(c("d1", "d8"), res$results$replicate)], c("male", "female"))
+  expect_equal(res$results$reported_sex[match(c("d1", "d8"), res$results$sample)], c("male", "female"))
   expect_equal(sum(res$results$sex_mismatch, na.rm = TRUE), 0)
-  expect_error(extractRNA(proj, mk, replicate_labels = "nope"), "not found in the MarchR")
+  expect_error(extractRNA(proj, mk, sample_labels = "nope"), "not found in the MarchR")
 })
