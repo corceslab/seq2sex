@@ -22,6 +22,17 @@ For another build of a listed species, add a 4-column BED (chrom, start, end, cl
 no code changes are needed. A new species also needs its name added to the `species` choices of `getSexMarkers()`,
 `predictSex()` and `plotMarkerGenes()`.
 
+## Mouse Gm26992 dropped (0.4.1, 2026-12-28)
+
+`Gm26992` (added in 0.2.1 to stand in for Xist where a dataset has no `Xist` row) is no longer a mouse female marker.
+Checked on 113 public mouse datasets (pseudobulks per sample, each called as `predictSex()` calls it, with four
+versions of the mouse list). In datasets with an `Xist` row, removing Gm26992 changed nothing. In datasets without
+one (most Single Cell Expression Atlas mouse matrices), Gm26992 is often near zero in females, so female samples were
+called male from low Y signal. Without Gm26992, compared calls went from 58 wrong / 3,121 right to 34 wrong / 3,146
+right. A dataset with no `Xist` or `Tsix` row is now called from the Y genes alone (the single marker class rule).
+Kdm5d and Uty are kept: removing them lost right calls (in one dataset, Uty is the main male signal) without fixing the
+wrong ones.
+
 ## RNA gene coordinates for BAM input (0.3.0, 2026-12-18)
 
 `<species>_RNA_<genome_build>.bed` holds the span (first transcript start to last transcript end, introns included)
@@ -33,7 +44,7 @@ human hg38, hg19; mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset ca
   aligned to each genome (UCSC `xenoRefGene` track): panTro6 chrX:69,261,575-69,293,657, rheMac10
   chrX:70,937,327-70,969,817.
 - Marmoset DDX3Y has two loci on calJac4 chrY (`DDX3Y` and `LOC118150930`); reads on both are counted.
-- Left out because the build has no RefSeq model: mouse Gm26992 (mm10, mm39), marmoset ZFY (calJac4).
+- Left out because the build has no RefSeq model: marmoset ZFY (calJac4).
 
 ## ATAC marker check and changes (0.2.3)
 

@@ -10,6 +10,14 @@
 * The example data use the same name: `sample_data$sample`, and a `sample` column in the ATAC and WGS example
   metadata files.
 
+## Mouse marker Gm26992 dropped
+
+* `Gm26992` is no longer a mouse female RNA marker. In mouse data without an `Xist` row (common in the Single Cell
+  Expression Atlas) it was the only female marker and is often near zero in females, so female samples could be called
+  male from low Y signal. On 113 public mouse datasets, removing it cut wrong calls from 58 to 34 and lost no right
+  ones. Mouse data without `Xist` or `Tsix` is now called from the Y genes alone. Details in the markers README
+  (`system.file("extdata/markers/README.md", package = "seq2sex")`).
+
 ## RNA default male threshold raised from 1 to 2
 
 * With the default thresholds for the built-in RNA markers, a sample is now called male when its ratio is above 2
