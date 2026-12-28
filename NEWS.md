@@ -1,3 +1,14 @@
+# seq2sex 0.4.1
+
+## RNA default male threshold raised from 1 to 2
+
+* With the default thresholds for the built-in RNA markers, a replicate is now called male when its ratio is above 2
+  (was 1). Replicates with little signal of either sex, such as female samples with low XIST, can reach a ratio just
+  above 1. On public datasets, most male calls with a ratio between 1 and 2 disagreed with the reported sex, while
+  calls above 2 rarely did. These replicates are now `"ambiguous"`. Female calls (ratio 0.1 or below), thresholds
+  detected from the data and thresholds you set yourself are unchanged.
+* `classifySex()` uses the same defaults (2 and 0.1).
+
 # seq2sex 0.4.0
 
 A clean-up release: a simpler way of choosing the thresholds, a flag for replicates with both sexes' signal, many

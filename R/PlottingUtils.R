@@ -703,7 +703,7 @@ plotSexRatio <- function(results,
   plot_type <- match.arg(plot_type)
   .requireGgplot2()
   resolved <- .resolvePredictSexInput(results, male_threshold, female_threshold,
-                                      default_male = 1, default_female = 0.1)
+                                      default_male = 2, default_female = 0.1)
   results <- resolved$results
   male_threshold <- resolved$male_threshold
   female_threshold <- resolved$female_threshold
@@ -831,7 +831,7 @@ plotSexSignal <- function(results,
                            subtitle = NULL) {
   .requireGgplot2()
   resolved <- .resolvePredictSexInput(results, male_threshold, female_threshold,
-                                      default_male = 1, default_female = 0.1,
+                                      default_male = 2, default_female = 0.1,
                                       pseudocount = pseudocount)
   results <- resolved$results
   male_threshold <- resolved$male_threshold

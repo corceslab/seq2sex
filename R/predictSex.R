@@ -100,9 +100,11 @@
 #'     the two groups' centres (medians), and the middle 30% of the gap is
 #'     `"ambiguous"`.
 #'     \item **Defaults** (`"default"`), for the built-in markers on raw
-#'     counts: RNA male > 1, female <= 0.1; ATAC male > 0.5, female <= 0.1;
+#'     counts: RNA male > 2, female <= 0.1; ATAC male > 0.5, female <= 0.1;
 #'     WGS male > 0.5, female <= 0.2. They sit where males and females
-#'     usually meet with these markers.
+#'     usually meet with these markers. For RNA, replicates with little
+#'     signal of either sex can reach a ratio just above 1 whatever their
+#'     sex, so a ratio between 0.1 and 2 is `"ambiguous"`.
 #'     \item **None** (`"uncalibrated"`). With normalized data (see
 #'     `counts_type`) or your own markers, the defaults do not apply; if the
 #'     replicates do not split into two groups either, `ratio` is kept but
@@ -531,7 +533,7 @@ predictSex <- function(input,
   
   # Markers
   defaults <- list(
-    RNA  = list(male = 1,   female = 0.1),
+    RNA  = list(male = 2,   female = 0.1),
     ATAC = list(male = 0.5, female = 0.1),
     WGS  = list(male = 0.5, female = 0.2)
   )

@@ -8,7 +8,7 @@ classifySex(
   male_signal,
   female_signal,
   pseudocount = 1,
-  male_threshold = 1,
+  male_threshold = 2,
   female_threshold = 0.1,
   evidence_ok = TRUE
 )
@@ -22,7 +22,7 @@ length as \code{male_signal}.}
 \item{pseudocount}{added to both signals before taking the ratio. Default 1.}
 
 \item{male_threshold, female_threshold}{numeric thresholds on \code{ratio};
-\code{female_threshold} must be less than \code{male_threshold}. Defaults 1 and
+\code{female_threshold} must be less than \code{male_threshold}. Defaults 2 and
 0.1 (the RNA defaults).}
 
 \item{evidence_ok}{logical, recycled to the length of \code{male_signal}.

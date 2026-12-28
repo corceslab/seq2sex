@@ -113,9 +113,11 @@ female signal. The thresholds then sit in the middle of the gap between
 the two groups' centres (medians), and the middle 30\% of the gap is
 \code{"ambiguous"}.
 \item \strong{Defaults} (\code{"default"}), for the built-in markers on raw
-counts: RNA male > 1, female <= 0.1; ATAC male > 0.5, female <= 0.1;
+counts: RNA male > 2, female <= 0.1; ATAC male > 0.5, female <= 0.1;
 WGS male > 0.5, female <= 0.2. They sit where males and females
-usually meet with these markers.
+usually meet with these markers. For RNA, replicates with little
+signal of either sex can reach a ratio just above 1 whatever their
+sex, so a ratio between 0.1 and 2 is \code{"ambiguous"}.
 \item \strong{None} (\code{"uncalibrated"}). With normalized data (see
 \code{counts_type}) or your own markers, the defaults do not apply; if the
 replicates do not split into two groups either, \code{ratio} is kept but

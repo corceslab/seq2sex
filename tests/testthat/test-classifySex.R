@@ -39,3 +39,9 @@ test_that("mismatched vector lengths error clearly", {
     "same length"
   )
 })
+
+test_that("the default male threshold is a ratio above 2", {
+  # ratios (with pseudocount 1): 1.5, 2, 4
+  out <- classifySex(male_signal = c(2, 3, 7), female_signal = c(1, 1, 1))
+  expect_equal(out$predicted_sex, c("ambiguous", "ambiguous", "M"))
+})
