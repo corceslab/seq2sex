@@ -10,6 +10,15 @@
 * The example data use the same name: `sample_data$sample`, and a `sample` column in the ATAC and WGS example
   metadata files.
 
+## RNA without female markers: male cutoff raised from 5 to 10 CPM
+
+* When the data have no female marker genes (`markers_used = "male_only"`) and the default cutoffs apply, a sample is
+  now called male when its male signal is above 10 CPM (was 5). Female samples can read a few CPM on the Y genes from
+  their X-chromosome copies. On public datasets, male calls between 5 and 10 CPM disagreed with the reported sex in 14
+  of 24 samples, while calls between 10 and 15 CPM all agreed. These samples are now `"ambiguous"`. The female cutoff
+  (1 CPM or below) is unchanged. A female call without female markers still needs enough depth to have shown male
+  signal, now measured at 10 CPM.
+
 ## Mouse marker Gm26992 dropped
 
 * `Gm26992` is no longer a mouse female RNA marker. In mouse data without an `Xist` row (common in the Single Cell

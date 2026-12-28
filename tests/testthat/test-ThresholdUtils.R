@@ -242,7 +242,7 @@ test_that("female markers absent: low male signal is F, high is M, in between am
                                         default_male = 1, default_female = 0.1)
   expect_equal(out$method, "default")
   expect_equal(out$markers_used, "male_only")
-  expect_equal(out$male_threshold, 6)
+  expect_equal(out$male_threshold, 11)   # (10 CPM + pseudocount 1) / 1
   expect_equal(out$female_threshold, 2)
   expect_equal(out$results$predicted_sex, c("M", "F", "ambiguous"))
   expect_equal(out$results$sex_mismatch, c(FALSE, FALSE, TRUE))
@@ -260,7 +260,7 @@ test_that("an all-male dataset without its XIST row is still called M", {
 })
 
 test_that("an absence call on a shallow sample is insufficient_evidence", {
-  # 1 male gene measured, 1e5 reads: at 5 CPM a male would give 0.5 reads,
+  # 1 male gene measured, 1e5 reads: at 10 CPM a male would give 1 read,
   # so zero male signal says nothing. The M call (signal present) stands.
   results <- tibble::tibble(
     sample = c("deep_f", "shallow_f", "shallow_m"), male_signal = c(0, 0, 200), female_signal = 0,
@@ -291,4 +291,15 @@ test_that("pseudocount 0 with an absent class falls back to 1 with a warning", {
   )
   expect_warning(out <- seq2sex:::.applyAutoThresholds(results, TRUE, 0, 1, 0.1), "pseudocount 1")
   expect_equal(out$results$predicted_sex, c("M", "F"))
+})
+
+test_that("without female markers the default male cutoff is 10 CPM", {
+  results <- tibble::tibble(
+    sample = c("s6", "s9", "s12", "s0"), male_signal = c(6, 9, 12, 0), female_signal = 0,
+    ratio = NA_real_, predicted_sex = NA_character_, evidence_ok = TRUE,
+    library_size = 5e7, n_male_genes_measured = 4L, n_female_genes_measured = 0L,
+    absent_marker_class = "female"
+  )
+  out <- seq2sex:::.applyAutoThresholds(results, TRUE, 1, 2, 0.1)
+  expect_equal(out$results$predicted_sex, c("ambiguous", "ambiguous", "M", "F"))
 })

@@ -121,7 +121,7 @@
 #'     \item `"male_only"` or `"female_only"`, RNA: a single marker class.
 #'     One marker class is absent from the data, so the call rests on the
 #'     class that is present. Default cutoffs: with the
-#'     female markers absent, `"M"` if `male_signal` > 5 CPM and `"F"` if <= 1
+#'     female markers absent, `"M"` if `male_signal` > 10 CPM and `"F"` if <= 1
 #'     CPM; with the male markers absent, `"F"` if `female_signal` >= 20 CPM
 #'     and `"M"` if < 2 CPM. A call that rests on the absence of signal (`"F"`
 #'     without female markers, `"M"` without male markers) also needs enough

@@ -134,7 +134,7 @@ What the call rests on is recorded in \code{parameters$markers_used}:
 \item \code{"male_only"} or \code{"female_only"}, RNA: a single marker class.
 One marker class is absent from the data, so the call rests on the
 class that is present. Default cutoffs: with the
-female markers absent, \code{"M"} if \code{male_signal} > 5 CPM and \code{"F"} if <= 1
+female markers absent, \code{"M"} if \code{male_signal} > 10 CPM and \code{"F"} if <= 1
 CPM; with the male markers absent, \code{"F"} if \code{female_signal} >= 20 CPM
 and \code{"M"} if < 2 CPM. A call that rests on the absence of signal (\code{"F"}
 without female markers, \code{"M"} without male markers) also needs enough

@@ -54,7 +54,7 @@
 
 # The built-in cutoffs for a single marker class, in CPM
 .SINGLE_MARKER_CLASS_CUTOFFS_CPM <- list(
-  male   = c(present = 5,  absent = 1),   # present class male (female absent)
+  male   = c(present = 10, absent = 1),   # present class male (female absent)
   female = c(present = 20, absent = 2)    # present class female (male absent)
 )
 
@@ -364,7 +364,7 @@
 #
 # A call that rests on the absence of the present class's signal (F when
 # the female markers are absent, M when the male markers are) needs enough
-# depth for that signal to have shown: at the calling level (5 CPM male,
+# depth for that signal to have shown: at the calling level (10 CPM male,
 # 20 CPM female per gene), the measured marker genes together must expect
 # >= 10 reads. Shallower samples become insufficient_evidence. Skipped
 # when library_size or the measured-gene count is missing (e.g. a signal

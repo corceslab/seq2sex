@@ -320,7 +320,7 @@ test_that("predictSex uses 20 marker reads for RNA by default and passes min_mar
 
 test_that("the single-marker-class depth check needs 10 expected reads", {
   res <- tibble::tibble(sample = c("a", "b"), library_size = c(1e5, 1e5), n_male_genes_measured = c(3L, 3L))
-  # 1e5 / 1e6 * 5 CPM * 3 genes = 1.5 expected reads
+  # 1e5 / 1e6 * 10 CPM * 3 genes = 3 expected reads
   expect_equal(seq2sex:::.singleMarkerClassDepthGate(res, c("F", "M"), "female"), c("insufficient_evidence", "M"))
 })
 
