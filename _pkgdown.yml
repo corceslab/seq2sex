@@ -1,4 +1,4 @@
-url: ~
+url: https://corceslab.github.io/seq2sex/
 template:
   bootstrap: 5
   bootswatch: yeti
@@ -39,7 +39,7 @@ reference:
     contents:
       - getSexMarkers
   - title: Extract signal
-    desc: Male- and female-associated signal per replicate, by modality.
+    desc: Male- and female-associated signal per sample, by modality.
     contents:
       - extractRNA
       - extractRNABam
