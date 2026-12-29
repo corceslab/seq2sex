@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -32,9 +32,10 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.4.3" id="seq2sex-043">seq2sex 0.4.3<a class="anchor" aria-label="anchor" href="#seq2sex-043"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.0.0" id="seq2sex-100">seq2sex 1.0.0<a class="anchor" aria-label="anchor" href="#seq2sex-100"></a></h2>
+<p>First stable release. It includes the changes below, made after 0.4.2.</p>
 <div class="section level3">
-<h3 id="fixes-0-4-3">Fixes<a class="anchor" aria-label="anchor" href="#fixes-0-4-3"></a></h3>
+<h3 id="fixes-1-0-0">Fixes<a class="anchor" aria-label="anchor" href="#fixes-1-0-0"></a></h3>
 <ul><li>Your own markers work for any species and genome build when both <code>female_markers</code> and <code>male_markers</code> are given (RNA BAM input with genes given by name still needs shipped coordinates).</li>
 <li>Own markers never add the chr21/chr19 reference, so a peak or tile matrix without chrY is not called from chrX alone, also when only <code>male_markers</code> is given.</li>
 <li>ATAC fragment files without a <code>.tbi</code> index get the same chromosome checks as indexed ones. <code>tabix</code> is only needed for indexed files.</li>
@@ -47,7 +48,7 @@
 <li>ArchR projects with chromosomes named without <code>chr</code> now match the markers.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="documentation-0-4-3">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-4-3"></a></h3>
+<h3 id="documentation-1-0-0">Documentation<a class="anchor" aria-label="anchor" href="#documentation-1-0-0"></a></h3>
 <ul><li>Tutorial: new figure of the inputs <code><a href="../reference/predictSex.html">predictSex()</a></code> accepts. The tools list matches the README.</li>
 <li>The marker <code>README.md</code> (<code>system.file("extdata", "markers", package = "seq2sex")</code>) is now a short reference.</li>
 <li>
