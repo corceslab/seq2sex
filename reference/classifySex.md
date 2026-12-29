@@ -4,7 +4,7 @@ The classification step shared by every modality. Computes
 `ratio = (male_signal + pseudocount) / (female_signal + pseudocount)`
 and calls each value `"M"` if `ratio > male_threshold`, `"F"` if
 `ratio <= female_threshold`, and `"ambiguous"` in between. Unlike
-[`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md),
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md),
 it uses the thresholds as given and does no calibration.
 
 ## Usage
@@ -44,7 +44,7 @@ classifySex(
 
   logical, recycled to the length of `male_signal`. Values that are
   `FALSE` or `NA` are labeled `"insufficient_evidence"`. Mainly used by
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md).
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
   Default `TRUE`.
 
 ## Value

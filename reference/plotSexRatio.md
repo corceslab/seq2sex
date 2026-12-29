@@ -27,9 +27,9 @@ plotSexRatio(
 - results:
 
   the list returned by
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md),
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md),
   or a tibble with `ratio` and `predicted_sex` columns (e.g.
-  [`classifySex()`](https://corceslab.github.io/seq2sex/reference/classifySex.md)
+  [`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md)
   output, or `predictSex()$results`). With the list, the thresholds are
   taken from its `parameters` unless given below. A `reported_sex`
   column splits the samples by reported sex (without it, or where it is
@@ -41,7 +41,7 @@ plotSexRatio(
 
   the thresholds to draw. If `NULL`, taken from `results$parameters`
   when `results` is the
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   list, otherwise 1 and 0.1.
 
 - plot_type:

@@ -65,7 +65,7 @@ Installation takes under 2 minutes. R package dependencies are listed in
     plotSexRatio(res)
 
 See the tutorial
-([`vignettes/seq2sex.Rmd`](https://corceslab.github.io/seq2sex/vignettes/seq2sex.Rmd))
+([`vignettes/seq2sex.Rmd`](https://www.corceslab.com/seq2sex/vignettes/seq2sex.Rmd))
 for RNA, ATAC and WGS examples. It runs in under 10 minutes on a laptop.
 
 ------------------------------------------------------------------------

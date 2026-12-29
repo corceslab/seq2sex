@@ -3,10 +3,10 @@
 Counts the reads that fall on each marker gene in an aligned RNA-seq BAM
 or CRAM file and returns the male- and female-associated marker signal
 (in CPM) of the file, in the same form as
-[`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md).
+[`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md).
 The whole file is one sample. The file must be indexed (`.bai`/`.crai`)
 and `samtools` must be on `PATH` (see
-[`checkDependencies()`](https://corceslab.github.io/seq2sex/reference/checkDependencies.md)).
+[`checkDependencies()`](https://www.corceslab.com/seq2sex/reference/checkDependencies.md)).
 
 ## Usage
 
@@ -70,15 +70,15 @@ file, and the other way round.
 **A chromosome missing from the file.** Some references leave out chrY
 for female data. If none of one class's chromosomes are in the file,
 that class's signal is set to zero with a warning, and
-[`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
 calls sex from the other class alone (see `absent_marker_class` and
-[`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)'s
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)'s
 `male_threshold`).
 
 **Pooled files.** A file that holds cells from several donors (e.g. one
 multiplexed single-cell run) is counted as one sample. Split it by donor
 first, or count from a cell-by-gene matrix with
-[`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md).
+[`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md).
 
 ## Examples
 

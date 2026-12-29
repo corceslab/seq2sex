@@ -4,7 +4,7 @@ Scatter plot of female marker signal (x) against male marker signal (y),
 one point per sample, for any modality. The two thresholds are drawn as
 dashed lines, and the male (above the upper line), ambiguous and female
 (below the lower line) zones are shaded. Points are colored as in
-[`plotSexRatio()`](https://corceslab.github.io/seq2sex/reference/plotSexRatio.md),
+[`plotSexRatio()`](https://www.corceslab.com/seq2sex/reference/plotSexRatio.md),
 and mismatches are labeled (with the `ggrepel` package, if installed).
 
 ## Usage
@@ -26,10 +26,10 @@ plotSexSignal(
 - results:
 
   the list returned by
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md),
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md),
   or a tibble with `male_signal`, `female_signal` and `predicted_sex`
   columns (e.g.
-  [`classifySex()`](https://corceslab.github.io/seq2sex/reference/classifySex.md)
+  [`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md)
   output, or `predictSex()$results`). With the list, the thresholds and
   pseudocount are taken from its `parameters` unless given below. A
   `reported_sex` column adds mismatch coloring; with a `sample` column
@@ -39,7 +39,7 @@ plotSexSignal(
 
   the thresholds to draw. If `NULL`, taken from `results$parameters`
   when `results` is the
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   list, otherwise 1 and 0.1.
 
 - pseudocount:

@@ -56,7 +56,7 @@
   results, messages, plots and documentation. Code written for 0.4.0
   needs these changes:
   - `replicate_labels` is now `sample_labels`
-    ([`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+    ([`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
     and every `extract*()` function).
   - `min_marker_reads_per_replicate` is now
     `min_marker_reads_per_sample`.
@@ -74,7 +74,7 @@
   rarely did. These samples are now `"ambiguous"`. Female calls (ratio
   0.1 or below), thresholds detected from the data and thresholds you
   set yourself are unchanged.
-- [`classifySex()`](https://corceslab.github.io/seq2sex/reference/classifySex.md)
+- [`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md)
   uses the same defaults (2 and 0.1).
 
 ## seq2sex 0.4.0
@@ -87,7 +87,7 @@ faster ATAC summaries. Some results can change; these are listed first.
 
 - A replicate is now called only with enough reads in the sex markers,
   male and female together: `min_marker_reads_per_replicate` in
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   and every `extract*()` function. Defaults: ATAC 50 fragments (as
   before), RNA 20 counts, WGS 500 reads on chrX and chrY. Each
   replicate’s count is in a new `marker_reads` column (for ATAC this
@@ -184,7 +184,7 @@ faster ATAC summaries. Some results can change; these are listed first.
   read pair (by insert), so counts from BAM files are higher than
   before. Calls are unaffected for replicates with enough evidence.
 - RNA from BAM files
-  ([`extractRNABam()`](https://corceslab.github.io/seq2sex/reference/extractRNABam.md)):
+  ([`extractRNABam()`](https://www.corceslab.com/seq2sex/reference/extractRNABam.md)):
   the total used for CPM now counts reads with the same filters as the
   marker genes, so CPM values change slightly.
 - ATAC region overlaps are now strict (a fragment or tile that only
@@ -213,7 +213,7 @@ faster ATAC summaries. Some results can change; these are listed first.
 
 ### New output
 
-- [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+- [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   returns a `time` table with the seconds each step took: `total`,
   `step1_setup`, `step2_extraction` (reading the data, pseudobulking or
   counting) and `step3_classification`. With `verbose = TRUE` the
@@ -251,9 +251,9 @@ faster ATAC summaries. Some results can change; these are listed first.
 
 ### Plots
 
-- [`plotMarkerGenes()`](https://corceslab.github.io/seq2sex/reference/plotMarkerGenes.md)
+- [`plotMarkerGenes()`](https://www.corceslab.com/seq2sex/reference/plotMarkerGenes.md)
   takes the
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   result (`results =`), so the predicted and reported sex no longer have
   to be passed by hand. The default is now a dot plot: one panel per
   gene (female markers first, up to 5 per row), each with its own CPM
@@ -265,7 +265,7 @@ faster ATAC summaries. Some results can change; these are listed first.
   CPM axis is log10(CPM + 1). `log_transform` is renamed `log_scale`. An
   unnamed `predicted_sex` or `reported_sex` must have one value per
   replicate.
-- [`plotSexRatio()`](https://corceslab.github.io/seq2sex/reference/plotSexRatio.md)
+- [`plotSexRatio()`](https://www.corceslab.com/seq2sex/reference/plotSexRatio.md)
   is now by default a dot plot: one point per replicate along
   log10(ratio), one row per reported sex, colored by predicted sex, with
   mismatches labeled. `plot_type = "histogram"` keeps the histogram for
@@ -273,12 +273,12 @@ faster ATAC summaries. Some results can change; these are listed first.
   subtitle lists mismatches only (the thresholds are in
   `parameters$threshold_note`). Without a reported sex, the replicates
   sit in one row labeled “Unknown”.
-- [`plotSexSignal()`](https://corceslab.github.io/seq2sex/reference/plotSexSignal.md)
+- [`plotSexSignal()`](https://www.corceslab.com/seq2sex/reference/plotSexSignal.md)
   plots log10(signal + pseudocount) on both axes in a square window,
   centered so that the thresholds sit symmetrically about the diagonal;
   shades the male, ambiguous and female zones between the threshold
   lines; and labels mismatches on the plot. Like
-  [`plotSexRatio()`](https://corceslab.github.io/seq2sex/reference/plotSexRatio.md),
+  [`plotSexRatio()`](https://www.corceslab.com/seq2sex/reference/plotSexRatio.md),
   its subtitle lists mismatches only.
 - Replicates that cannot be shown on a log scale are left out of the
   plot data (and listed in the subtitle).
@@ -294,10 +294,10 @@ faster ATAC summaries. Some results can change; these are listed first.
   thresholds too, as they already did with automatic ones.
 - A missing (`NA`) `evidence_ok` value now gives `insufficient_evidence`
   instead of an error
-  ([`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md))
+  ([`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md))
   or a call
-  ([`classifySex()`](https://corceslab.github.io/seq2sex/reference/classifySex.md)).
-  [`classifySex()`](https://corceslab.github.io/seq2sex/reference/classifySex.md)
+  ([`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md)).
+  [`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md)
   refuses negative signal values.
 - `counts_type = "normalized"` is now kept for RNA count files (it was
   set to `"raw"`), and is ignored with a warning for all ATAC, WGS and
@@ -306,9 +306,9 @@ faster ATAC summaries. Some results can change; these are listed first.
   still given). `n_cores` is checked.
 - ATAC fragment files with an index but no chrY now give a warning
   instead of calling from chrX silently.
-- [`plotSexRatio()`](https://corceslab.github.io/seq2sex/reference/plotSexRatio.md)
+- [`plotSexRatio()`](https://www.corceslab.com/seq2sex/reference/plotSexRatio.md)
   and
-  [`plotSexSignal()`](https://corceslab.github.io/seq2sex/reference/plotSexSignal.md)
+  [`plotSexSignal()`](https://www.corceslab.com/seq2sex/reference/plotSexSignal.md)
   draw no threshold lines for `"uncalibrated"` results, and say so in
   the subtitle, instead of giving a ggplot2 warning.
 - Errors in one file of a parallel batch now give an error row for that
@@ -332,11 +332,11 @@ faster ATAC summaries. Some results can change; these are listed first.
 - CRAM files are decoded correctly when counting reads.
 - Count tables: the gene ID column is found even when it is not the
   first column.
-- [`plotMarkerGenes()`](https://corceslab.github.io/seq2sex/reference/plotMarkerGenes.md)
+- [`plotMarkerGenes()`](https://www.corceslab.com/seq2sex/reference/plotMarkerGenes.md)
   and
-  [`getMarkerCPM()`](https://corceslab.github.io/seq2sex/reference/getMarkerCPM.md)
+  [`getMarkerCPM()`](https://www.corceslab.com/seq2sex/reference/getMarkerCPM.md)
   pseudobulk exactly as
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md)
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
   does.
 - Plots on the linear scale draw the threshold lines at the right place.
 
@@ -362,7 +362,7 @@ faster ATAC summaries. Some results can change; these are listed first.
 ## seq2sex 0.3.4
 
 - New
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   argument `donor_labels`: the donor of each replicate. When some donors
   have more than one replicate (several samples, libraries or tissues),
   the output gets a `donors` table showing whether each donor’s calls
@@ -394,7 +394,7 @@ faster ATAC summaries. Some results can change; these are listed first.
   with Xist alone almost any male cells made a sample `"M"`.
 - Mouse ATAC peak matrices without chrY features are now also called
   from chrX alone, against chr19 (see
-  [`extractATACMatrix()`](https://corceslab.github.io/seq2sex/reference/extractATACMatrix.md)),
+  [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)),
   with wider default cutoffs than for human because there is less mouse
   data to set them on.
 
@@ -409,9 +409,9 @@ faster ATAC summaries. Some results can change; these are listed first.
   counts are `insufficient_evidence`. Checked against reported sex for
   524 donors from peak matrices (hg38 and hg19): no wrong calls, 6
   ambiguous. Tile matrices without chrY are still refused. See
-  [`extractATACMatrix()`](https://corceslab.github.io/seq2sex/reference/extractATACMatrix.md)
+  [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)
   and `male_threshold` in
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md).
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
 
 ## seq2sex 0.3.0
 
@@ -423,9 +423,9 @@ faster ATAC summaries. Some results can change; these are listed first.
     genes), and count tables with one column per sample (e.g.
     nf-core/rnaseq merged gene counts). Give a path, or a vector of
     paths, to
-    [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+    [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
     or
-    [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md);
+    [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md);
     samples are named after the file or folder.
   - Cell Ranger output: a `filtered_feature_bc_matrix` folder (or the
     `outs` folder) or `.h5` file (needs `hdf5r`), one sample per path,
@@ -434,7 +434,7 @@ faster ATAC summaries. Some results can change; these are listed first.
     one sample per column by default, and `reported_sex` can name a
     `colData` column.
   - Signac objects and ArchR projects (new
-    [`extractATACObject()`](https://corceslab.github.io/seq2sex/reference/extractATACObject.md)):
+    [`extractATACObject()`](https://www.corceslab.com/seq2sex/reference/extractATACObject.md)):
     fragments of the object’s cells are read from its fragment files
     (Signac, with Rsamtools; no `bedtools`/`tabix` needed) or Arrow
     files (ArchR, needs the ArchR package) and pseudobulked by a cell
@@ -445,7 +445,7 @@ faster ATAC summaries. Some results can change; these are listed first.
     pseudobulked by a cell metadata column (default: one replicate per
     dataset). Needs the MarchR and BPCells packages.
   - ATAC peak or tile count matrices (new
-    [`extractATACMatrix()`](https://corceslab.github.io/seq2sex/reference/extractATACMatrix.md)),
+    [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)),
     for data without fragment files: Cell Ranger ATAC / ARC matrix
     folders and `.h5` files, `.mtx` files, AnnData `.h5ad` files
     (e.g. SnapATAC cell x bin matrices), tables with one region per row
@@ -464,18 +464,18 @@ faster ATAC summaries. Some results can change; these are listed first.
     SingleCellExperiment or plain matrix) are read marker genes only,
     without loading the whole matrix.
   - ATAC BAM/CRAM files:
-    [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md)
+    [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md)
     and `predictSex(modality = "ATAC")` count read pairs in the marker
     regions with `samtools` (mapping quality 10 or more), one sample per
     file.
 - RNA calls from BAM/CRAM files:
   `predictSex(input = <BAM paths>, modality = "RNA", genome_build = ...)`
   and the new
-  [`extractRNABam()`](https://corceslab.github.io/seq2sex/reference/extractRNABam.md)
+  [`extractRNABam()`](https://www.corceslab.com/seq2sex/reference/extractRNABam.md)
   count the reads on each marker gene with `samtools` (mapping quality
   10 or more; no secondary, supplementary or duplicate reads) and give
   CPM signal in the same form as
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md),
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md),
   one sample per file. Gene coordinates ship for human hg38, hg19; mouse
   mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4; rat
   rn7, rn6 (`getSexMarkers(assay = "RNA", genome_build = ...)`).
@@ -488,7 +488,7 @@ faster ATAC summaries. Some results can change; these are listed first.
   calibrate thresholds, the expected call is “ambiguous”, and a
   confident “M”/“F” call on it is a `sex_mismatch`. Plots show it as its
   own group (“mixed” colour in
-  [`seq2sexPalette()`](https://corceslab.github.io/seq2sex/reference/seq2sexPalette.md)).
+  [`seq2sexPalette()`](https://www.corceslab.com/seq2sex/reference/seq2sexPalette.md)).
   Bug fix: before, reported sex was read by its first letter only, so
   “mixed” counted as “M”.
 - Automatic thresholds rebuilt. The default thresholds assume the
@@ -530,7 +530,7 @@ faster ATAC summaries. Some results can change; these are listed first.
   (e.g. one group, too few replicates) or a note on unusual thresholds;
   `NA` when nothing needs saying.
 - With `verbose = TRUE`,
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   prints how automatic thresholds were chosen and their values.
 - Thresholds set from the data or the reported sex are checked (raw
   counts only). A threshold more than 10x from its default (100x for two
@@ -542,8 +542,8 @@ faster ATAC summaries. Some results can change; these are listed first.
 ## seq2sex 0.2.5
 
 - ATAC: `min_total_signal` now defaults to 50 marker fragments
-  ([`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md),
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md);
+  ([`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md),
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md);
   was 0, off). Replicates under 50 fragments are
   `insufficient_evidence`, so “ambiguous” now means conflicting signal
   at adequate depth rather than too few fragments. With pseudocount 1,
@@ -557,7 +557,7 @@ faster ATAC summaries. Some results can change; these are listed first.
 
 ## seq2sex 0.2.4
 
-- [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md)
+- [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md)
   on a fragment file without a tabix index: the file is now streamed
   through `bedtools intersect -u` (only fragments touching a marker
   region are kept) before counting. Before, the whole file went into
@@ -628,7 +628,7 @@ faster ATAC summaries. Some results can change; these are listed first.
   were removed from the data (a CellxGene skin dataset whose raw counts
   have XIST, TSIX and RPS4Y1 at 0 in all 51 women had 36 of them called
   M). The calls are not changed.
-- [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md)
+- [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
   output has `n_male_genes_measured` / `n_female_genes_measured` (marker
   genes present as features).
 - RNA marker files may have an `aliases` column (other feature names of
@@ -675,8 +675,8 @@ faster ATAC summaries. Some results can change; these are listed first.
   mode, pooled `cell_metadata` / per-cell vectors are passed whole to
   every file.
 - New `n_cells_per_replicate` argument
-  ([`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md),
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md)):
+  ([`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md),
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)):
   the cells behind each column of an already-pseudobulked RNA input, so
   the `min_cells` check applies to pseudobulks built outside seq2sex
   (`NA` = bulk, not checked; summed when `replicate_labels` pools
@@ -699,7 +699,7 @@ faster ATAC summaries. Some results can change; these are listed first.
 - Marker symbols are still matched exactly, but errors and warnings
   about missing markers now say when a marker is present with different
   letter case (usually a wrong `species`).
-- [`seq2sexPalette()`](https://corceslab.github.io/seq2sex/reference/seq2sexPalette.md)
+- [`seq2sexPalette()`](https://www.corceslab.com/seq2sex/reference/seq2sexPalette.md)
   has a colour for `"uncalibrated"` (the same grey as
   `"insufficient_evidence"`).
 - `sex_mismatch` is now `NA` (not `TRUE`) for `"insufficient_evidence"`
@@ -710,19 +710,19 @@ faster ATAC summaries. Some results can change; these are listed first.
 
 - First version.
 - Functions:
-  [`checkDependencies()`](https://corceslab.github.io/seq2sex/reference/checkDependencies.md),
-  [`classifySex()`](https://corceslab.github.io/seq2sex/reference/classifySex.md),
-  [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md),
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md),
-  [`extractWGS()`](https://corceslab.github.io/seq2sex/reference/extractWGS.md),
-  [`getMarkerCPM()`](https://corceslab.github.io/seq2sex/reference/getMarkerCPM.md),
-  [`getSexMarkers()`](https://corceslab.github.io/seq2sex/reference/getSexMarkers.md),
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md),
-  [`plotMarkerGenes()`](https://corceslab.github.io/seq2sex/reference/plotMarkerGenes.md),
-  [`plotSexRatio()`](https://corceslab.github.io/seq2sex/reference/plotSexRatio.md),
-  [`plotSexSignal()`](https://corceslab.github.io/seq2sex/reference/plotSexSignal.md),
-  [`seq2sexPalette()`](https://corceslab.github.io/seq2sex/reference/seq2sexPalette.md),
-  [`seq2sexTheme()`](https://corceslab.github.io/seq2sex/reference/seq2sexTheme.md).
+  [`checkDependencies()`](https://www.corceslab.com/seq2sex/reference/checkDependencies.md),
+  [`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md),
+  [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md),
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md),
+  [`extractWGS()`](https://www.corceslab.com/seq2sex/reference/extractWGS.md),
+  [`getMarkerCPM()`](https://www.corceslab.com/seq2sex/reference/getMarkerCPM.md),
+  [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md),
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md),
+  [`plotMarkerGenes()`](https://www.corceslab.com/seq2sex/reference/plotMarkerGenes.md),
+  [`plotSexRatio()`](https://www.corceslab.com/seq2sex/reference/plotSexRatio.md),
+  [`plotSexSignal()`](https://www.corceslab.com/seq2sex/reference/plotSexSignal.md),
+  [`seq2sexPalette()`](https://www.corceslab.com/seq2sex/reference/seq2sexPalette.md),
+  [`seq2sexTheme()`](https://www.corceslab.com/seq2sex/reference/seq2sexTheme.md).
 - Example data: RNA dataset `sample_data`, and ATAC and WGS files under
   `inst/extdata/sample_data`; tutorial.
 - pkgdown site files.

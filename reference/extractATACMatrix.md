@@ -3,7 +3,7 @@
 Sums the counts of the matrix features (peaks or genome tiles) that
 overlap the male and female marker regions, and returns one pseudobulk
 row per sample in the same form as
-[`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md).
+[`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md).
 Use it when only a count matrix is available, without fragment files.
 
 ## Usage
@@ -88,7 +88,7 @@ extractATACMatrix(
   for a path only: optional data frame with one row per cell, holding
   the cell barcodes and the columns named by `sample_labels` and
   `reported_sex`, as for a pooled fragment file in
-  [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md).
+  [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md).
   Matrix columns whose barcode is not in `cell_metadata` are left out.
 
 - barcode_labels:
@@ -107,14 +107,14 @@ extractATACMatrix(
 - min_marker_reads_per_sample:
 
   as in
-  [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md):
+  [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md):
   counts in the marker regions needed for a call (default 50). Not used
   for a call from chrX alone; see below.
 
 ## Value
 
 a tibble with one row per sample, with the columns of
-[`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md).
+[`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md).
 
 ## Details
 
@@ -126,7 +126,7 @@ different scale from fragment counts: peak matrices from Signac count
 fragments, ArchR peak matrices count insertions (about two per
 fragment), and tile matrices are often binary (a cell has signal in a
 tile or not), so their signal is the number of cells.
-[`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
 therefore sets the thresholds from the data where it can, and warns when
 it has to use the default thresholds.
 
@@ -143,7 +143,7 @@ matrix.
 **Matrices without chrY.** Some pipelines remove chrY, so the male
 signal cannot be measured. For human and mouse data with the markers
 from
-[`getSexMarkers()`](https://corceslab.github.io/seq2sex/reference/getSexMarkers.md),
+[`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md),
 a peak matrix without chrY features is then called from the female
 regions alone (the XIST/Xist promoter and FIRRE/Firre). Their counts
 depend on depth, so they are scaled to the counts on a whole reference
@@ -157,7 +157,7 @@ reference counts is `"insufficient_evidence"`; this replaces
 female-region counts would mark males (who have few such counts) as
 having too little evidence, while the reference count measures the depth
 of every sample alike.
-[`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
 then uses its own cutoffs (see `male_threshold` there). This is not done
 for tile matrices, where the female regions do not separate the sexes
 well, for other species, or with your own markers.

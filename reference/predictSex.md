@@ -46,26 +46,26 @@ predictSex(
   `sample_labels`); a path, or vector of paths, to Cell Ranger output or
   count files from STAR, featureCounts, HTSeq, RSEM, Salmon or kallisto
   (see
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md));
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md));
   or a path, or vector of paths, to indexed RNA-seq BAM/CRAM files, one
   sample per file (needs `genome_build`; see
-  [`extractRNABam()`](https://corceslab.github.io/seq2sex/reference/extractRNABam.md)).
+  [`extractRNABam()`](https://www.corceslab.com/seq2sex/reference/extractRNABam.md)).
   An ATAC `input` can also be an indexed BAM/CRAM file (see
-  [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md)),
+  [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md)),
   a Signac object, an ArchR or MarchR project, or BPCells fragments (see
-  [`extractATACObject()`](https://corceslab.github.io/seq2sex/reference/extractATACObject.md)),
+  [`extractATACObject()`](https://www.corceslab.com/seq2sex/reference/extractATACObject.md)),
   or a peak or tile count matrix: a file (Cell Ranger ATAC folder or
   `.h5`, `.mtx`, `.h5ad`, a table with one region per row) or a matrix,
   `SummarizedExperiment` or Seurat object without fragment files (see
-  [`extractATACMatrix()`](https://corceslab.github.io/seq2sex/reference/extractATACMatrix.md)).
+  [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)).
   For any modality, `input` can instead be a **signal table**: a data
   frame with columns `sample`, `male_signal` and `female_signal`, such
   as the row-bound output of several
-  [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md),
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md),
-  [`extractRNABam()`](https://corceslab.github.io/seq2sex/reference/extractRNABam.md)
+  [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md),
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md),
+  [`extractRNABam()`](https://www.corceslab.com/seq2sex/reference/extractRNABam.md)
   or
-  [`extractWGS()`](https://corceslab.github.io/seq2sex/reference/extractWGS.md)
+  [`extractWGS()`](https://www.corceslab.com/seq2sex/reference/extractWGS.md)
   calls. See "Signal-table input" below.
 
 - modality:
@@ -81,7 +81,7 @@ predictSex(
   marker genes, checked on public data from each species (see
   `inst/extdata/markers/README.md` for the limits). Asking for ATAC or
   WGS with one of them stops in
-  [`getSexMarkers()`](https://corceslab.github.io/seq2sex/reference/getSexMarkers.md)
+  [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md)
   with an error that names the missing file. For another species, pick
   the closest listed species and give your own marker genes with
   `female_markers` and `male_markers`. Gene symbols are matched exactly,
@@ -94,13 +94,13 @@ predictSex(
   required for `"ATAC"` (`"hg38"`, `"hg19"`, `"mm10"`, `"mm39"`) and for
   RNA BAM files (e.g. `"hg38"`, `"hg19"`, `"mm10"`, `"mm39"`,
   `"panTro6"`, `"rheMac10"`, `"calJac4"`, `"rn7"`, `"rn6"`; see
-  [`getSexMarkers()`](https://corceslab.github.io/seq2sex/reference/getSexMarkers.md));
+  [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md));
   not used for other RNA input or `"WGS"`.
 
 - female_markers, male_markers:
 
   optional replacements for the shipped markers from
-  [`getSexMarkers()`](https://corceslab.github.io/seq2sex/reference/getSexMarkers.md).
+  [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md).
   The form depends on `modality`:
 
   - `"RNA"`: a character vector of gene symbols. For BAM files, the
@@ -190,7 +190,7 @@ predictSex(
     cannot share thresholds: run them in separate calls.
 
   - `"female_only"`, ATAC peak matrix without chrY (human and mouse; see
-    [`extractATACMatrix()`](https://corceslab.github.io/seq2sex/reference/extractATACMatrix.md)):
+    [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)):
     sex is called from `female_signal`, the female-region count per
     million counts on the reference chromosome (human chr21, mouse
     chr19). Females score about 20x higher than males. Default cutoffs:
@@ -221,7 +221,7 @@ predictSex(
   `pseudocount` is 0, 1 is used for classification, with a warning. A
   pseudocount that is large compared with the signal pulls every ratio
   toward 1, so check it against your signal values.
-  ([`classifySex()`](https://corceslab.github.io/seq2sex/reference/classifySex.md)
+  ([`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md)
   called directly defaults to 1.)
 
 - reported_sex:
@@ -268,7 +268,7 @@ predictSex(
   how samples are named or grouped:
 
   - `"RNA"` object: passed to
-    [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md);
+    [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md);
     a metadata column name, or a vector assigning each column (cell) to
     a sample. For a bulk `SummarizedExperiment`, it defaults to the
     column names. For a MarchR project: a cell metadata column name;
@@ -349,7 +349,7 @@ predictSex(
   sample's count is in the `marker_reads` column. Not applied to
   normalized data, to an ATAC peak matrix without chrY (which needs
   50,000 counts on the reference chromosome instead, see
-  [`extractATACMatrix()`](https://corceslab.github.io/seq2sex/reference/extractATACMatrix.md)),
+  [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)),
   or to RNA with a single marker class (see `male_threshold`).
 
 - use_assay:
@@ -403,9 +403,9 @@ a list with `results`, `parameters`, `time` and, with `donor_labels`,
 - results:
 
   a tibble with one row per sample: the extractor's columns (see
-  [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md),
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md),
-  [`extractWGS()`](https://corceslab.github.io/seq2sex/reference/extractWGS.md)),
+  [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md),
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md),
+  [`extractWGS()`](https://www.corceslab.com/seq2sex/reference/extractWGS.md)),
   plus `ratio`, `predicted_sex` and, if `reported_sex` was given,
   `reported_sex` and `sex_mismatch`. `predicted_sex` is `"M"`, `"F"`,
   `"ambiguous"`, `"insufficient_evidence"` or, without thresholds (see
@@ -420,7 +420,7 @@ a list with `results`, `parameters`, `time` and, with `donor_labels`,
   or a sex-chromosome variant such as XXY. The call is not changed, and
   a warning names the flagged samples. It is given for human and mouse
   RNA and human ATAC (ATAC needs `autosomal_reference_counts`, see
-  [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md))
+  [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md))
   with the built-in markers on raw counts and both marker classes
   present, and not when the input's own male or female levels sit more
   than 10x above the usual ones (e.g. an object that holds only the
@@ -468,7 +468,7 @@ the choice of thresholds. Use it to classify signal from separate
 extraction calls together, so that the thresholds are set on all of it:
 for example, several pooled ATAC fragment files, each with its own
 `cell_metadata`, run through
-[`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md)
+[`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md)
 one at a time and then row-bound. Optional columns:
 
 - `evidence_ok`: rows with `FALSE` or `NA` are labeled

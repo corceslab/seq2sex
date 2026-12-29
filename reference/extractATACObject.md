@@ -4,7 +4,7 @@ Counts fragments in the male and female marker regions for the cells of
 a Signac object (a Seurat object with a `ChromatinAssay`), an ArchR or
 MarchR project, or a BPCells fragments object, and returns one
 pseudobulk row per sample in the same form as
-[`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md).
+[`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md).
 
 ## Usage
 
@@ -59,13 +59,13 @@ extractATACObject(
 - min_marker_reads_per_sample:
 
   as in
-  [`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md):
+  [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md):
   fragments in the marker regions needed for a call (default 50).
 
 ## Value
 
 a tibble with one row per sample, with the columns of
-[`extractATAC()`](https://corceslab.github.io/seq2sex/reference/extractATAC.md),
+[`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md),
 including `autosomal_reference_counts` (the fragments on human chr21 or
 mouse chr19 from the same cells, for the built-in markers; `NA` when the
 fragments have no such chromosome).

@@ -6,7 +6,7 @@ least one base, and once per region. With a tabix index (`.tbi`) only
 the marker regions are read; without one the file is streamed.
 Chromosome names are matched with or without the `"chr"` prefix. Needs
 `bedtools` and `tabix` on `PATH` (see
-[`checkDependencies()`](https://corceslab.github.io/seq2sex/reference/checkDependencies.md)).
+[`checkDependencies()`](https://www.corceslab.com/seq2sex/reference/checkDependencies.md)).
 For a pooled, multi-donor file, give `cell_metadata` or
 `barcode_labels`/`sample_labels` to get one pseudobulk row per sample.
 
@@ -67,7 +67,7 @@ extractATAC(
   than one sex) and returned as a `reported_sex` column. If `NULL`, a
   `"reported_sex"` column in `cell_metadata` is used if there is one.
   Ignored, with a warning, for a single-donor file: give it to
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   instead.
 
 - min_marker_reads_per_sample:
@@ -107,7 +107,7 @@ needs a fragment file and `cell_metadata`.
 A peak or tile count matrix (a Cell Ranger ATAC matrix folder or `.h5`
 file, an `.mtx` file, an `.h5ad` file, or a table with one region per
 row) can also be given; it is read by
-[`extractATACMatrix()`](https://corceslab.github.io/seq2sex/reference/extractATACMatrix.md),
+[`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md),
 with `cell_metadata`, `barcode_labels`, `sample_labels` and
 `reported_sex` used as for a pooled fragment file (matched to the matrix
 column names).

@@ -34,7 +34,7 @@ plotMarkerGenes(
 - object:
 
   any RNA input that
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md)
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
   accepts: a `Seurat`, `SingleCellExperiment` or `SummarizedExperiment`
   object, a MarchR project, a plain feature (gene) x cell/sample matrix
   of raw counts, or the path to a count file or Cell Ranger output.
@@ -48,7 +48,7 @@ plotMarkerGenes(
 - results:
 
   optional: the list returned by
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   for the same `object` and `sample_labels`. The predicted and reported
   sex of each sample are taken from it (matched by sample name), and so
   is the species when `markers` and `species` are not given.
@@ -57,13 +57,13 @@ plotMarkerGenes(
 
   used only when `markers` is `NULL`: the species whose shipped RNA
   markers to use (see
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)).
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)).
   Default `NULL`: the species of `results`, otherwise `"human"`.
 
 - sample_labels:
 
   which sample each column belongs to, as for
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md):
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md):
   a metadata column name, or a vector of length `ncol(object)`. Required
   for cell-level data; bulk `SummarizedExperiment` objects and count
   files default to one sample per column or file.
@@ -89,7 +89,7 @@ plotMarkerGenes(
   of the sample names). `reported_sex` can also be a metadata column
   name or a vector with one value per cell, reduced to one value per
   sample as in
-  [`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md);
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md);
   it is read by its first letter, ignoring case. Values given here
   replace those from `results`.
 

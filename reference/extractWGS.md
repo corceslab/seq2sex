@@ -3,7 +3,7 @@
 Gets mapped-read counts per chromosome from a BAM/CRAM index with
 `samtools idxstats`, so no reads are scanned. The file must be indexed
 (`.bai`/`.crai`) and `samtools` must be on `PATH` (see
-[`checkDependencies()`](https://corceslab.github.io/seq2sex/reference/checkDependencies.md)).
+[`checkDependencies()`](https://www.corceslab.com/seq2sex/reference/checkDependencies.md)).
 
 ## Usage
 
@@ -39,7 +39,7 @@ length does not bias the ratio), `marker_reads` (mapped reads on the
 marker chromosomes) and `evidence_ok`. chrX signal should never be zero
 in real WGS data, so `evidence_ok` is `FALSE` when `female_signal` is 0
 or `marker_reads` is below `min_marker_reads_per_sample`, and
-[`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
 labels the sample `"insufficient_evidence"`.
 
 ## Details

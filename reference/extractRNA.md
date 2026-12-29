@@ -120,7 +120,7 @@ which keeps the CPM exact.
 **Single marker class.** If *no* marker of one class is a feature of
 `object` (e.g. no Y-linked genes in an all-female dataset), that class's
 signal is set to 0 with a warning, instead of an error.
-[`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
 then calls sex from the other class alone (see its `male_threshold`).
 This is valid when the genes are truly unexpressed (a single-sex dataset
 whose zero-count genes were dropped) or missing from the species' gene
@@ -131,7 +131,7 @@ count as present; when only one of several male genes is present, a
 warning says that the male signal rests on that one gene. With one class
 absent, `min_marker_reads_per_sample` is not applied (a sample of the
 absent sex has almost no marker counts);
-[`predictSex()`](https://corceslab.github.io/seq2sex/reference/predictSex.md)
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
 checks depth instead.
 
 **Files.** A Cell Ranger folder or `.h5` file is read as one sample
@@ -142,7 +142,7 @@ is used. Salmon and kallisto count transcripts: their names must carry
 the gene (GENCODE-style names, e.g. `ENST...|ENSG...|...|XIST|...`), or
 use Salmon's `quant.genes.sf`. Reading an `.h5` file needs the `hdf5r`
 package. For an aligned BAM or CRAM file, use
-[`extractRNABam()`](https://corceslab.github.io/seq2sex/reference/extractRNABam.md).
+[`extractRNABam()`](https://www.corceslab.com/seq2sex/reference/extractRNABam.md).
 
 **Zero counts.** If every marker gene present has zero counts in every
 sample, it stops. If all markers of one class are zero in every sample

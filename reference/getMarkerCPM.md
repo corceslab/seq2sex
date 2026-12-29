@@ -2,7 +2,7 @@
 
 Pseudobulks `object` by sample and returns the CPM of each marker gene
 that is present: the per-gene values that
-[`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md)
+[`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
 averages into `male_signal` and `female_signal`.
 
 ## Usage
@@ -22,7 +22,7 @@ getMarkerCPM(
 - object:
 
   any RNA input that
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md)
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
   accepts: a `Seurat`, `SingleCellExperiment` or `SummarizedExperiment`
   object, a MarchR project, a plain feature (gene) x cell/sample matrix
   of raw counts, or the path to a count file or Cell Ranger output.
@@ -34,7 +34,7 @@ getMarkerCPM(
 - sample_labels:
 
   which sample each column belongs to, as for
-  [`extractRNA()`](https://corceslab.github.io/seq2sex/reference/extractRNA.md):
+  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md):
   a metadata column name, or a vector of length `ncol(object)`. Required
   for cell-level data; bulk `SummarizedExperiment` objects and count
   files default to one sample per column or file.
