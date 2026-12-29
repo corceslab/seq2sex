@@ -187,11 +187,11 @@ each; the code marks where.</p>
 <span>  sample_labels <span class="op">=</span> <span class="st">"sample"</span>, </span>
 <span>  reported_sex <span class="op">=</span> <span class="st">"reported_sex_demo"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:45 : (Step 1/3) Checked inputs and resolved human RNA sex markers.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:45 : (Step 2/3) Extracting marker signal from a single RNA input.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:45 : (Step 3/3) Choosing thresholds and classifying.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:45 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 2.46, female if ratio &lt;= 0.093.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:45 : Done in 0.0 s.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:15 : (Step 1/3) Checked inputs and resolved human RNA sex markers.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:15 : (Step 2/3) Extracting marker signal from a single RNA input.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:15 : (Step 3/3) Choosing thresholds and classifying.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:15 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 2.46, female if ratio &lt;= 0.093.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:15 : Done in 0.0 s.</span></span>
 <span><span class="va">RNA_results</span><span class="op">$</span><span class="va">results</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 12 × 18</span></span></span>
 <span><span class="co">#&gt;    sample male_signal female_signal n_cells library_size marker_reads</span></span>
@@ -237,18 +237,22 @@ count matrix works the same way:</p>
 each sample, one row per reported sex, with the thresholds as dashed
 lines and the female, ambiguous and male zones shaded. Points are
 colored by predicted sex and the mismatch is labeled. The thresholds
-used are in <code>parameters$threshold_note</code>. For many samples,
-<code>plot_type = "histogram"</code> draws a histogram instead.</p>
+used are in <code>parameters$threshold_note</code>. Below it,
+<code>plot_type = "histogram"</code> shows the same ratios as a
+histogram, which is easier to read for many samples.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexRatio.html">plotSexRatio</a></span><span class="op">(</span><span class="va">RNA_results</span><span class="op">)</span></span></code></pre></div>
 <p><img src="seq2sex_files/figure-html/unnamed-chunk-8-1.png" class="r-plt" alt="" width="700"></p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexRatio.html">plotSexRatio</a></span><span class="op">(</span><span class="va">RNA_results</span>, plot_type <span class="op">=</span> <span class="st">"histogram"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="seq2sex_files/figure-html/unnamed-chunk-9-1.png" class="r-plt" alt="" width="700"></p>
 <p><code><a href="../reference/plotSexSignal.html">plotSexSignal()</a></code> draws male-associated against
 female-associated signal, one point per sample, with the same shaded
 zones: samples above the upper dashed line are called male, below the
 lower one female.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexSignal.html">plotSexSignal</a></span><span class="op">(</span><span class="va">RNA_results</span><span class="op">)</span></span></code></pre></div>
-<p><img src="seq2sex_files/figure-html/unnamed-chunk-9-1.png" class="r-plt" alt="" width="480"></p>
+<p><img src="seq2sex_files/figure-html/unnamed-chunk-10-1.png" class="r-plt" alt="" width="480"></p>
 <p><code><a href="../reference/plotMarkerGenes.html">plotMarkerGenes()</a></code> shows the CPM of each marker gene in
 each sample, to show which genes drove a call. It reads the RNA object
 again, so give it the same <code>sample_labels</code> as
@@ -258,12 +262,12 @@ are colored by predicted sex and the mismatch is labeled in every panel.
 With the <code>ggh4x</code> package installed, female marker genes have
 pink headers and male marker genes blue ones. Markers missing from the
 data are named below the plot.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plotMarkerGenes.html">plotMarkerGenes</a></span><span class="op">(</span><span class="va">sample_data</span>, results <span class="op">=</span> <span class="va">RNA_results</span>, sample_labels <span class="op">=</span> <span class="st">"sample"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:46 : Resolving human RNA sex markers.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:46 : Computing marker gene CPM.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:46 : Building plot.</span></span></code></pre></div>
-<p><img src="seq2sex_files/figure-html/unnamed-chunk-10-1.png" class="r-plt" alt="" width="768"></p>
+<span><span class="co">#&gt; 2026-12-29 08:37:17 : Resolving human RNA sex markers.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:17 : Computing marker gene CPM.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:17 : Building plot.</span></span></code></pre></div>
+<p><img src="seq2sex_files/figure-html/unnamed-chunk-11-1.png" class="r-plt" alt="" width="768"></p>
 <p>Points that overlap are spread out with the <code>ggbeeswarm</code>
 package and mismatches are labeled with <code>ggrepel</code>, when they
 are installed. For many samples, <code>plot_type = "histogram"</code>
@@ -278,7 +282,7 @@ draws a histogram for each gene instead of points.</p>
 <div class="section level3">
 <h3 id="run-predictsex-1">Run <code>predictSex()</code><a class="anchor" aria-label="anchor" href="#run-predictsex-1"></a>
 </h3>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Retrieve file paths for fragment file and cell metadata</span></span>
 <span><span class="va">ATAC_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"sample_data"</span>, <span class="st">"ATAC"</span>, package <span class="op">=</span> <span class="st">"seq2sex"</span><span class="op">)</span></span>
 <span><span class="va">ATAC_frag_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">ATAC_dir</span>, <span class="st">"ATAC.fragments.tsv.bgz"</span><span class="op">)</span></span>
@@ -301,11 +305,11 @@ draws a histogram for each gene instead of points.</p>
 <span>  sample_labels <span class="op">=</span> <span class="st">"sample"</span>,</span>
 <span>  barcode_labels <span class="op">=</span> <span class="st">"barcode"</span>,</span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:47 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:47 : (Step 2/3) Extracting marker signal from a single ATAC input.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:47 : (Step 3/3) Choosing thresholds and classifying.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:47 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.99 (37,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 0.126, female if ratio &lt;= 0.00539.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:47 : Done in 0.1 s.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:18 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:18 : (Step 2/3) Extracting marker signal from a single ATAC input.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:18 : (Step 3/3) Choosing thresholds and classifying.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:18 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.99 (37,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 0.126, female if ratio &lt;= 0.00539.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:18 : Done in 0.1 s.</span></span>
 <span><span class="va">ATAC_results</span><span class="op">$</span><span class="va">results</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 8 × 14</span></span></span>
 <span><span class="co">#&gt;   sample male_signal female_signal marker_reads n_female_regions_detected</span></span>
@@ -334,7 +338,7 @@ per cell. See <code><a href="../reference/extractATAC.html">?extractATAC</a></co
 <p>For one fragment file per sample, leave out
 <code>cell_metadata</code> and pass a vector of files. They are
 processed as a batch, as for WGS below:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/predictSex.html">predictSex</a></span><span class="op">(</span></span>
 <span>  input <span class="op">=</span> <span class="va">frag_files</span>,           <span class="co"># a vector of fragment files: batch mode</span></span>
 <span>  modality <span class="op">=</span> <span class="st">"ATAC"</span>, </span>
@@ -348,12 +352,15 @@ processed as a batch, as for WGS below:</p>
 <div class="section level3">
 <h3 id="plot-results-1">Plot results<a class="anchor" aria-label="anchor" href="#plot-results-1"></a>
 </h3>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexRatio.html">plotSexRatio</a></span><span class="op">(</span><span class="va">ATAC_results</span><span class="op">)</span></span></code></pre></div>
-<p><img src="seq2sex_files/figure-html/unnamed-chunk-13-1.png" class="r-plt" alt="" width="700"></p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexRatio.html">plotSexRatio</a></span><span class="op">(</span><span class="va">ATAC_results</span><span class="op">)</span></span></code></pre></div>
+<p><img src="seq2sex_files/figure-html/unnamed-chunk-14-1.png" class="r-plt" alt="" width="700"></p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexRatio.html">plotSexRatio</a></span><span class="op">(</span><span class="va">ATAC_results</span>, plot_type <span class="op">=</span> <span class="st">"histogram"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="seq2sex_files/figure-html/unnamed-chunk-15-1.png" class="r-plt" alt="" width="700"></p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexSignal.html">plotSexSignal</a></span><span class="op">(</span><span class="va">ATAC_results</span><span class="op">)</span></span></code></pre></div>
-<p><img src="seq2sex_files/figure-html/unnamed-chunk-14-1.png" class="r-plt" alt="" width="480"></p>
+<p><img src="seq2sex_files/figure-html/unnamed-chunk-16-1.png" class="r-plt" alt="" width="480"></p>
 <hr>
 </div>
 </div>
@@ -364,7 +371,7 @@ processed as a batch, as for WGS below:</p>
 <div class="section level3">
 <h3 id="run-predictsex-2">Run <code>predictSex()</code><a class="anchor" aria-label="anchor" href="#run-predictsex-2"></a>
 </h3>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Retrieve file paths for BAM files and metadata</span></span>
 <span><span class="va">WGS_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"sample_data"</span>, <span class="st">"WGS"</span>, package <span class="op">=</span> <span class="st">"seq2sex"</span><span class="op">)</span></span>
 <span><span class="va">WGS_metadata</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.delim</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">WGS_dir</span>, <span class="st">"WGS_sample_metadata.tsv"</span><span class="op">)</span><span class="op">)</span></span>
@@ -381,11 +388,11 @@ processed as a batch, as for WGS below:</p>
 <span>  sample_labels <span class="op">=</span> <span class="va">WGS_metadata</span><span class="op">$</span><span class="va">sample</span>, </span>
 <span>  reported_sex <span class="op">=</span> <span class="va">WGS_reported_sex_demo</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:48 : (Step 1/3) Checked inputs and resolved human WGS sex markers.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:48 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:48 : (Step 3/3) Choosing thresholds and classifying.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:48 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 0.405, female if ratio &lt;= 0.209.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:15:48 : Done in 0.1 s.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:19 : (Step 1/3) Checked inputs and resolved human WGS sex markers.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:19 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:19 : (Step 3/3) Choosing thresholds and classifying.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:19 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 0.405, female if ratio &lt;= 0.209.</span></span>
+<span><span class="co">#&gt; 2026-12-29 08:37:19 : Done in 0.1 s.</span></span>
 <span><span class="va">WGS_results</span><span class="op">$</span><span class="va">results</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 8 × 9</span></span></span>
 <span><span class="co">#&gt;   sample male_signal female_signal marker_reads evidence_ok  ratio predicted_sex</span></span>
@@ -415,12 +422,15 @@ points to a problem with the file (empty, wrong genome build). Pass
 <div class="section level3">
 <h3 id="plot-results-2">Plot results<a class="anchor" aria-label="anchor" href="#plot-results-2"></a>
 </h3>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexRatio.html">plotSexRatio</a></span><span class="op">(</span><span class="va">WGS_results</span><span class="op">)</span></span></code></pre></div>
-<p><img src="seq2sex_files/figure-html/unnamed-chunk-16-1.png" class="r-plt" alt="" width="700"></p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<p><img src="seq2sex_files/figure-html/unnamed-chunk-18-1.png" class="r-plt" alt="" width="700"></p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexRatio.html">plotSexRatio</a></span><span class="op">(</span><span class="va">WGS_results</span>, plot_type <span class="op">=</span> <span class="st">"histogram"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="seq2sex_files/figure-html/unnamed-chunk-19-1.png" class="r-plt" alt="" width="700"></p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plotSexSignal.html">plotSexSignal</a></span><span class="op">(</span><span class="va">WGS_results</span><span class="op">)</span></span></code></pre></div>
-<p><img src="seq2sex_files/figure-html/unnamed-chunk-17-1.png" class="r-plt" alt="" width="480"></p>
+<p><img src="seq2sex_files/figure-html/unnamed-chunk-20-1.png" class="r-plt" alt="" width="480"></p>
 <hr>
 </div>
 </div>
@@ -428,11 +438,10 @@ points to a problem with the file (empty, wrong genome build). Pass
 <h2 id="advanced-options">Advanced Options<a class="anchor" aria-label="anchor" href="#advanced-options"></a>
 </h2>
 <hr>
+<div class="section level3">
+<h3 id="thresholds-and-calls">Thresholds and calls<a class="anchor" aria-label="anchor" href="#thresholds-and-calls"></a>
+</h3>
 <ul>
-<li>
-<strong>Custom markers</strong>:
-<code>predictSex(..., female_markers = ..., male_markers = ...)</code>
-replaces the shipped markers. See <code><a href="../reference/predictSex.html">?predictSex</a></code>.</li>
 <li>
 <strong>Thresholds</strong>: by default <code><a href="../reference/predictSex.html">predictSex()</a></code>
 chooses the thresholds automatically. When the samples split into a
@@ -462,6 +471,26 @@ the <code>marker_reads</code> column.</li>
 to pool donors of both sexes. It is left out when the thresholds are set
 from the data, and its expected call is <code>"ambiguous"</code>.</li>
 <li>
+<strong>Single marker class (RNA)</strong>: if none of one sex’s
+marker genes are features of the object (e.g. no Y-linked genes in an
+all-female dataset whose zero-count genes were filtered out, or no XIST
+in a species’ gene models), that sex’s signal is set to zero with a
+warning instead of an error. The call then rests on the other sex’s
+markers alone, with its own cutoffs in CPM
+(<code>markers_used = "male_only"</code> or <code>"female_only"</code>;
+see <code><a href="../reference/predictSex.html">?predictSex</a></code>), and the <code>absent_marker_class</code>
+column records which class was missing.</li>
+</ul>
+</div>
+<div class="section level3">
+<h3 id="markers-and-species">Markers and species<a class="anchor" aria-label="anchor" href="#markers-and-species"></a>
+</h3>
+<ul>
+<li>
+<strong>Custom markers</strong>:
+<code>predictSex(..., female_markers = ..., male_markers = ...)</code>
+replaces the shipped markers. See <code><a href="../reference/predictSex.html">?predictSex</a></code>.</li>
+<li>
 <strong>Adding species or genome builds</strong>:
 <code><a href="../reference/getSexMarkers.html">getSexMarkers()</a></code> reads flat files from
 <code>inst/extdata/markers/</code>. A new genome build or region set for
@@ -488,41 +517,12 @@ exactly (<code>Xist</code> for mouse and rat, <code>XIST</code> for the
 others). If a marker is missing but present with different case, the
 error or warning says so; that usually means the wrong
 <code>species</code>.</li>
-<li>
-<strong>Already-pseudobulked RNA</strong>: if you built the
-pseudobulk yourself (one column per sample, e.g. the marker genes plus
-one row holding the rest of the library), give it with
-<code>sample_labels = colnames(&lt;matrix&gt;)</code>. The number of
-cells behind each column is not known, so <code>n_cells</code> is
-<code>NA</code>.</li>
-<li>
-<strong>Signal-table input</strong>:
-<code>predictSex(input = &lt;data frame with sample, male_signal, female_signal&gt;)</code>
-classifies signal from separate extraction calls together, so the
-thresholds are set on all of it. For example, several pooled ATAC
-fragment files, each with its own <code>cell_metadata</code>, run
-through <code><a href="../reference/extractATAC.html">extractATAC()</a></code> and row-bound. Optional columns:
-<code>evidence_ok</code> and <code>reported_sex</code>.</li>
-<li>
-<strong>Normalized RNA input</strong>: set
-<code>counts_type = "normalized"</code> for values on a linear
-normalized scale (CPM, TPM); undo a log first, e.g. with
-<code><a href="https://rdrr.io/r/base/Log.html" class="external-link">expm1()</a></code>. The default thresholds were set on counts, so
-normalized input needs thresholds from the data (a clear male and female
-group) or given by hand; otherwise calls are
-<code>"uncalibrated"</code>. Non-integer counts (e.g. UMI-corrected or
-Salmon counts) are raw counts: leave
-<code>counts_type = "raw"</code>.</li>
-<li>
-<strong>Single marker class (RNA)</strong>: if none of one sex’s
-marker genes are features of the object (e.g. no Y-linked genes in an
-all-female dataset whose zero-count genes were filtered out, or no XIST
-in a species’ gene models), that sex’s signal is set to zero with a
-warning instead of an error. The call then rests on the other sex’s
-markers alone, with its own cutoffs in CPM
-(<code>markers_used = "male_only"</code> or <code>"female_only"</code>;
-see <code><a href="../reference/predictSex.html">?predictSex</a></code>), and the <code>absent_marker_class</code>
-column records which class was missing.</li>
+</ul>
+</div>
+<div class="section level3">
+<h3 id="rna-input">RNA input<a class="anchor" aria-label="anchor" href="#rna-input"></a>
+</h3>
+<ul>
 <li>
 <strong>RNA count files and Cell Ranger output</strong>:
 <code>input</code> can be a path, or a vector of paths, to files you
@@ -547,11 +547,52 @@ transcript names must carry the gene (GENCODE-style names); otherwise
 use <code>quant.genes.sf</code>. Reading <code>.h5</code> files needs
 the <code>hdf5r</code> package. See <code><a href="../reference/extractRNA.html">?extractRNA</a></code>.</li>
 <li>
+<strong>Already-pseudobulked RNA</strong>: if you built the
+pseudobulk yourself (one column per sample, e.g. the marker genes plus
+one row holding the rest of the library), give it with
+<code>sample_labels = colnames(&lt;matrix&gt;)</code>. The number of
+cells behind each column is not known, so <code>n_cells</code> is
+<code>NA</code>.</li>
+<li>
 <strong>Bulk RNA objects</strong>: a
 <code>SummarizedExperiment</code> or DESeq2 <code>DESeqDataSet</code> is
 read from its <code>counts</code> assay, one sample per column;
 <code>reported_sex</code> can name a <code>colData</code> column. Bulk
 data has no cell count, so <code>n_cells</code> is <code>NA</code>.</li>
+<li>
+<strong>Normalized RNA input</strong>: set
+<code>counts_type = "normalized"</code> for values on a linear
+normalized scale (CPM, TPM); undo a log first, e.g. with
+<code><a href="https://rdrr.io/r/base/Log.html" class="external-link">expm1()</a></code>. The default thresholds were set on counts, so
+normalized input needs thresholds from the data (a clear male and female
+group) or given by hand; otherwise calls are
+<code>"uncalibrated"</code>. Non-integer counts (e.g. UMI-corrected or
+Salmon counts) are raw counts: leave
+<code>counts_type = "raw"</code>.</li>
+<li>
+<strong>RNA from BAM files</strong>:
+<code>predictSex(input = c("s1.bam", "s2.bam"), modality = "RNA", species = "human", genome_build = "hg38")</code>
+counts the reads on each marker gene with <code>samtools</code> and
+calls each file as one sample. The files must be indexed, and
+<code>genome_build</code> must match the reference they were aligned to
+(shipped: human hg38, hg19; mouse mm10, mm39; chimp panTro6; macaque
+rheMac10; marmoset calJac4; rat rn7, rn6). Reads with mapping quality
+below 10 are not counted. For other genes or builds, give
+<code>female_markers</code> and <code>male_markers</code> as data frames
+with <code>chrom</code>, <code>start</code> and <code>end</code>. A file
+with cells from several donors is counted as one sample, so split it by
+donor first. Each file is named after its file name, or after its folder
+when the file has a standard aligner name
+(e.g. <code>S1/outs/possorted_genome_bam.bam</code> is <code>S1</code>).
+CPM is relative to the reads that pass the same filters as the counted
+reads, which takes one pass over each file. CRAM files do not need their
+reference genome. See <code><a href="../reference/extractRNABam.html">?extractRNABam</a></code>.</li>
+</ul>
+</div>
+<div class="section level3">
+<h3 id="atac-input">ATAC input<a class="anchor" aria-label="anchor" href="#atac-input"></a>
+</h3>
+<ul>
 <li>
 <strong>ATAC from BAM files</strong>:
 <code>predictSex(input = c("s1.bam", "s2.bam"), modality = "ATAC", genome_build = "hg38")</code>
@@ -608,29 +649,26 @@ is on another scale from fragment counts: thresholds are best set from
 the data (a clear male and female group), and a warning is given when
 the default thresholds are used. See
 <code><a href="../reference/extractATACMatrix.html">?extractATACMatrix</a></code>.</li>
+</ul>
+</div>
+<div class="section level3">
+<h3 id="combining-signal-and-plotting">Combining signal and plotting<a class="anchor" aria-label="anchor" href="#combining-signal-and-plotting"></a>
+</h3>
+<ul>
 <li>
-<strong>RNA from BAM files</strong>:
-<code>predictSex(input = c("s1.bam", "s2.bam"), modality = "RNA", species = "human", genome_build = "hg38")</code>
-counts the reads on each marker gene with <code>samtools</code> and
-calls each file as one sample. The files must be indexed, and
-<code>genome_build</code> must match the reference they were aligned to
-(shipped: human hg38, hg19; mouse mm10, mm39; chimp panTro6; macaque
-rheMac10; marmoset calJac4; rat rn7, rn6). Reads with mapping quality
-below 10 are not counted. For other genes or builds, give
-<code>female_markers</code> and <code>male_markers</code> as data frames
-with <code>chrom</code>, <code>start</code> and <code>end</code>. A file
-with cells from several donors is counted as one sample, so split it by
-donor first. Each file is named after its file name, or after its folder
-when the file has a standard aligner name
-(e.g. <code>S1/outs/possorted_genome_bam.bam</code> is <code>S1</code>).
-CPM is relative to the reads that pass the same filters as the counted
-reads, which takes one pass over each file. CRAM files do not need their
-reference genome. See <code><a href="../reference/extractRNABam.html">?extractRNABam</a></code>.</li>
+<strong>Signal-table input</strong>:
+<code>predictSex(input = &lt;data frame with sample, male_signal, female_signal&gt;)</code>
+classifies signal from separate extraction calls together, so the
+thresholds are set on all of it. For example, several pooled ATAC
+fragment files, each with its own <code>cell_metadata</code>, run
+through <code><a href="../reference/extractATAC.html">extractATAC()</a></code> and row-bound. Optional columns:
+<code>evidence_ok</code> and <code>reported_sex</code>.</li>
 <li>
 <strong>Plot styling</strong>: <code><a href="../reference/seq2sexTheme.html">seq2sexTheme()</a></code> and
 <code><a href="../reference/seq2sexPalette.html">seq2sexPalette()</a></code> are exported for building your own plots
 in the same style.</li>
 </ul>
+</div>
 <div class="section level3">
 <h3 id="how-the-thresholds-are-set">How the thresholds are set<a class="anchor" aria-label="anchor" href="#how-the-thresholds-are-set"></a>
 </h3>

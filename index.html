@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Predict sex from sequencing data">
-<meta name="description" content="A shared framework for predicting the sex of each sample from ATAC-seq fragment files, bulk/single-nucleus RNA-seq expression or alignments, and whole-genome sequencing alignments.">
-<meta property="og:description" content="A shared framework for predicting the sex of each sample from ATAC-seq fragment files, bulk/single-nucleus RNA-seq expression or alignments, and whole-genome sequencing alignments.">
+<meta name="description" content="seq2sex is an R package for predicting sex from sequencing data (RNA-seq, ATAC-seq or WGS), intended as a check for sample swaps and labelling errors. It compares male- and female-associated marker signal and calls each sample M, F or ambiguous.">
+<meta property="og:description" content="seq2sex is an R package for predicting sex from sequencing data (RNA-seq, ATAC-seq or WGS), intended as a check for sample swaps and labelling errors. It compares male- and female-associated marker signal and calls each sample M, F or ambiguous.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -47,10 +47,7 @@
 <div class="section level1">
 <div class="page-header"><h1 id="seq2sex">seq2sex<a class="anchor" aria-label="anchor" href="#seq2sex"></a>
 </h1></div>
-<!-- badges: start -->
-<!-- badges: end -->
-<p>seq2sex is an R package that predicts the sex of each sample (a donor, a library, or any other group of cells or reads: whatever the data are grouped by) from sequencing data (RNA-seq, ATAC-seq or WGS), so that it can be checked against the reported sex to catch sample swaps and labelling errors. It compares male- and female-associated marker signal (Y-linked genes or regions against XIST and other inactive-X markers, or chrY against chrX coverage) and calls each sample M, F or ambiguous.</p>
-<p>Shipped markers: RNA for human, mouse, chimp, macaque, marmoset and rat; ATAC for human (hg38, hg19) and mouse (mm10, mm39); WGS for human and mouse. Other genes, regions or chromosomes can be given with the <code>female_markers</code> and <code>male_markers</code> arguments.</p>
+<p>seq2sex is an R package for predicting sex from sequencing data (RNA-seq, ATAC-seq or WGS), intended as a check for sample swaps and labelling errors. It compares male- and female-associated marker signal and calls each sample M, F or ambiguous.</p>
 <p><br></p>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
@@ -65,22 +62,14 @@
 <p>External tools (not installed with the package):</p>
 <ul>
 <li>
-<strong>ATAC</strong>: <code>bedtools</code>, <code>tabix</code> on <code>PATH</code>
+<strong>RNA (BAM files only)</strong>: <code>samtools</code>
 </li>
 <li>
-<strong>WGS</strong>: <code>samtools</code> on <code>PATH</code>
+<strong>ATAC (fragment or BAM files)</strong>: <code>bedtools</code>, <code>tabix</code>, <code>samtools</code>
 </li>
 <li>
-<strong>RNA</strong>: none for objects, count matrices and count files; <code>samtools</code> on <code>PATH</code> for BAM files; the <code>hdf5r</code> R package for Cell Ranger <code>.h5</code> files</li>
-<li>
-<strong>ATAC from BAM files</strong>: <code>samtools</code> on <code>PATH</code> instead of <code>bedtools</code> and <code>tabix</code>
+<strong>WGS</strong>: <code>samtools</code>
 </li>
-<li>
-<strong>ATAC from Signac, ArchR or MarchR objects or BPCells fragments</strong>: the matching R package (Signac, ArchR, MarchR or BPCells); no command-line tools</li>
-<li>
-<strong>ATAC from peak or tile count matrices</strong>: none; the <code>hdf5r</code> R package for <code>.h5</code> and <code>.h5ad</code> files</li>
-<li>
-<strong>RNA from MarchR projects</strong>: the MarchR and BPCells R packages</li>
 </ul>
 <p><code>checkDependencies("ATAC")</code>, <code>checkDependencies("WGS")</code> and <code>checkDependencies("RNA")</code> report any that are missing.</p>
 <p>Installation takes under 2 minutes. R package dependencies are listed in <code>DESCRIPTION</code>.</p>
@@ -93,7 +82,7 @@
 <span>                  sample_labels <span class="op">=</span> <span class="st">"donor"</span>, reported_sex <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span></span>
 <span><span class="va">res</span><span class="op">$</span><span class="va">results</span></span>
 <span><span class="fu"><a href="reference/plotSexRatio.html">plotSexRatio</a></span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span></code></pre>
-<p>See the tutorial (<a href="vignettes/seq2sex.Rmd"><code>vignettes/seq2sex.Rmd</code></a>) for RNA, ATAC and WGS examples. It runs in under 10 minutes on a laptop.</p>
+<p>See the <a href="https://www.corceslab.com/seq2sex/articles/seq2sex.html">tutorial</a> for RNA, ATAC and WGS examples. It runs in under 10 minutes on a laptop.</p>
 <hr>
 <p align="left">
 <a href="https://www.corceslab.com/" class="external-link"><img src="reference/figures/CorcesLab_logo.png" alt="" width="300"></a>
