@@ -1,4 +1,6 @@
-# seq2sex 0.4.3
+# seq2sex 1.0.0
+
+First stable release. It includes the changes below, made after 0.4.2.
 
 ## Fixes
 
