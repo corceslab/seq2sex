@@ -121,10 +121,14 @@ predictSex(input = counts_matrix,
 
 ## Plot results
 
-`plotSexRatio()` shows the male/female signal ratio of each sample, one row per reported sex, with the thresholds as dashed lines and the female, ambiguous and male zones shaded. Points are colored by predicted sex and the mismatch is labeled. The thresholds used are in `parameters$threshold_note`. For many samples, `plot_type = "histogram"` draws a histogram instead.
+`plotSexRatio()` shows the male/female signal ratio of each sample, one row per reported sex, with the thresholds as dashed lines and the female, ambiguous and male zones shaded. Points are colored by predicted sex and the mismatch is labeled. The thresholds used are in `parameters$threshold_note`. Below it, `plot_type = "histogram"` shows the same ratios as a histogram, which is easier to read for many samples.
 
 ```{r, fig.height = 3, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexRatio(RNA_results)
+```
+
+```{r, fig.height = 3, eval = requireNamespace("ggplot2", quietly = TRUE)}
+plotSexRatio(RNA_results, plot_type = "histogram")
 ```
 
 `plotSexSignal()` draws male-associated against female-associated signal, one point per sample, with the same shaded zones: samples above the upper dashed line are called male, below the lower one female.
@@ -197,6 +201,10 @@ predictSex(
 plotSexRatio(ATAC_results)
 ```
 
+```{r, fig.height = 3, eval = requireNamespace("ggplot2", quietly = TRUE)}
+plotSexRatio(ATAC_results, plot_type = "histogram")
+```
+
 ```{r, fig.height = 5.5, fig.width = 5, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexSignal(ATAC_results)
 ```
@@ -239,6 +247,10 @@ WGS_results$results
 plotSexRatio(WGS_results)
 ```
 
+```{r, fig.height = 3, eval = requireNamespace("ggplot2", quietly = TRUE)}
+plotSexRatio(WGS_results, plot_type = "histogram")
+```
+
 ```{r, fig.height = 5.5, fig.width = 5, eval = requireNamespace("ggplot2", quietly = TRUE)}
 plotSexSignal(WGS_results)
 ```
@@ -249,31 +261,45 @@ plotSexSignal(WGS_results)
 
 ------
 
-* **Custom markers**: `predictSex(..., female_markers = ..., male_markers = ...)` replaces the shipped markers. See `?predictSex`.
+## Thresholds and calls
+
 * **Thresholds**: by default `predictSex()` chooses the thresholds automatically. When the samples split into a clear male and a clear female group, the thresholds are set in the middle of the gap between them (`threshold_method = "auto_detected"`), so they follow the data's own scale. Otherwise the defaults for the built-in markers are used (`"default"`: RNA M > 2, F <= 0.1; ATAC M > 0.5, F <= 0.1; WGS M > 0.5, F <= 0.2). The reported sex only checks the calls; it never moves the thresholds. `parameters$threshold_note` describes the thresholds used in full, and `parameters$markers_used` says what the call rests on. Give `male_threshold` and `female_threshold` together to set them by hand. See [How the thresholds are set](#how-the-thresholds-are-set).
 * **Evidence for a call**: a sample is called only with enough reads in the sex markers, male and female together: `min_marker_reads_per_sample`, by default 50 fragments for ATAC, 20 counts for RNA and 500 reads for WGS. With fewer, chance alone makes many calls ambiguous, so these samples are labeled `insufficient_evidence` instead. Each sample's count is in the `marker_reads` column.
 * **Mixed-sex samples**: `reported_sex = "mixed"` (also `"both"`, `"M/F"`, `"male and female"`) marks a sample known to pool donors of both sexes. It is left out when the thresholds are set from the data, and its expected call is `"ambiguous"`.
+* **Single marker class (RNA)**: if none of one sex's marker genes are features of the object (e.g. no Y-linked genes in an all-female dataset whose zero-count genes were filtered out, or no XIST in a species' gene models), that sex's signal is set to zero with a warning instead of an error. The call then rests on the other sex's markers alone, with its own cutoffs in CPM (`markers_used = "male_only"` or `"female_only"`; see `?predictSex`), and the `absent_marker_class` column records which class was missing.
+
+## Markers and species
+
+* **Custom markers**: `predictSex(..., female_markers = ..., male_markers = ...)` replaces the shipped markers. See `?predictSex`.
 * **Adding species or genome builds**: `getSexMarkers()` reads flat files from `inst/extdata/markers/`. A new genome build or region set for a listed species needs no code changes; a new species also needs its name added to the `species` choices. See `inst/extdata/markers/README.md`. Shipped species per modality:
     * **RNA**: human, mouse, chimp, macaque (any *Macaca*), marmoset, rat (all checked on public single-cell data; chimp on 2 + 2 donors only, rat on males only). Other species: pick the closest listed species and give your own markers with `female_markers` and `male_markers`.
     * **ATAC**: human (hg38, hg19), mouse (mm10, mm39)
     * **WGS**: human, mouse
 * **Marker symbol case**: gene symbols are matched exactly (`Xist` for mouse and rat, `XIST` for the others). If a marker is missing but present with different case, the error or warning says so; that usually means the wrong `species`.
-* **Already-pseudobulked RNA**: if you built the pseudobulk yourself (one column per sample, e.g. the marker genes plus one row holding the rest of the library), give it with `sample_labels = colnames(<matrix>)`. The number of cells behind each column is not known, so `n_cells` is `NA`.
-* **Signal-table input**: `predictSex(input = <data frame with sample, male_signal, female_signal>)` classifies signal from separate extraction calls together, so the thresholds are set on all of it. For example, several pooled ATAC fragment files, each with its own `cell_metadata`, run through `extractATAC()` and row-bound. Optional columns: `evidence_ok` and `reported_sex`.
-* **Normalized RNA input**: set `counts_type = "normalized"` for values on a linear normalized scale (CPM, TPM); undo a log first, e.g. with `expm1()`. The default thresholds were set on counts, so normalized input needs thresholds from the data (a clear male and female group) or given by hand; otherwise calls are `"uncalibrated"`. Non-integer counts (e.g. UMI-corrected or Salmon counts) are raw counts: leave `counts_type = "raw"`.
-* **Single marker class (RNA)**: if none of one sex's marker genes are features of the object (e.g. no Y-linked genes in an all-female dataset whose zero-count genes were filtered out, or no XIST in a species' gene models), that sex's signal is set to zero with a warning instead of an error. The call then rests on the other sex's markers alone, with its own cutoffs in CPM (`markers_used = "male_only"` or `"female_only"`; see `?predictSex`), and the `absent_marker_class` column records which class was missing.
+
+## RNA input
+
 * **RNA count files and Cell Ranger output**: `input` can be a path, or a vector of paths, to files you already have from a pipeline, so sex can be checked before building an analysis object:
     * Cell Ranger: a `filtered_feature_bc_matrix` folder (or the `outs` folder holding it) or `.h5` file, read as one sample. For a run with several donors, give `sample_labels` with one value per cell barcode.
     * One file per sample: STAR `ReadsPerGene.out.tab`, HTSeq, RSEM `genes.results`, Salmon `quant.sf` or `quant.genes.sf`, kallisto `abundance.tsv` (or the Salmon/kallisto output folder).
     * Several samples in one file: featureCounts output, or a table with gene columns and one count column per sample (e.g. nf-core/rnaseq `salmon.merged.gene_counts.tsv`).
 
     Each sample is named after its file or folder, and `sample_labels` can rename them. Salmon and kallisto transcript names must carry the gene (GENCODE-style names); otherwise use `quant.genes.sf`. Reading `.h5` files needs the `hdf5r` package. See `?extractRNA`.
+* **Already-pseudobulked RNA**: if you built the pseudobulk yourself (one column per sample, e.g. the marker genes plus one row holding the rest of the library), give it with `sample_labels = colnames(<matrix>)`. The number of cells behind each column is not known, so `n_cells` is `NA`.
 * **Bulk RNA objects**: a `SummarizedExperiment` or DESeq2 `DESeqDataSet` is read from its `counts` assay, one sample per column; `reported_sex` can name a `colData` column. Bulk data has no cell count, so `n_cells` is `NA`.
+* **Normalized RNA input**: set `counts_type = "normalized"` for values on a linear normalized scale (CPM, TPM); undo a log first, e.g. with `expm1()`. The default thresholds were set on counts, so normalized input needs thresholds from the data (a clear male and female group) or given by hand; otherwise calls are `"uncalibrated"`. Non-integer counts (e.g. UMI-corrected or Salmon counts) are raw counts: leave `counts_type = "raw"`.
+* **RNA from BAM files**: `predictSex(input = c("s1.bam", "s2.bam"), modality = "RNA", species = "human", genome_build = "hg38")` counts the reads on each marker gene with `samtools` and calls each file as one sample. The files must be indexed, and `genome_build` must match the reference they were aligned to (shipped: human hg38, hg19; mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4; rat rn7, rn6). Reads with mapping quality below 10 are not counted. For other genes or builds, give `female_markers` and `male_markers` as data frames with `chrom`, `start` and `end`. A file with cells from several donors is counted as one sample, so split it by donor first. Each file is named after its file name, or after its folder when the file has a standard aligner name (e.g. `S1/outs/possorted_genome_bam.bam` is `S1`). CPM is relative to the reads that pass the same filters as the counted reads, which takes one pass over each file. CRAM files do not need their reference genome. See `?extractRNABam`.
+
+## ATAC input
+
 * **ATAC from BAM files**: `predictSex(input = c("s1.bam", "s2.bam"), modality = "ATAC", genome_build = "hg38")` counts each read pair in the marker regions as one fragment, with `samtools` instead of `bedtools` and `tabix`. Each file is one sample; a file with cells from several donors needs its fragment file and `cell_metadata`.
 * **ATAC from Signac or ArchR**: `predictSex(input = signac_object, modality = "ATAC", genome_build = "hg38", sample_labels = "donor", reported_sex = "sex")` reads the object's fragment files (Signac) or Arrow files (ArchR) for the object's cells, and pseudobulks them by a cell metadata column. Without `sample_labels`, each fragment file (Signac) or `Sample` (ArchR) is one sample. The files must still be at the paths stored in the object. ArchR projects need the ArchR package. See `?extractATACObject`.
 * **MarchR projects and BPCells**: `predictSex(input = marchr_project, modality = "ATAC", genome_build = "hg38", sample_labels = "donor", reported_sex = "sex")` reads the fragments of each dataset in the project; with `modality = "RNA"` it reads the RNA counts (`use_assay`, default `"GeneExpressionMatrix"`). `sample_labels` and `reported_sex` are cell metadata column names; without `sample_labels`, each dataset is one sample. BPCells fragments (e.g. from `BPCells::open_fragments_dir()`) can be given directly with a vector of sample labels, one per cell in `BPCells::cellNames()` order. RNA counts stored with BPCells in a Seurat, SingleCellExperiment or plain matrix work like any other counts, and only the marker genes are read into memory. Needs the MarchR and BPCells packages.
 * **ATAC peak or tile matrices**: when there are no fragment files, `predictSex(input = "sample1/outs/filtered_peak_bc_matrix.h5", modality = "ATAC", genome_build = "hg38")` reads a count matrix instead: a Cell Ranger ATAC or ARC matrix folder or `.h5` file, an `.mtx` file, an `.h5ad` file (e.g. a SnapATAC cell x bin matrix), a table with one region per row (e.g. a UCSC Cell Browser `exprMatrix.tsv.gz`), or a matrix, `SummarizedExperiment` (e.g. from `ArchR::getMatrixFromProject()`) or Signac object without fragment files. The counts of the peaks or tiles that overlap each marker region are added up. A file is one sample unless `cell_metadata` splits it by donor. Three things to check: the matrix must use the genome build given in `genome_build` (hg19 is shipped for human), it must hold raw counts, and tile matrices (and matrices for other species or with your own markers) must still have chrY features. A human or mouse peak matrix without chrY (some pipelines remove it) is called from chrX alone; see `?extractATACMatrix`. Peaks and tiles also count signal next to the marker regions, and tile matrices are often binary, so the signal is on another scale from fragment counts: thresholds are best set from the data (a clear male and female group), and a warning is given when the default thresholds are used. See `?extractATACMatrix`.
-* **RNA from BAM files**: `predictSex(input = c("s1.bam", "s2.bam"), modality = "RNA", species = "human", genome_build = "hg38")` counts the reads on each marker gene with `samtools` and calls each file as one sample. The files must be indexed, and `genome_build` must match the reference they were aligned to (shipped: human hg38, hg19; mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4; rat rn7, rn6). Reads with mapping quality below 10 are not counted. For other genes or builds, give `female_markers` and `male_markers` as data frames with `chrom`, `start` and `end`. A file with cells from several donors is counted as one sample, so split it by donor first. Each file is named after its file name, or after its folder when the file has a standard aligner name (e.g. `S1/outs/possorted_genome_bam.bam` is `S1`). CPM is relative to the reads that pass the same filters as the counted reads, which takes one pass over each file. CRAM files do not need their reference genome. See `?extractRNABam`.
+
+## Combining signal and plotting
+
+* **Signal-table input**: `predictSex(input = <data frame with sample, male_signal, female_signal>)` classifies signal from separate extraction calls together, so the thresholds are set on all of it. For example, several pooled ATAC fragment files, each with its own `cell_metadata`, run through `extractATAC()` and row-bound. Optional columns: `evidence_ok` and `reported_sex`.
 * **Plot styling**: `seq2sexTheme()` and `seq2sexPalette()` are exported for building your own plots in the same style.
 
 ## How the thresholds are set

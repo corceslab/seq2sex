@@ -2,17 +2,7 @@
 
 # seq2sex
 
-<!-- badges: start -->
-<!-- badges: end -->
-
-seq2sex is an R package that predicts the sex of each sample (a donor, a library, or any other group of cells or reads: whatever the data are grouped by) from sequencing data (RNA-seq, ATAC-seq or WGS), so that
-it can be checked against the reported sex to catch sample swaps and labelling errors. It compares male- and
-female-associated marker signal (Y-linked genes or regions against XIST and other inactive-X markers, or chrY
-against chrX coverage) and calls each sample M, F or ambiguous.
-
-Shipped markers: RNA for human, mouse, chimp, macaque, marmoset and rat; ATAC for human (hg38, hg19) and mouse (mm10, mm39);
-WGS for human and mouse. Other genes, regions or chromosomes can be given with the `female_markers` and
-`male_markers` arguments.
+seq2sex is an R package for predicting sex from sequencing data (RNA-seq, ATAC-seq or WGS), intended as a check for sample swaps and labelling errors. It compares male- and female-associated marker signal and calls each sample M, F or ambiguous.
 
 <br>
 
@@ -37,13 +27,9 @@ remotes::install_github("corceslab/seq2sex", ref="main", repos = BiocManager::re
 
 External tools (not installed with the package):
 
-* **ATAC**: `bedtools`, `tabix` on `PATH`
-* **WGS**: `samtools` on `PATH`
-* **RNA**: none for objects, count matrices and count files; `samtools` on `PATH` for BAM files; the `hdf5r` R package for Cell Ranger `.h5` files
-* **ATAC from BAM files**: `samtools` on `PATH` instead of `bedtools` and `tabix`
-* **ATAC from Signac, ArchR or MarchR objects or BPCells fragments**: the matching R package (Signac, ArchR, MarchR or BPCells); no command-line tools
-* **ATAC from peak or tile count matrices**: none; the `hdf5r` R package for `.h5` and `.h5ad` files
-* **RNA from MarchR projects**: the MarchR and BPCells R packages
+* **RNA (BAM files only)**: `samtools`
+* **ATAC (fragment or BAM files)**: `bedtools`, `tabix`, `samtools`
+* **WGS**: `samtools`
 
 `checkDependencies("ATAC")`, `checkDependencies("WGS")` and `checkDependencies("RNA")` report any that are missing.
 
@@ -59,7 +45,7 @@ res$results
 plotSexRatio(res)
 ```
 
-See the tutorial ([`vignettes/seq2sex.Rmd`](vignettes/seq2sex.Rmd)) for RNA, ATAC and WGS examples. It runs in under 10 minutes on a laptop.
+See the [tutorial](https://www.corceslab.com/seq2sex/articles/seq2sex.html) for RNA, ATAC and WGS examples. It runs in under 10 minutes on a laptop.
 
 <hr>
 
