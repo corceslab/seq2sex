@@ -35,313 +35,269 @@
 <h2 class="pkg-version" data-toc-text="0.4.3" id="seq2sex-043">seq2sex 0.4.3<a class="anchor" aria-label="anchor" href="#seq2sex-043"></a></h2>
 <div class="section level3">
 <h3 id="fixes-0-4-3">Fixes<a class="anchor" aria-label="anchor" href="#fixes-0-4-3"></a></h3>
-<ul><li>Your own markers now work for any species and genome build: when both <code>female_markers</code> and <code>male_markers</code> are given, no shipped marker file or <code>genome_build</code> is needed (RNA BAM input with genes given by name still uses the shipped gene coordinates). When only one set is given for a species or build without shipped markers, the error says that both are needed.</li>
-<li>Own markers never add the chr21/chr19 reference, so a peak or tile matrix without chrY is not called from chrX alone when you give your own markers, also when only <code>male_markers</code> is given.</li>
-<li>ATAC fragment files without a <code>.tbi</code> index are now checked like indexed ones: the run stops when none of the marker chromosomes is in the file, warns when chrY is missing, and gives <code>autosomal_reference_counts = NA</code> when the file has no chr21/chr19. <code>tabix</code> is only needed for indexed files.</li>
-<li>With your own thresholds, <code>pseudocount = 0</code> and one marker class missing, <code>pseudocount = 1</code> is used with a warning (it already was with automatic thresholds), instead of an infinite or undefined ratio.</li>
-<li>Plots: a sample reported as mixed with an <code>"uncalibrated"</code> call is no longer colored as a mismatch, matching <code>sex_mismatch</code>. When the thresholds are not given and cannot be read from the results, the defaults of the results’ modality are drawn (RNA 2 / 0.1, ATAC 0.5 / 0.1, WGS 0.5 / 0.2).</li>
+<ul><li>Your own markers work for any species and genome build when both <code>female_markers</code> and <code>male_markers</code> are given (RNA BAM input with genes given by name still needs shipped coordinates).</li>
+<li>Own markers never add the chr21/chr19 reference, so a peak or tile matrix without chrY is not called from chrX alone, also when only <code>male_markers</code> is given.</li>
+<li>ATAC fragment files without a <code>.tbi</code> index get the same chromosome checks as indexed ones. <code>tabix</code> is only needed for indexed files.</li>
+<li>With your own thresholds, <code>pseudocount = 0</code> and one marker class missing, <code>pseudocount = 1</code> is used with a warning instead of giving an infinite or undefined ratio.</li>
+<li>Plots: a mixed sample with an <code>"uncalibrated"</code> call is no longer colored as a mismatch. Without thresholds given or in the results, the modality’s defaults are drawn.</li>
 <li>
-<code>checkDependencies("ATAC")</code> also reports <code>samtools</code>, which ATAC BAM and CRAM files need.</li>
+<code>checkDependencies("ATAC")</code> also reports <code>samtools</code> (needed for ATAC BAM and CRAM files).</li>
 <li>
-<code>use_assay</code> can choose the layer of an ATAC <code>.h5ad</code> file, through <code><a href="../reference/predictSex.html">predictSex()</a></code> and <code><a href="../reference/extractATAC.html">extractATAC()</a></code>.</li>
-<li>ArchR projects whose chromosomes are named without <code>chr</code> are now matched to the markers.</li>
+<code>use_assay</code> chooses the layer of an ATAC <code>.h5ad</code> file, in <code><a href="../reference/predictSex.html">predictSex()</a></code> and <code><a href="../reference/extractATAC.html">extractATAC()</a></code>.</li>
+<li>ArchR projects with chromosomes named without <code>chr</code> now match the markers.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="documentation-0-4-3">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-4-3"></a></h3>
-<ul><li>New figure of the inputs <code><a href="../reference/predictSex.html">predictSex()</a></code> accepts, in the tutorial. The tools list in the tutorial matches the README.</li>
-<li>The marker file <code>README.md</code> (in <code>system.file("extdata", "markers", package = "seq2sex")</code>) is now a short reference: file formats, the markers shipped for each species, how they were chosen, and known limits.</li>
+<ul><li>Tutorial: new figure of the inputs <code><a href="../reference/predictSex.html">predictSex()</a></code> accepts. The tools list matches the README.</li>
+<li>The marker <code>README.md</code> (<code>system.file("extdata", "markers", package = "seq2sex")</code>) is now a short reference.</li>
 <li>
-<code>reported_sex</code>: the values read as a mixed-sex sample are listed (including <code>"ambiguous"</code>).</li>
-<li>The example datasets give the reported sex as <code>"M"</code> / <code>"F"</code>.</li>
+<code>reported_sex</code> lists the values read as a mixed-sex sample (including <code>"ambiguous"</code>).</li>
+<li>Example datasets give reported sex as <code>"M"</code> / <code>"F"</code>.</li>
 <li>
-<code><a href="../reference/extractATAC.html">extractATAC()</a></code> has an example; several help pages were corrected (default plot thresholds, <code><a href="../reference/extractRNABam.html">extractRNABam()</a></code> output columns, <code>use_assay</code> defaults).</li>
+<code><a href="../reference/extractATAC.html">extractATAC()</a></code> has an example. Several help pages were corrected.</li>
+<li>Help pages, the tutorial and the marker <code>README.md</code> are shorter and plainer.</li>
 </ul></div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.4.2" id="seq2sex-042">seq2sex 0.4.2<a class="anchor" aria-label="anchor" href="#seq2sex-042"></a></h2>
-<div class="section level3">
-<h3 id="rna-no-male-call-from-a-small-y-signal-when-the-female-markers-read-zero-0-4-2">RNA: no male call from a small Y signal when the female markers read zero<a class="anchor" aria-label="anchor" href="#rna-no-male-call-from-a-small-y-signal-when-the-female-markers-read-zero-0-4-2"></a></h3>
-<ul><li>With both marker classes in the data, a sample whose female marker genes are measured but read zero has <code>ratio = male_signal + 1</code>, so the default male threshold (ratio above 2) called it male from just over 1 CPM of male signal. Female samples can read a few CPM on the Y genes from their X-chromosome copies, so such a sample is now called male only when its male signal is above 10 CPM, the same cutoff as for data without female markers; below that it is <code>"ambiguous"</code> (or <code>"insufficient_evidence"</code> when it has too few marker reads). This applies to RNA with the built-in markers on raw counts, with default or auto-detected thresholds; thresholds you set yourself are unchanged. <code>parameters$threshold_note</code> says how many samples it changed.</li>
+<ul><li>RNA: a sample whose female markers are measured but read zero is called male only above 10 CPM male signal, otherwise <code>"ambiguous"</code>. Applies to built-in markers on raw counts with default or auto-detected thresholds. <code>parameters$threshold_note</code> says how many samples changed.</li>
+<li>RNA without female markers (<code>markers_used = "male_only"</code>): the default male cutoff is now 10 CPM (was 5). Samples between 5 and 10 CPM are now <code>"ambiguous"</code>.</li>
+<li>
+<code>Gm26992</code> is no longer a mouse female RNA marker. Mouse data without <code>Xist</code> or <code>Tsix</code> is called from the Y genes alone.</li>
+<li>The WGS example BAM files now run with the default settings.</li>
 </ul></div>
-<div class="section level3">
-<h3 id="larger-wgs-example-files-0-4-2">Larger WGS example files<a class="anchor" aria-label="anchor" href="#larger-wgs-example-files-0-4-2"></a></h3>
-<ul><li>The WGS example BAM files (<code>inst/extdata/sample_data/WGS</code>) now hold a little over 500 reads on chrX and chrY each, so the WGS examples and the tutorial run with the default settings.</li>
-</ul></div>
-<div class="section level3">
-<h3 id="rna-without-female-markers-male-cutoff-raised-from-to-cpm-0-4-2">RNA without female markers: male cutoff raised from 5 to 10 CPM<a class="anchor" aria-label="anchor" href="#rna-without-female-markers-male-cutoff-raised-from-to-cpm-0-4-2"></a></h3>
-<ul><li>When the data have no female marker genes (<code>markers_used = "male_only"</code>) and the default cutoffs apply, a sample is now called male when its male signal is above 10 CPM (was 5). Female samples can read a few CPM on the Y genes from their X-chromosome copies. On public datasets, male calls between 5 and 10 CPM disagreed with the reported sex in 14 of 24 samples, while calls between 10 and 15 CPM all agreed. These samples are now <code>"ambiguous"</code>. The female cutoff (1 CPM or below) is unchanged. A female call without female markers still needs enough depth to have shown male signal, now measured at 10 CPM.</li>
-</ul></div>
-<div class="section level3">
-<h3 id="mouse-marker-gm26992-dropped-0-4-2">Mouse marker Gm26992 dropped<a class="anchor" aria-label="anchor" href="#mouse-marker-gm26992-dropped-0-4-2"></a></h3>
-<ul><li>
-<code>Gm26992</code> is no longer a mouse female RNA marker. In mouse data without an <code>Xist</code> row (common in some public count matrices) it was the only female marker and is often near zero in females, so female samples could be called male from low Y signal. On 113 public mouse datasets, removing it cut wrong calls from 58 to 34 and lost no right ones. Mouse data without <code>Xist</code> or <code>Tsix</code> is now called from the Y genes alone. Details in the markers README (<code>system.file("extdata/markers/README.md", package = "seq2sex")</code>).</li>
-</ul></div>
-</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.4.1" id="seq2sex-041">seq2sex 0.4.1<a class="anchor" aria-label="anchor" href="#seq2sex-041"></a></h2>
-<div class="section level3">
-<h3 id="replicate-is-now-sample-0-4-1">“Replicate” is now “sample”<a class="anchor" aria-label="anchor" href="#replicate-is-now-sample-0-4-1"></a></h3>
-<ul><li>The unit that gets a sex call (a donor, a library, or any other group of cells or reads) is now called a sample everywhere: in arguments, results, messages, plots and documentation. Code written for 0.4.0 needs these changes:
+<ul><li>“Replicate” is now “sample” everywhere (arguments, results, messages, plots, documentation). Code written for 0.4.0 needs these changes:
 <ul><li>
 <code>replicate_labels</code> is now <code>sample_labels</code> (<code><a href="../reference/predictSex.html">predictSex()</a></code> and every <code>extract*()</code> function).</li>
 <li>
 <code>min_marker_reads_per_replicate</code> is now <code>min_marker_reads_per_sample</code>.</li>
-<li>The <code>replicate</code> column of the results is now <code>sample</code>.</li>
+<li>The <code>replicate</code> results column is now <code>sample</code>.</li>
+<li>Example data: <code>sample_data$sample</code>, and a <code>sample</code> column in the ATAC and WGS example metadata.</li>
 </ul></li>
-<li>The example data use the same name: <code>sample_data$sample</code>, and a <code>sample</code> column in the ATAC and WGS example metadata files.</li>
+<li>RNA default male threshold raised from 1 to 2 (built-in markers, default thresholds). Samples with a ratio between 1 and 2 are now <code>"ambiguous"</code>. The female threshold (0.1), auto-detected and manual thresholds are unchanged. <code><a href="../reference/classifySex.html">classifySex()</a></code> uses the same defaults.</li>
 </ul></div>
-<div class="section level3">
-<h3 id="rna-default-male-threshold-raised-from-to-0-4-1">RNA default male threshold raised from 1 to 2<a class="anchor" aria-label="anchor" href="#rna-default-male-threshold-raised-from-to-0-4-1"></a></h3>
-<ul><li>With the default thresholds for the built-in RNA markers, a sample is now called male when its ratio is above 2 (was 1). Samples with little signal of either sex, such as female samples with low XIST, can reach a ratio just above 1. On public datasets, most male calls with a ratio between 1 and 2 disagreed with the reported sex, while calls above 2 rarely did. These samples are now <code>"ambiguous"</code>. Female calls (ratio 0.1 or below), thresholds detected from the data and thresholds you set yourself are unchanged.</li>
-<li>
-<code><a href="../reference/classifySex.html">classifySex()</a></code> uses the same defaults (2 and 0.1).</li>
-</ul></div>
-</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.4.0" id="seq2sex-040">seq2sex 0.4.0<a class="anchor" aria-label="anchor" href="#seq2sex-040"></a></h2>
-<p>In 0.4.1, “replicate” was renamed “sample” in arguments, results and documentation (for example, <code>min_marker_reads_per_replicate</code> is now <code>min_marker_reads_per_sample</code>); the entries below use the 0.4.0 names.</p>
-<p>A clean-up release: a simpler way of choosing the thresholds, a flag for replicates with both sexes’ signal, many fixes, clearer messages and faster ATAC summaries. Some results can change; these are listed first.</p>
+<p>The entries below use the 0.4.0 names (“replicate”). See 0.4.1 for the renames.</p>
 <div class="section level3">
-<h3 id="one-minimum-for-the-evidence-behind-a-call-0-4-0">One minimum for the evidence behind a call<a class="anchor" aria-label="anchor" href="#one-minimum-for-the-evidence-behind-a-call-0-4-0"></a></h3>
-<ul><li>A replicate is now called only with enough reads in the sex markers, male and female together: <code>min_marker_reads_per_replicate</code> in <code><a href="../reference/predictSex.html">predictSex()</a></code> and every <code>extract*()</code> function. Defaults: ATAC 50 fragments (as before), RNA 20 counts, WGS 500 reads on chrX and chrY. Each replicate’s count is in a new <code>marker_reads</code> column (for ATAC this replaces <code>total_signal</code>). The defaults were measured on public datasets: below them, chance alone makes many calls ambiguous.</li>
+<h3 id="minimum-evidence-for-a-call-0-4-0">Minimum evidence for a call<a class="anchor" aria-label="anchor" href="#minimum-evidence-for-a-call-0-4-0"></a></h3>
+<ul><li>New <code>min_marker_reads_per_replicate</code> in <code><a href="../reference/predictSex.html">predictSex()</a></code> and every <code>extract*()</code> function: the male plus female marker reads a replicate needs to be called. Defaults: ATAC 50 fragments (as before), RNA 20 counts, WGS 500 reads on chrX and chrY. Each replicate’s count is in a new <code>marker_reads</code> column (for ATAC it replaces <code>total_signal</code>).</li>
 <li>It replaces <code>min_total_signal</code>, <code>min_markers_in_replicate</code>, <code>min_cells</code>, <code>min_female_markers_in_dataset</code>, <code>min_male_markers_in_dataset</code> and <code>min_mapq</code>:
-<ul><li>RNA no longer needs 10 cells per replicate. Marker reads measure the evidence more directly than cells: the new rule leaves out shallow pseudobulks of many cells and calls deep ones of few cells, with slightly more right and fewer wrong calls on public datasets. <code>n_cells</code> is still reported.</li>
-<li>Reads with mapping quality below 10 are still not counted; this is no longer a setting.</li>
-<li>An RNA marker class now counts as present with one of its genes. Before, a dataset with fewer than 2 male marker genes stopped (unless the female markers were absent). Now it is called, with a warning when the male signal rests on a single gene.</li>
-<li>WGS replicates with fewer than 500 reads on chrX and chrY are now <code>insufficient_evidence</code> (before: only those with no chrX reads).</li>
+<ul><li>RNA no longer needs 10 cells per replicate. <code>n_cells</code> is still reported.</li>
+<li>Reads with mapping quality below 10 are still not counted. This is no longer a setting.</li>
+<li>An RNA marker class counts as present with one gene. A dataset with fewer than 2 male marker genes is now called (with a warning when the male signal rests on one gene) instead of stopping.</li>
+<li>WGS replicates with fewer than 500 reads on chrX and chrY are now <code>insufficient_evidence</code> (before, only those with no chrX reads).</li>
 </ul></li>
-<li>
-<code>min_marker_reads_per_replicate</code> is not applied to normalized data, to ATAC peak matrices without chrY (which still need 50,000 counts on the reference chromosome) or to RNA with a single marker class (which still needs 10 expected reads).</li>
+<li>Not applied to normalized data, to ATAC peak matrices without chrY (which need 50,000 counts on the reference chromosome) or to RNA with one marker class (which needs 10 expected reads).</li>
 </ul></div>
 <div class="section level3">
 <h3 id="simpler-arguments-0-4-0">Simpler arguments<a class="anchor" aria-label="anchor" href="#simpler-arguments-0-4-0"></a></h3>
-<ul><li>Everything about a call is now named per replicate (the unit a call is made for: a sample, library or donor), in messages and documentation as well as in <code>min_marker_reads_per_replicate</code>.</li>
+<ul><li>
+<code>counts_type</code> takes <code>"raw"</code> or <code>"normalized"</code>. <code>"raw_fractional"</code> is now <code>"raw"</code>. <code>"linear_normalized"</code> and <code>"log_normalized"</code> are now <code>"normalized"</code> (log values must still be transformed back first).</li>
 <li>
-<code>counts_type</code> now takes <code>"raw"</code> or <code>"normalized"</code>. <code>"raw_fractional"</code> is now <code>"raw"</code> (non-integer counts were already treated as raw counts), and <code>"linear_normalized"</code> and <code>"log_normalized"</code> are now <code>"normalized"</code> (they were already treated alike; log values must still be transformed back first).</li>
-<li>
-<code>n_cells_per_replicate</code> is removed. A matrix that already has one column per replicate is given with <code>replicate_labels = colnames(&lt;matrix&gt;)</code>. When every replicate is a single column, <code>n_cells</code> is <code>NA</code>, with a message.</li>
+<code>n_cells_per_replicate</code> is removed. For a matrix with one column per replicate, use <code>replicate_labels = colnames(&lt;matrix&gt;)</code>. <code>n_cells</code> is then <code>NA</code>, with a message.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="thresholds-0-4-0">Thresholds<a class="anchor" aria-label="anchor" href="#thresholds-0-4-0"></a></h3>
-<ul><li>One rule replaces the earlier steps. <code>parameters$threshold_method</code> is now one of:
+<ul><li>
+<code>parameters$threshold_method</code> is now one of:
 <ul><li>
 <code>"manual"</code>: set by the user.</li>
 <li>
-<code>"auto_detected"</code>: the replicates split into a clear male and a clear female group (at least 2 replicates in each, at least 70% as far apart as males and females usually are, one group on each side of the defaults). The thresholds sit in the middle of the gap between the two groups, and the middle 30% of the gap is ambiguous.</li>
+<code>"auto_detected"</code>: the replicates split into clear male and female groups (at least 2 each). Thresholds come from the group medians, and the middle 30% between them is ambiguous.</li>
 <li>
-<code>"default"</code>: the built-in thresholds, for the built-in markers on raw counts (unchanged values).</li>
+<code>"default"</code>: the built-in thresholds, for the built-in markers on raw counts.</li>
 <li>
-<code>"uncalibrated"</code>: neither applies (normalized data or user-supplied markers that do not split). No M/F calls.</li>
+<code>"uncalibrated"</code>: neither applies (normalized data, or own markers that do not split). No M/F calls.</li>
 </ul></li>
-<li>The reported sex no longer sets thresholds; it only checks the calls. The fit to the reported sex and the naming of a single group by the reported sex are removed.</li>
-<li>With user-supplied markers, a run that does not split into two groups is now <code>"uncalibrated"</code> instead of using the default thresholds (which were set for the built-in markers).</li>
-<li>The old names map as follows: <code>two_groups</code> and <code>chrX_only_two_groups</code> are now <code>"auto_detected"</code>; <code>single_class_default</code> and <code>chrX_only_default</code> are now <code>"default"</code>; <code>reported_sex_calibration</code> and <code>one_group_reported</code> are gone.</li>
-<li>New <code>parameters$markers_used</code>: what the call rests on, <code>"both"</code>, <code>"male_only"</code> or <code>"female_only"</code> (one RNA marker class absent, or an ATAC peak matrix without chrY).</li>
+<li>Old names: <code>two_groups</code> and <code>chrX_only_two_groups</code> are now <code>"auto_detected"</code>. <code>single_class_default</code> and <code>chrX_only_default</code> are now <code>"default"</code>. <code>reported_sex_calibration</code> and <code>one_group_reported</code> are removed.</li>
+<li>Reported sex no longer sets thresholds. It only checks the calls.</li>
+<li>With your own markers, a run that does not split into two groups is now <code>"uncalibrated"</code> instead of using the default thresholds.</li>
+<li>New <code>parameters$markers_used</code>: <code>"both"</code>, <code>"male_only"</code> or <code>"female_only"</code> (one RNA marker class absent, or an ATAC peak matrix without chrY).</li>
 <li>
-<code>parameters$threshold_note</code> now always describes the thresholds in full: what the call rests on, how they were chosen (for the defaults, why the data did not set them) and the cutoffs on the scale of the call.</li>
-<li>Thresholds set from the data now sit in the middle of the gap between the groups, not at each group’s edge. In tests on datasets with a reported sex, thresholds at the group edges made more wrong calls. Groups need 2 replicates each instead of 6 replicates in all.</li>
+<code>parameters$threshold_note</code> always describes the thresholds.</li>
 <li>A warning when most replicates are ambiguous with the default thresholds.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="replicates-with-both-sexes-signal-0-4-0">Replicates with both sexes’ signal<a class="anchor" aria-label="anchor" href="#replicates-with-both-sexes-signal-0-4-0"></a></h3>
-<ul><li>New results column <code>mixed_signal</code>: <code>TRUE</code> when a replicate carries both male and female marker signal, each at least a share of its usual level in males and in females (RNA 10%, ATAC 25%). This happens with replicates pooled from more than one donor, ambient RNA or DNA from other replicates, tumors, and sex-chromosome variants such as XXY. A warning names the flagged replicates; the call is not changed. Given for human and mouse RNA and human ATAC (with <code>autosomal_reference_counts</code>) with the built-in markers on raw counts.</li>
+<ul><li>New results column <code>mixed_signal</code>: <code>TRUE</code> when a replicate has substantial male and female marker signal (for example pooled donors or XXY). A warning names them. The call is not changed. Given for human and mouse RNA and human ATAC, built-in markers on raw counts.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="changes-that-can-alter-results-0-4-0">Changes that can alter results<a class="anchor" aria-label="anchor" href="#changes-that-can-alter-results-0-4-0"></a></h3>
-<ul><li>BAM input for ATAC: fragments are now counted once per properly paired read pair (by insert), so counts from BAM files are higher than before. Calls are unaffected for replicates with enough evidence.</li>
-<li>RNA from BAM files (<code><a href="../reference/extractRNABam.html">extractRNABam()</a></code>): the total used for CPM now counts reads with the same filters as the marker genes, so CPM values change slightly.</li>
-<li>ATAC region overlaps are now strict (a fragment or tile that only touches a marker region’s end no longer counts). Tile matrices: ArchR tiles end at start + tile size. Only the mouse mm39 Firre regions change for 500 bp tiles (6 tiles become 4).</li>
-<li>ATAC matrix files read with <code>cell_metadata</code> now take the barcode, replicate and reported sex columns from that table, and cells that are not in it are left out.</li>
-<li>An ATAC SummarizedExperiment with a <code>Sample</code> column (e.g. from <code>ArchR::getMatrixFromProject()</code>) is now pseudobulked to one replicate per <code>Sample</code> by default.</li>
-<li>Replicate names from file paths: generic file names (for example <code>possorted_genome_bam.bam</code>, <code>Aligned.sortedByCoord.out.bam</code>) now take the folder name, and common endings (<code>.sorted</code>, <code>.dedup</code>, <code>.h5ad</code>, <code>.sam</code>, <code>.bed</code>, …) are removed. Names are worked out before any file is read, and duplicate names stop the run.</li>
-<li>Replicates whose cells carry more than one reported sex now get reported sex <code>"mixed"</code> (with a warning) instead of the first value. Replicates reported <code>"mixed"</code> are not used to set thresholds.</li>
-<li>RNA count files and bulk SummarizedExperiments now give <code>n_cells</code> as <code>NA</code> (they have no cells to count).</li>
-<li>Replicates with a ratio of 0 (no male signal with pseudocount 0, as in some WGS females) were left out when setting thresholds from the data; they are now kept, placed below the smallest ratio in the data.</li>
+<ul><li>ATAC BAM input: fragments are counted once per properly paired read pair, so counts are higher than before.</li>
+<li>
+<code><a href="../reference/extractRNABam.html">extractRNABam()</a></code>: the CPM total uses the same read filters as the marker genes, so CPM values change slightly.</li>
+<li>ATAC region overlaps are strict (touching a region’s end no longer counts).</li>
+<li>ATAC matrix files with <code>cell_metadata</code> take the barcode, replicate and reported sex columns from that table. Cells not in it are left out.</li>
+<li>An ATAC SummarizedExperiment with a <code>Sample</code> column (for example from <code>ArchR::getMatrixFromProject()</code>) is pseudobulked by <code>Sample</code> by default.</li>
+<li>Replicate names from file paths: generic file names (for example <code>possorted_genome_bam.bam</code>) take the folder name, and common endings (<code>.sorted</code>, <code>.dedup</code>, <code>.h5ad</code>, …) are removed. Duplicate names stop the run before any file is read.</li>
+<li>Replicates whose cells have more than one reported sex get reported sex <code>"mixed"</code> (with a warning) instead of the first value. They are not used to set thresholds.</li>
+<li>RNA count files and bulk SummarizedExperiments give <code>n_cells</code> as <code>NA</code>.</li>
+<li>Replicates with a ratio of 0 are now kept when setting thresholds from the data (placed below the smallest ratio).</li>
 </ul></div>
 <div class="section level3">
 <h3 id="new-output-0-4-0">New output<a class="anchor" aria-label="anchor" href="#new-output-0-4-0"></a></h3>
 <ul><li>
-<code><a href="../reference/predictSex.html">predictSex()</a></code> returns a <code>time</code> table with the seconds each step took: <code>total</code>, <code>step1_setup</code>, <code>step2_extraction</code> (reading the data, pseudobulking or counting) and <code>step3_classification</code>. With <code>verbose = TRUE</code> the progress messages are numbered by step and end with the total time.</li>
-<li>ATAC results (fragment files, BAM files, peak or tile matrices, and Signac, ArchR, MarchR and BPCells objects) have a new column <code>autosomal_reference_counts</code>: the fragments (or counts) on a whole small autosome (human chr21, mouse chr19) from the same cells. It measures sequencing depth, so that marker counts can be compared between replicates. It is given for the built-in human and mouse markers, and is <code>NA</code> when the file has no such chromosome. Calls are unchanged.</li>
+<code><a href="../reference/predictSex.html">predictSex()</a></code> returns a <code>time</code> table with seconds per step.</li>
+<li>ATAC results have a new column <code>autosomal_reference_counts</code>: fragments (or counts) on a whole small autosome (human chr21, mouse chr19) from the same cells, a measure of depth. Given for the built-in human and mouse markers, <code>NA</code> when the chromosome is absent. Calls are unchanged.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="new-checks-and-messages-0-4-0">New checks and messages<a class="anchor" aria-label="anchor" href="#new-checks-and-messages-0-4-0"></a></h3>
-<ul><li>Files whose chromosomes are named differently (<code>chrX</code> / <code>X</code>, <code>chrY</code> / <code>Y</code>) now work for ATAC fragment files and WGS BAMs; the run stops if none of the marker chromosomes are found.</li>
-<li>ATAC fragment files: the run stops if no cell barcode matches the file, and warns if fewer than 10% of fragments belong to the given barcodes.</li>
-<li>A batch that mixes files with and without one sex’s markers (for example ATAC peak matrices with and without chrY) now stops and asks for separate runs, instead of mixing two kinds of evidence.</li>
-<li>A SingleCellExperiment or SummarizedExperiment without a <code>counts</code> assay now stops with a clear message.</li>
+<ul><li>ATAC fragment files and WGS BAMs work with either chromosome naming (<code>chrX</code> / <code>X</code>). The run stops if no marker chromosome is found.</li>
+<li>ATAC fragment files: the run stops if no cell barcode matches, and warns if fewer than 10% of fragments belong to the given barcodes.</li>
+<li>A batch mixing files with and without one sex’s markers (for example peak matrices with and without chrY) stops and asks for separate runs.</li>
+<li>A SingleCellExperiment or SummarizedExperiment without a <code>counts</code> assay stops with a clear message.</li>
 <li>Manual <code>male_threshold</code> / <code>female_threshold</code> are checked before any data is read.</li>
-<li>The pseudocount and <code>min_marker_reads_per_replicate</code> actually used are recorded in <code>parameters</code>.</li>
+<li>
+<code>parameters</code> records the pseudocount and <code>min_marker_reads_per_replicate</code> used.</li>
 <li>A warning when <code>use_layer</code> is given for input that is not a Seurat object.</li>
-<li>Cells (columns) with a missing (<code>NA</code>) replicate label are left out, with a message.</li>
+<li>Cells with an <code>NA</code> replicate label are left out, with a message.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="plots-0-4-0">Plots<a class="anchor" aria-label="anchor" href="#plots-0-4-0"></a></h3>
 <ul><li>
-<code><a href="../reference/plotMarkerGenes.html">plotMarkerGenes()</a></code> takes the <code><a href="../reference/predictSex.html">predictSex()</a></code> result (<code>results =</code>), so the predicted and reported sex no longer have to be passed by hand. The default is now a dot plot: one panel per gene (female markers first, up to 5 per row), each with its own CPM axis, points split by reported sex and colored by predicted sex, and mismatches labeled. With the <code>ggh4x</code> package, each gene’s header is colored by its class (pink female, blue male). It works without <code>ggbeeswarm</code>, <code>ggrepel</code> and <code>ggh4x</code> (points jittered, no labels, plain headers). Markers missing from the data are named in the caption. The CPM axis is log10(CPM + 1). <code>log_transform</code> is renamed <code>log_scale</code>. An unnamed <code>predicted_sex</code> or <code>reported_sex</code> must have one value per replicate.</li>
+<code><a href="../reference/plotMarkerGenes.html">plotMarkerGenes()</a></code> takes the <code><a href="../reference/predictSex.html">predictSex()</a></code> result (<code>results =</code>) and is a dot plot by default, one panel per gene on log10(CPM + 1). <code>ggbeeswarm</code>, <code>ggrepel</code> and <code>ggh4x</code> are optional. <code>log_transform</code> is renamed <code>log_scale</code>.</li>
 <li>
-<code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code> is now by default a dot plot: one point per replicate along log10(ratio), one row per reported sex, colored by predicted sex, with mismatches labeled. <code>plot_type = "histogram"</code> keeps the histogram for many replicates. Both shade the female, ambiguous and male zones; the subtitle lists mismatches only (the thresholds are in <code>parameters$threshold_note</code>). Without a reported sex, the replicates sit in one row labeled “Unknown”.</li>
+<code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code> is a dot plot by default, one row per reported sex. <code>plot_type = "histogram"</code> gives a histogram.</li>
 <li>
-<code><a href="../reference/plotSexSignal.html">plotSexSignal()</a></code> plots log10(signal + pseudocount) on both axes in a square window, centered so that the thresholds sit symmetrically about the diagonal; shades the male, ambiguous and female zones between the threshold lines; and labels mismatches on the plot. Like <code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code>, its subtitle lists mismatches only.</li>
-<li>Replicates that cannot be shown on a log scale are left out of the plot data (and listed in the subtitle).</li>
-<li>The plot legend has no border, and facet strips have a light gray background.</li>
+<code><a href="../reference/plotSexSignal.html">plotSexSignal()</a></code> uses log10 axes in a square window. Both plots shade the call zones and label mismatches.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="fixes-0-4-0">Fixes<a class="anchor" aria-label="anchor" href="#fixes-0-4-0"></a></h3>
-<ul><li>Manual <code>male_threshold</code> / <code>female_threshold</code> with a single marker class now keep the depth check for calls that rest on the absence of one class’s signal (before, shallow replicates could be called). Replicates with and without a marker class now stop with manual thresholds too, as they already did with automatic ones.</li>
-<li>A missing (<code>NA</code>) <code>evidence_ok</code> value now gives <code>insufficient_evidence</code> instead of an error (<code><a href="../reference/predictSex.html">predictSex()</a></code>) or a call (<code><a href="../reference/classifySex.html">classifySex()</a></code>). <code><a href="../reference/classifySex.html">classifySex()</a></code> refuses negative signal values.</li>
+<ul><li>Manual thresholds with one marker class keep the depth check for calls that rest on one class’s absence. Replicates with and without a marker class stop with manual thresholds too.</li>
+<li>An <code>NA</code> <code>evidence_ok</code> gives <code>insufficient_evidence</code> instead of an error (<code><a href="../reference/predictSex.html">predictSex()</a></code>) or a call (<code><a href="../reference/classifySex.html">classifySex()</a></code>). <code><a href="../reference/classifySex.html">classifySex()</a></code> refuses negative signal values.</li>
 <li>
-<code>counts_type = "normalized"</code> is now kept for RNA count files (it was set to <code>"raw"</code>), and is ignored with a warning for all ATAC, WGS and BAM input (ATAC matrices must hold raw counts).</li>
+<code>counts_type = "normalized"</code> is kept for RNA count files (it was set to <code>"raw"</code>) and is ignored with a warning for ATAC, WGS and BAM input.</li>
 <li>
-<code>verbose = FALSE</code> now also hides information messages (warnings are still given). <code>n_cores</code> is checked.</li>
-<li>ATAC fragment files with an index but no chrY now give a warning instead of calling from chrX silently.</li>
+<code>verbose = FALSE</code> also hides information messages (warnings remain). <code>n_cores</code> is checked.</li>
+<li>Indexed ATAC fragment files without chrY give a warning instead of calling from chrX silently.</li>
 <li>
-<code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code> and <code><a href="../reference/plotSexSignal.html">plotSexSignal()</a></code> draw no threshold lines for <code>"uncalibrated"</code> results, and say so in the subtitle, instead of giving a ggplot2 warning.</li>
-<li>Errors in one file of a parallel batch now give an error row for that file instead of stopping the batch. Error rows keep their reported sex.</li>
+<code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code> and <code><a href="../reference/plotSexSignal.html">plotSexSignal()</a></code> draw no threshold lines for <code>"uncalibrated"</code> results and say so in the subtitle.</li>
+<li>An error in one file of a parallel batch gives an error row (keeping its reported sex) instead of stopping the batch.</li>
 <li>
-<code>reported_sex</code> given as a named vector in batch mode is matched by replicate name.</li>
+<code>reported_sex</code> as a named vector in batch mode is matched by replicate name.</li>
 <li>
-<code>replicate_labels</code> only renames the replicate when the input gives a single replicate.</li>
+<code>replicate_labels</code> only renames the replicate when the input has a single replicate.</li>
 <li>Batches of ATAC peak matrices without chrY are no longer stopped by files that failed to read.</li>
-<li>Normalized counts are no longer used for fragment-based ATAC objects (raw counts are always used).</li>
-<li>User-supplied ATAC marker regions may now share a chromosome with the other sex’s markers; only overlapping regions are refused.</li>
-<li>Split Seurat v5 layers (<code>counts.1</code>, <code>counts.2</code>, …) are joined for RNA and ATAC.</li>
-<li>Signac objects without a cell list now use the object’s cell names.</li>
-<li>Multiome files: the ATAC reader checks that peaks are present before reading.</li>
-<li>CRAM files are decoded correctly when counting reads.</li>
-<li>Count tables: the gene ID column is found even when it is not the first column.</li>
+<li>Fragment-based ATAC objects always use raw counts.</li>
+<li>Your own ATAC marker regions may share a chromosome with the other sex’s markers. Only overlapping regions are refused.</li>
+<li>Split Seurat v5 layers are joined. CRAM files are decoded correctly. Count tables find a gene ID column that is not first.</li>
 <li>
 <code><a href="../reference/plotMarkerGenes.html">plotMarkerGenes()</a></code> and <code><a href="../reference/getMarkerCPM.html">getMarkerCPM()</a></code> pseudobulk exactly as <code><a href="../reference/extractRNA.html">extractRNA()</a></code> does.</li>
-<li>Plots on the linear scale draw the threshold lines at the right place.</li>
+<li>Smaller fixes for Signac objects, Multiome files and linear-scale plots.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="speed-0-4-0">Speed<a class="anchor" aria-label="anchor" href="#speed-0-4-0"></a></h3>
-<ul><li>ATAC summaries per replicate are much faster for many replicates (for example 5,000 replicates: 8 s to under 0.1 s), and ATAC metadata tables read only the columns that are needed.</li>
-<li>Fragment files are read in one pipeline per file.</li>
+<ul><li>ATAC summaries are much faster for many replicates.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="documentation-0-4-0">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-4-0"></a></h3>
-<ul><li><p>New example RNA data (<code>sample_data</code>): 12 donors (6 female, 6 male), 50 nuclei each, from human dorsal striatum (Phan et al. 2024, Nat Commun). It keeps the 10 marker genes and one <code>other-genes</code> feature holding the rest of each cell’s counts, so CPM values match the full data (the previous example kept only the marker genes, which inflated CPM). The script that made it is in <code>data-raw/</code>.</p></li>
-<li><p>Examples for the main functions, a dependencies section in the vignette, and links to the issue tracker.</p></li>
+<ul><li>New example RNA data (<code>sample_data</code>): 12 donors, 50 nuclei each, from human dorsal striatum (Phan et al. 2024, Nat Commun), with an <code>other-genes</code> feature so CPM values match the full data.</li>
+<li>Examples for the main functions, a dependencies section in the vignette, and links to the issue tracker.</li>
 </ul></div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.4" id="seq2sex-034">seq2sex 0.3.4<a class="anchor" aria-label="anchor" href="#seq2sex-034"></a></h2>
-<ul><li>New <code><a href="../reference/predictSex.html">predictSex()</a></code> argument <code>donor_labels</code>: the donor of each replicate. When some donors have more than one replicate (several samples, libraries or tissues), the output gets a <code>donors</code> table showing whether each donor’s calls agree, and a warning names any donor with replicates called both <code>"M"</code> and <code>"F"</code> (often a mislabeled sample, or a sample that mixes cells of several donors). Each replicate is still called on its own; the results get a <code>donor</code> column.</li>
+<ul><li>New <code><a href="../reference/predictSex.html">predictSex()</a></code> argument <code>donor_labels</code>: the donor of each replicate. Results get a <code>donor</code> column and a <code>donors</code> table showing whether each donor’s calls agree. A warning names donors with replicates called both <code>"M"</code> and <code>"F"</code>. Each replicate is still called on its own.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.3" id="seq2sex-033">seq2sex 0.3.3<a class="anchor" aria-label="anchor" href="#seq2sex-033"></a></h2>
-<ul><li>Dense matrix tables (<code>.tsv</code>, <code>.csv</code>, gzipped or not; one feature per row, one column per cell) are read much faster and with far less memory. Only the feature name of each row is decoded; the counts are read only for the rows that are used. Large single-cell tables that previously ran out of memory can now be read, and results are unchanged.</li>
+<ul><li>Dense matrix tables (<code>.tsv</code>, <code>.csv</code>, gzipped or not) are read much faster and with far less memory. Results are unchanged.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.2" id="seq2sex-032">seq2sex 0.3.2<a class="anchor" aria-label="anchor" href="#seq2sex-032"></a></h2>
-<ul><li>Mouse ATAC markers: two regions of the Firre lncRNA locus (open on the inactive X, like human FIRRE) join the Xist promoter on the female side (<code>mouse_ATAC_mm39.bed</code>, <code>mouse_ATAC_mm10.bed</code>). The female signal is about 15x stronger, so female calls are further from the thresholds and fewer low-depth females are <code>insufficient_evidence</code>. Checked on mouse kidney ATAC (fragment files, 71 donors; a peak matrix, 5 samples): all calls unchanged and right. Samples that mix cells of both sexes now lean female about as much as in human (a sample is called <code>"F"</code> with up to about 13% male cells, <code>"M"</code> from about 43%); with Xist alone almost any male cells made a sample <code>"M"</code>.</li>
-<li>Mouse ATAC peak matrices without chrY features are now also called from chrX alone, against chr19 (see <code><a href="../reference/extractATACMatrix.html">extractATACMatrix()</a></code>), with wider default cutoffs than for human because there is less mouse data to set them on.</li>
+<ul><li>Mouse ATAC markers: two Firre regions join the Xist promoter on the female side (<code>mouse_ATAC_mm39.bed</code>, <code>mouse_ATAC_mm10.bed</code>). Female signal is about 15x stronger, so fewer low-depth females are <code>insufficient_evidence</code>.</li>
+<li>Mouse ATAC peak matrices without chrY are called from chrX alone against chr19 (see <code><a href="../reference/extractATACMatrix.html">extractATACMatrix()</a></code>), with wider default cutoffs than for human.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.1" id="seq2sex-031">seq2sex 0.3.1<a class="anchor" aria-label="anchor" href="#seq2sex-031"></a></h2>
-<ul><li>Human ATAC peak matrices without chrY features (removed by some pipelines) are now called from chrX alone instead of being refused: the counts in the XIST promoter and FIRRE regions, per million counts on chr21. Thresholds are set from the data when the replicates form a clear male and a clear female group, and otherwise use fixed cutoffs with a wide ambiguous zone; replicates with fewer than 50,000 chr21 counts are <code>insufficient_evidence</code>. Checked against reported sex for 524 donors from peak matrices (hg38 and hg19): no wrong calls, 6 ambiguous. Tile matrices without chrY are still refused. See <code><a href="../reference/extractATACMatrix.html">extractATACMatrix()</a></code> and <code>male_threshold</code> in <code><a href="../reference/predictSex.html">predictSex()</a></code>.</li>
+<ul><li>Human ATAC peak matrices without chrY are called from chrX alone instead of being refused: XIST promoter and FIRRE counts per million chr21 counts. Replicates with fewer than 50,000 chr21 counts are <code>insufficient_evidence</code>. Tile matrices without chrY are still refused. See <code><a href="../reference/extractATACMatrix.html">extractATACMatrix()</a></code> and <code>male_threshold</code> in <code><a href="../reference/predictSex.html">predictSex()</a></code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0" id="seq2sex-030">seq2sex 0.3.0<a class="anchor" aria-label="anchor" href="#seq2sex-030"></a></h2>
-<ul><li>More input types, so sex can be checked at more stages of an analysis:
-<ul><li>RNA count files: STAR <code>ReadsPerGene.out.tab</code> (the strand column with the most reads), featureCounts (one sample per column), HTSeq, RSEM <code>genes.results</code>, Salmon <code>quant.sf</code> / <code>quant.genes.sf</code> and kallisto <code>abundance.tsv</code> (GENCODE-style transcript names are summed to genes), and count tables with one column per sample (e.g. nf-core/rnaseq merged gene counts). Give a path, or a vector of paths, to <code><a href="../reference/predictSex.html">predictSex()</a></code> or <code><a href="../reference/extractRNA.html">extractRNA()</a></code>; samples are named after the file or folder.</li>
-<li>Cell Ranger output: a <code>filtered_feature_bc_matrix</code> folder (or the <code>outs</code> folder) or <code>.h5</code> file (needs <code>hdf5r</code>), one sample per path, or split by a per-barcode <code>replicate_labels</code>.</li>
+<ul><li>New input types:
+<ul><li>RNA count files: STAR <code>ReadsPerGene.out.tab</code>, featureCounts, HTSeq, RSEM <code>genes.results</code>, Salmon <code>quant.sf</code> / <code>quant.genes.sf</code>, kallisto <code>abundance.tsv</code>, and count tables with one column per sample. Give a path or vector of paths to <code><a href="../reference/predictSex.html">predictSex()</a></code> or <code><a href="../reference/extractRNA.html">extractRNA()</a></code>. Samples are named after the file or folder.</li>
+<li>Cell Ranger output: a <code>filtered_feature_bc_matrix</code> or <code>outs</code> folder, or <code>.h5</code> file (needs <code>hdf5r</code>).</li>
 <li>
-<code>SummarizedExperiment</code> objects, including DESeq2 <code>DESeqDataSet</code>s: one sample per column by default, and <code>reported_sex</code> can name a <code>colData</code> column.</li>
-<li>Signac objects and ArchR projects (new <code><a href="../reference/extractATACObject.html">extractATACObject()</a></code>): fragments of the object’s cells are read from its fragment files (Signac, with Rsamtools; no <code>bedtools</code>/<code>tabix</code> needed) or Arrow files (ArchR, needs the ArchR package) and pseudobulked by a cell metadata column (default: one replicate per fragment file, or the ArchR <code>Sample</code> column).</li>
-<li>MarchR projects (RNA and ATAC) and BPCells fragments (ATAC): fragments or RNA counts are read dataset by dataset with BPCells and pseudobulked by a cell metadata column (default: one replicate per dataset). Needs the MarchR and BPCells packages.</li>
-<li>ATAC peak or tile count matrices (new <code><a href="../reference/extractATACMatrix.html">extractATACMatrix()</a></code>), for data without fragment files: Cell Ranger ATAC / ARC matrix folders and <code>.h5</code> files, <code>.mtx</code> files, AnnData <code>.h5ad</code> files (e.g. SnapATAC cell x bin matrices), tables with one region per row (e.g. UCSC Cell Browser <code>exprMatrix.tsv.gz</code>), and matrices, <code>SummarizedExperiment</code>s (e.g. from <code>ArchR::getMatrixFromProject()</code>) and Signac objects without fragment files. The counts of the peaks or tiles that overlap each marker region are added up; only those rows are read, so large files are read in one pass. It stops when the matrix has no chrY features (often removed during processing), when the features are not regions (gene activity) and when the values are not whole numbers, and warns when the calls use the default thresholds, which were set on fragment counts.</li>
-<li>Human hg19 ATAC markers (<code>human_ATAC_hg19.bed</code>): the hg38 regions converted to GRCh37.</li>
-<li>RNA counts stored on disk with BPCells (in a Seurat, SingleCellExperiment or plain matrix) are read marker genes only, without loading the whole matrix.</li>
-<li>ATAC BAM/CRAM files: <code><a href="../reference/extractATAC.html">extractATAC()</a></code> and <code>predictSex(modality = "ATAC")</code> count read pairs in the marker regions with <code>samtools</code> (mapping quality 10 or more), one sample per file.</li>
+<code>SummarizedExperiment</code> objects, including DESeq2 <code>DESeqDataSet</code>s. <code>reported_sex</code> can name a <code>colData</code> column.</li>
+<li>Signac objects and ArchR projects (new <code><a href="../reference/extractATACObject.html">extractATACObject()</a></code>), pseudobulked by a cell metadata column.</li>
+<li>MarchR projects (RNA and ATAC) and BPCells fragments (ATAC). Need the MarchR and BPCells packages.</li>
+<li>ATAC peak or tile count matrices (new <code><a href="../reference/extractATACMatrix.html">extractATACMatrix()</a></code>), for data without fragment files.</li>
+<li>Human hg19 ATAC markers (<code>human_ATAC_hg19.bed</code>).</li>
+<li>RNA counts stored on disk with BPCells are read for marker genes only.</li>
+<li>ATAC BAM/CRAM files: <code><a href="../reference/extractATAC.html">extractATAC()</a></code> and <code>predictSex(modality = "ATAC")</code> count read pairs in the marker regions with <code>samtools</code>.</li>
 </ul></li>
-<li>RNA calls from BAM/CRAM files: <code>predictSex(input = &lt;BAM paths&gt;, modality = "RNA", genome_build = ...)</code> and the new <code><a href="../reference/extractRNABam.html">extractRNABam()</a></code> count the reads on each marker gene with <code>samtools</code> (mapping quality 10 or more; no secondary, supplementary or duplicate reads) and give CPM signal in the same form as <code><a href="../reference/extractRNA.html">extractRNA()</a></code>, one sample per file. Gene coordinates ship for human hg38, hg19; mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4; rat rn7, rn6 (<code>getSexMarkers(assay = "RNA", genome_build = ...)</code>). <code>chrX</code>/<code>X</code> chromosome names both work, and a file without chrY is called from the female markers alone. <code>checkDependencies("RNA")</code> checks for <code>samtools</code>.</li>
+<li>RNA from BAM/CRAM files: <code>predictSex(input = &lt;BAM paths&gt;, modality = "RNA", genome_build = ...)</code> and the new <code><a href="../reference/extractRNABam.html">extractRNABam()</a></code> count reads per marker gene with <code>samtools</code>. Gene coordinates ship for hg38, hg19, mm10, mm39, panTro6, rheMac10, calJac4, rn7 and rn6.</li>
 <li>
-<code>reported_sex = "mixed"</code> (also “both”, “M/F”, “male and female”, “pooled mixed”, …) marks a replicate known to hold cells of both sexes, such as a pool of male and female donors. It is never used to calibrate thresholds, the expected call is “ambiguous”, and a confident “M”/“F” call on it is a <code>sex_mismatch</code>. Plots show it as its own group (“mixed” color in <code><a href="../reference/seq2sexPalette.html">seq2sexPalette()</a></code>). Bug fix: before, reported sex was read by its first letter only, so “mixed” counted as “M”.</li>
-<li>Automatic thresholds rebuilt. The default thresholds assume the shipped markers and a typical ratio scale; with other markers or unusual data, calls could shift (a 10x shift in RNA ratios dropped correct calls from 98.5% to 91% in public data with the labels hidden). Now, with 6 or more replicates:
-<ul><li>
-<strong>Two groups</strong> (<code>"two_groups"</code>, replaces <code>"valley"</code>): all replicates, labeled or not, are split into a low and a high group on log10(ratio). When the centers are at least 10x apart and well separated, the thresholds sit at each group’s inner edge, so they follow the data’s scale. Before naming the high group male, RNA checks that the low group has at least 10x more female signal and the high group at least 10x more male signal (so two groups of males, one with little Y signal, are not called M and F); ATAC and WGS check the group centers are within 10x of the defaults. Reported sex naming both groups can confirm groups that fail this check, and never overrides them: disagreeing replicates are mismatches, with a warning above 25%. On public RNA and ATAC data with labels hidden, calls match the defaults at the usual scale (RNA 98.3% vs 98.5%) and stay at 98% with the ratios shifted 10-30x, where the defaults drop to 91% and 71%. Unlike the old valley search, one sex is not split into two groups.</li>
-<li>Otherwise the thresholds are fitted to the reported sex (at least 2 M and 2 F), as before.</li>
+<code>reported_sex = "mixed"</code> (also “both”, “M/F”, …) marks a replicate with cells of both sexes. Its expected call is “ambiguous”, and a confident “M”/“F” call is a <code>sex_mismatch</code>. Plots show it as its own group. Fixed: reported sex was read by its first letter, so “mixed” counted as “M”.</li>
+<li>Automatic thresholds rebuilt. With 6 or more replicates, <code>"two_groups"</code> (replaces <code>"valley"</code>) sets thresholds from two groups in the data, and <code>"one_group_reported"</code> names a single group by the reported sex.</li>
+<li>A warning when the default thresholds are used with your own <code>female_markers</code> / <code>male_markers</code>.</li>
+<li>Normalized RNA input gets calls whenever the replicates form two groups.</li>
+<li>New <code>parameters$threshold_note</code>: why the thresholds were chosen, or <code>NA</code>.</li>
 <li>
-<strong>One group</strong>: named by the defaults when its center is clearly on one side of them; by the reported sex when the center lies between them (<code>"one_group_reported"</code>), or when 2 or more replicates, all reported as one sex, contradict the defaults (with a warning). A group between the defaults with no reported sex warns that most calls will be ambiguous.</li>
-<li>With fewer than 6 replicates: the fit to reported sex or the defaults, as before.</li>
-</ul></li>
-<li>Using the default thresholds with your own <code>female_markers</code> / <code>male_markers</code> gives a warning.</li>
-<li>Normalized RNA input now gets calls whenever the replicates form two groups, not only with reported sex.</li>
-<li>New <code>parameters$threshold_note</code>: why the thresholds were chosen (e.g. one group, too few replicates) or a note on unusual thresholds; <code>NA</code> when nothing needs saying.</li>
-<li>With <code>verbose = TRUE</code>, <code><a href="../reference/predictSex.html">predictSex()</a></code> prints how automatic thresholds were chosen and their values.</li>
-<li>Thresholds set from the data or the reported sex are checked (raw counts only). A threshold more than 10x from its default (100x for two groups), or a male threshold more than 100x the female threshold (not for two groups), gives a warning and a note; the thresholds are kept. A pair that cannot work (male threshold not above the female threshold) is replaced by the defaults, with a warning.</li>
+<code>verbose = TRUE</code> prints how automatic thresholds were chosen and their values.</li>
+<li>Automatic thresholds far from the defaults give a warning. An unusable pair is replaced by the defaults.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.5" id="seq2sex-025">seq2sex 0.2.5<a class="anchor" aria-label="anchor" href="#seq2sex-025"></a></h2>
-<ul><li>ATAC: <code>min_total_signal</code> now defaults to 50 marker fragments (<code><a href="../reference/extractATAC.html">extractATAC()</a></code>, <code><a href="../reference/predictSex.html">predictSex()</a></code>; was 0, off). Replicates under 50 fragments are <code>insufficient_evidence</code>, so “ambiguous” now means conflicting signal at adequate depth rather than too few fragments. With pseudocount 1, one male fragment and no female ones gave ratio 2 and was called “M”, while an “F” needs at least 9 female fragments. Based on the male-region share of 358 labeled donors in 94 public ATAC datasets, sampling alone leaves ~1.3% of females ambiguous at 10 fragments, 0.2% at 20 and 0.1% at
-<ol start="50" style="list-style-type: decimal"><li>At 50, the cutoff turns 4 correct calls (15-47 fragments, 33-184 cells) into <code>insufficient_evidence</code>. RNA is unchanged (0).</li>
-</ol></li>
+<ul><li>ATAC: <code>min_total_signal</code> defaults to 50 marker fragments (was 0). Replicates under 50 fragments are <code>insufficient_evidence</code>, so “ambiguous” means conflicting signal at adequate depth. RNA is unchanged (0).</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.4" id="seq2sex-024">seq2sex 0.2.4<a class="anchor" aria-label="anchor" href="#seq2sex-024"></a></h2>
 <ul><li>
-<code><a href="../reference/extractATAC.html">extractATAC()</a></code> on a fragment file without a tabix index: the file is now streamed through <code>bedtools intersect -u</code> (only fragments touching a marker region are kept) before counting. Before, the whole file went into <code>bedtools coverage</code>, which holds it in memory, so large fragment files (over ~1 GB) could run out of memory. The pooled (per-barcode) path no longer copies the whole file to a temporary file either. Plain-text and gzip files both work.</li>
+<code><a href="../reference/extractATAC.html">extractATAC()</a></code> on a fragment file without a tabix index streams it through <code>bedtools intersect -u</code> first, so large files no longer run out of memory. Plain-text and gzip files both work.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.3" id="seq2sex-023">seq2sex 0.2.3<a class="anchor" aria-label="anchor" href="#seq2sex-023"></a></h2>
-<ul><li>ATAC markers checked on 17 public ATAC datasets (14 human, 3 mouse). See <code>inst/extdata/markers/README.md</code>.</li>
-<li>human (<code>human_ATAC_hg38.bed</code>): the male side is now the promoters (TSS +/- 1 kb) of the 8 human RNA Y markers (ZFY, RPS4Y1, USP9Y, DDX3Y, UTY, NLGN4Y, KDM5D, EIF1AY). Five chrY regions away from any promoter were dropped (0-19 fragments per million reference fragments in males; one had no fragments at all); DDX3Y was already in. Two weak FIRRE regions (FIRRE_12, FIRRE_13) were dropped; the XIST promoter and 12 FIRRE regions stay. Lowest male ratio on the checked data 0.93 -&gt; 4.1 (median 3.4 -&gt; 19), highest female ratio 0.017; no wrong or ambiguous calls.</li>
-<li>mouse (<code>mouse_ATAC_mm39.bed</code>, <code>mouse_ATAC_mm10.bed</code>): Zfy1 and Zfy2 promoters dropped (0.4 and 3.4 fragments per million in males; testis-specific genes). Male side: Kdm5d, Eif2s3y, Uty, Ddx3y promoters.</li>
+<ul><li>Human ATAC markers (<code>human_ATAC_hg38.bed</code>): the male side is now the promoters of the 8 human RNA Y markers. Two weak FIRRE regions were dropped.</li>
+<li>Mouse ATAC markers (<code>mouse_ATAC_mm39.bed</code>, <code>mouse_ATAC_mm10.bed</code>): Zfy1 and Zfy2 promoters dropped. Male side: Kdm5d, Eif2s3y, Uty, Ddx3y promoters.</li>
+<li>See <code>inst/extdata/markers/README.md</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.2" id="seq2sex-022">seq2sex 0.2.2<a class="anchor" aria-label="anchor" href="#seq2sex-022"></a></h2>
-<ul><li>rat: Ddx3y and Uty dropped from <code>rat_RNA.tsv</code> (male markers now Kdm5d and Eif2s3y). Rat data has no Xist, so calls rest on the Y genes alone, and in mouse data Ddx3y and Uty are the Y genes that read a few CPM in females (from their X partners). Details in <code>inst/extdata/markers/README.md</code>.</li>
-<li>macaque: ZFY dropped from <code>macaque_RNA.tsv</code> (1.78 CPM in female-only donors, from ZFX; macaque data has no XIST).</li>
-<li>Bonobo and orangutan removed: no public data with donors of both sexes was found to check their markers on. Bonobo data can use <code>species = "chimp"</code>.</li>
-<li>Every RNA marker file has an <code>aliases</code> column with the markers’ Ensembl gene IDs (macaque: both <em>M. mulatta</em> and <em>M. fascicularis</em>). Macaque XIST is matched as ENSMMUG00000049951 (the unnamed Ensembl lncRNA inside NCBI’s XIST locus), so macaque data annotated with Ensembl IDs can have a female marker.</li>
-<li>An Ensembl ID alias also matches a versioned feature name (<code>ENSG00000229807</code> matches <code>ENSG00000229807.13</code>).</li>
+<ul><li>Rat: Ddx3y and Uty dropped from <code>rat_RNA.tsv</code> (male markers now Kdm5d and Eif2s3y).</li>
+<li>Macaque: ZFY dropped from <code>macaque_RNA.tsv</code>.</li>
+<li>Bonobo and orangutan removed. Bonobo data can use <code>species = "chimp"</code>.</li>
+<li>Every RNA marker file has an <code>aliases</code> column with Ensembl gene IDs, which also match versioned feature names.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.1" id="seq2sex-021">seq2sex 0.2.1<a class="anchor" aria-label="anchor" href="#seq2sex-021"></a></h2>
-<ul><li>One marker class absent from an RNA input (e.g. no XIST in macaque or chimp gene models, or a dataset without its <code>Xist</code> row): the call now rests on the other class alone (<code>threshold_method = "single_class_default"</code>). With the female markers absent: M if <code>male_signal</code> &gt; 5 CPM, F if &lt;= 1 CPM, ambiguous between. With the male markers absent: F if <code>female_signal</code> &gt;= 20 CPM, M if &lt; 2 CPM. Before, the usual ratio thresholds could never call the absent sex, so every female in a dataset without XIST was called “M”. A call that rests on absence needs enough depth (the measured marker genes must expect &gt;= 10 reads at the calling level), otherwise <code>"insufficient_evidence"</code>. An all-male dataset with XIST filtered out is still called M from its Y signal.</li>
-<li>With the female markers absent, one present male marker is now enough (with a warning); the RNA check otherwise still needs at least 2 male markers. This covers data whose annotation has only one male marker gene.</li>
-<li>RNA input whose marker genes have zero counts in every replicate now stops (“no signal to classify on”). When a whole marker class is zero in every replicate (two or more replicates), a warning says so: expected in a cohort of one sex, but it also happens when the genes were removed from the data (in one public dataset with XIST, TSIX and RPS4Y1 at zero, most women were called M). The calls are not changed.</li>
+<ul><li>RNA input with one marker class absent (for example no XIST) is called from the other class alone (<code>threshold_method = "single_class_default"</code>). Female markers absent: M if <code>male_signal</code> &gt; 5 CPM, F if &lt;= 1 CPM. Male markers absent: F if <code>female_signal</code> &gt;= 20 CPM, M if &lt; 2 CPM. Ambiguous between. A call that rests on absence needs the measured markers to expect &gt;= 10 reads, otherwise <code>"insufficient_evidence"</code>. Before, every female in a dataset without XIST was called “M”.</li>
+<li>With the female markers absent, one male marker is enough (with a warning). Otherwise at least 2 male markers are needed.</li>
+<li>RNA input whose marker genes are zero in every replicate stops. A warning is given when a whole marker class is zero in every replicate (two or more replicates).</li>
 <li>
-<code><a href="../reference/extractRNA.html">extractRNA()</a></code> output has <code>n_male_genes_measured</code> / <code>n_female_genes_measured</code> (marker genes present as features).</li>
-<li>RNA marker files may have an <code>aliases</code> column (other feature names of the same gene, <code>;</code>-separated). A marker whose name is not a feature is matched through its first alias that is, and reported under the marker name. Used for marmoset, whose NCBI gene models name XIST, DDX3Y, UTY and NLGN4Y only as <code>LOC</code> IDs.</li>
-<li>Marker lists checked for male/female differences in public datasets of known sex (see <code>inst/extdata/markers/README.md</code>):
-<ul><li>mouse: Zfy1 and Zfy2 dropped (testis-restricted); Gm26992 added as female (Xist locus).</li>
-<li>macaque: RPS4Y2 and CYorf15A added.</li>
-<li>marmoset: aliases for XIST (LOC100894676), DDX3Y, UTY and NLGN4Y.</li>
-<li>human: EIF1AY added (male-only in 3 human datasets, 30-46 CPM in males, 0 in females).</li>
+<code><a href="../reference/extractRNA.html">extractRNA()</a></code> output has <code>n_male_genes_measured</code> / <code>n_female_genes_measured</code>.</li>
+<li>RNA marker files may have an <code>aliases</code> column (<code>;</code>-separated). A marker not found by name is matched through its first alias that is a feature, and reported under the marker name.</li>
+<li>Marker list changes (see <code>inst/extdata/markers/README.md</code>):
+<ul><li>human: EIF1AY added.</li>
+<li>mouse: Zfy1 and Zfy2 dropped; Gm26992 added as female.</li>
+<li>macaque: RPS4Y2 and CYorf15A added; NLGN4Y, USP9Y, UTY and TSIX dropped.</li>
+<li>marmoset: USP9Y, NLGN4Y, UTY and TSIX dropped; aliases for XIST (LOC100894676), DDX3Y and RPS4Y1 (LOC118150934).</li>
+<li>chimp: TSIX dropped.</li>
+<li>rat: Nlgn4y, Rps4y1, Usp9y, Zfy and Tsix dropped; Eif2s3y added; Ensembl ID aliases for Ddx3y, Kdm5d, Uty and Eif2s3y; Xist alias LOC100911498. Rat female calls are unchecked.</li>
 </ul></li>
-<li>Marker lists checked against the published literature:
-<ul><li>TSIX dropped from the non-human primate lists (no TSIX gene model or transcript in any of them).</li>
-<li>marmoset: USP9Y dropped (frameshifted); RPS4Y1 alias LOC118150934.</li>
-<li>rat: Nlgn4y and Rps4y1 dropped (not rat genes); Eif2s3y added.</li>
-</ul></li>
-<li>Marker lists from a second, larger check on public datasets, and a search of public rat data for sex genes under any name or ID:
-<ul><li>macaque: NLGN4Y, USP9Y and UTY dropped (1-8 CPM in females, enough to make female donors “ambiguous” under the single-class rule, since macaque data has no XIST).</li>
-<li>marmoset: NLGN4Y and UTY dropped (same reason, 1-2.8 CPM in females).</li>
-<li>rat: Usp9y, Zfy and Tsix dropped; Ensembl ID aliases for Ddx3y, Kdm5d, Uty and Eif2s3y; Xist alias LOC100911498. No rat female has been confirmed in public data, so rat female calls are unchecked.</li>
-</ul></li>
-<li>Mouse lemur, pig and cattle removed: mouse lemur reference assemblies have no Y chromosome and no XIST gene model, and for pig and cattle no public single-cell data from donors of both sexes was found to check their markers on. Data from an unlisted species can still be run with the closest listed <code>species</code> and your own <code>female_markers</code> / <code>male_markers</code>.</li>
+<li>Mouse lemur, pig and cattle removed. For an unlisted species, use the closest listed <code>species</code> with your own <code>female_markers</code> / <code>male_markers</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.0" id="seq2sex-020">seq2sex 0.2.0<a class="anchor" aria-label="anchor" href="#seq2sex-020"></a></h2>
-<ul><li>Fixed: <code>predictSex(modality = "ATAC", input = &lt;one file&gt;, barcode_labels = &lt;vector&gt;, replicate_labels = &lt;vector&gt;)</code> stopped with “replicate_labels must be a single value for a single input”; the pooled-ATAC case is now recognized first. In ATAC batch mode, pooled <code>cell_metadata</code> / per-cell vectors are passed whole to every file.</li>
-<li>New <code>n_cells_per_replicate</code> argument (<code><a href="../reference/predictSex.html">predictSex()</a></code>, <code><a href="../reference/extractRNA.html">extractRNA()</a></code>): the cells behind each column of an already-pseudobulked RNA input, so the <code>min_cells</code> check applies to pseudobulks built outside seq2sex (<code>NA</code> = bulk, not checked; summed when <code>replicate_labels</code> pools columns).</li>
-<li>New signal-table input: <code>predictSex(input = &lt;data frame with replicate, male_signal, female_signal&gt;)</code> skips extraction and classifies/calibrates the rows jointly (e.g. several pooled ATAC fragment files extracted one at a time). Optional <code>evidence_ok</code>, <code>n_cells</code> (gated by <code>min_cells</code>), <code>reported_sex</code> columns.</li>
-<li>New <code>counts_type</code> argument (<code>"raw"</code>, <code>"raw_fractional"</code>, <code>"linear_normalized"</code>, <code>"log_normalized"</code>): normalized input gets no calls from the count-based default thresholds; if calibration falls back to them, <code>predicted_sex</code> is <code>"uncalibrated"</code> and <code>threshold_method</code> is <code>"uncalibrated"</code>. Recorded in <code>parameters$counts_type</code>.</li>
-<li>Mouse ATAC markers: <code>mouse_ATAC_mm39.bed</code> and <code>mouse_ATAC_mm10.bed</code> (promoters of the mouse RNA marker genes; source in <code>inst/extdata/markers/README.md</code>).</li>
-<li>Marker symbols are still matched exactly, but errors and warnings about missing markers now say when a marker is present with different letter case (usually a wrong <code>species</code>).</li>
+<ul><li>Fixed: pooled ATAC input (one file with per-cell <code>barcode_labels</code> and <code>replicate_labels</code>) no longer stops with an error.</li>
+<li>New <code>n_cells_per_replicate</code> argument (<code><a href="../reference/predictSex.html">predictSex()</a></code>, <code><a href="../reference/extractRNA.html">extractRNA()</a></code>): cells behind each column of a pseudobulked RNA input, for the <code>min_cells</code> check (<code>NA</code> = bulk, not checked).</li>
+<li>New signal-table input: <code>predictSex(input = &lt;data frame with replicate, male_signal, female_signal&gt;)</code> skips extraction and classifies the rows together. Optional <code>evidence_ok</code>, <code>n_cells</code> and <code>reported_sex</code> columns.</li>
+<li>New <code>counts_type</code> argument (<code>"raw"</code>, <code>"raw_fractional"</code>, <code>"linear_normalized"</code>, <code>"log_normalized"</code>). Normalized input gets no calls from the default thresholds: <code>predicted_sex</code> and <code>threshold_method</code> are <code>"uncalibrated"</code>. Recorded in <code>parameters$counts_type</code>.</li>
+<li>Mouse ATAC markers: <code>mouse_ATAC_mm39.bed</code> and <code>mouse_ATAC_mm10.bed</code>.</li>
+<li>Errors and warnings about missing markers say when a marker is present in a different letter case (usually a wrong <code>species</code>). Matching is still exact.</li>
 <li>
-<code><a href="../reference/seq2sexPalette.html">seq2sexPalette()</a></code> has a color for <code>"uncalibrated"</code> (the same gray as <code>"insufficient_evidence"</code>).</li>
+<code><a href="../reference/seq2sexPalette.html">seq2sexPalette()</a></code> has a color for <code>"uncalibrated"</code>.</li>
 <li>
-<code>sex_mismatch</code> is now <code>NA</code> (not <code>TRUE</code>) for <code>"insufficient_evidence"</code> and <code>"uncalibrated"</code>: there is no call to compare with the reported sex. <code>"ambiguous"</code> against a reported sex is still <code>TRUE</code>.</li>
+<code>sex_mismatch</code> is <code>NA</code> (not <code>TRUE</code>) for <code>"insufficient_evidence"</code> and <code>"uncalibrated"</code>. <code>"ambiguous"</code> against a reported sex is still <code>TRUE</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="seq2sex-010">seq2sex 0.1.0<a class="anchor" aria-label="anchor" href="#seq2sex-010"></a></h2>
 <ul><li>First version.</li>
 <li>Functions: <code><a href="../reference/checkDependencies.html">checkDependencies()</a></code>, <code><a href="../reference/classifySex.html">classifySex()</a></code>, <code><a href="../reference/extractATAC.html">extractATAC()</a></code>, <code><a href="../reference/extractRNA.html">extractRNA()</a></code>, <code><a href="../reference/extractWGS.html">extractWGS()</a></code>, <code><a href="../reference/getMarkerCPM.html">getMarkerCPM()</a></code>, <code><a href="../reference/getSexMarkers.html">getSexMarkers()</a></code>, <code><a href="../reference/predictSex.html">predictSex()</a></code>, <code><a href="../reference/plotMarkerGenes.html">plotMarkerGenes()</a></code>, <code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code>, <code><a href="../reference/plotSexSignal.html">plotSexSignal()</a></code>, <code><a href="../reference/seq2sexPalette.html">seq2sexPalette()</a></code>, <code><a href="../reference/seq2sexTheme.html">seq2sexTheme()</a></code>.</li>
-<li>Example data: RNA dataset <code>sample_data</code>, and ATAC and WGS files under <code>inst/extdata/sample_data</code>; tutorial.</li>
+<li>Example data: RNA dataset <code>sample_data</code>, and ATAC and WGS files under <code>inst/extdata/sample_data</code>. Tutorial.</li>
 <li>Package website.</li>
 </ul></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

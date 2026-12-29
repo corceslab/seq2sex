@@ -1,11 +1,10 @@
 # Plot the CPM of each marker gene per sample (RNA)
 
-Shows the CPM of every marker gene in every sample, one panel per gene,
-to show which genes drove a call. By default a dot plot: one point per
-sample, split by reported sex and colored by predicted sex, with
-mismatches (predicted sex different from reported sex) highlighted and
-labeled. With the `ggh4x` package installed, each gene's panel header is
-colored by its class (female or male marker).
+Plots the CPM of every marker gene in every sample, one panel per gene,
+to show which genes drove a call. Points are split by reported sex,
+colored by predicted sex, and mismatches are highlighted and labeled.
+With the `ggh4x` package installed, panel headers are colored by marker
+class. Marker genes missing from the data are named in the caption.
 
 ## Usage
 
@@ -33,74 +32,75 @@ plotMarkerGenes(
 
 - object:
 
-  any RNA input that
-  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
-  accepts: a `Seurat`, `SingleCellExperiment` or `SummarizedExperiment`
-  object, a MarchR project, a plain feature (gene) x cell/sample matrix
-  of raw counts, or the path to a count file or Cell Ranger output.
+  raw counts, as one of:
+
+  - a `Seurat`, `SingleCellExperiment` or `SummarizedExperiment` object
+    (including a `DESeqDataSet`), in memory or on disk (BPCells);
+
+  - a MarchR project (genes matched by symbol);
+
+  - a gene x cell/sample matrix (`matrix`, `dgCMatrix` or BPCells
+    `IterableMatrix`);
+
+  - a path to Cell Ranger output (matrix folder, `outs` folder or
+    `.h5`), a count file from STAR, featureCounts, HTSeq, RSEM, Salmon
+    or kallisto, or a gene x sample count table (e.g. nf-core/rnaseq
+    `salmon.merged.gene_counts.tsv`).
 
 - markers:
 
-  a markers tibble from `getSexMarkers(assay = "RNA", ...)`. If `NULL`
-  (default), the shipped RNA markers for `species` are used; give
-  `markers` for a custom marker set.
+  a markers tibble from `getSexMarkers(assay = "RNA", ...)`. Default
+  `NULL`: the shipped RNA markers for `species`.
 
 - results:
 
-  optional: the list returned by
+  optional: the
   [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
-  for the same `object` and `sample_labels`. The predicted and reported
-  sex of each sample are taken from it (matched by sample name), and so
-  is the species when `markers` and `species` are not given.
+  list for the same `object` and `sample_labels`. Predicted and reported
+  sex are taken from it (matched by sample name), and so is the species
+  if `markers` and `species` are not given.
 
 - species:
 
-  used only when `markers` is `NULL`: the species whose shipped RNA
-  markers to use (see
-  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)).
+  the species whose shipped markers to use when `markers` is `NULL`.
   Default `NULL`: the species of `results`, otherwise `"human"`.
 
 - sample_labels:
 
-  which sample each column belongs to, as for
-  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md):
-  a metadata column name, or a vector of length `ncol(object)`. Required
-  for cell-level data; bulk `SummarizedExperiment` objects and count
-  files default to one sample per column or file.
+  which sample each column belongs to: a metadata column name, or a
+  vector of length `ncol(object)`. Columns labeled `NA` are dropped,
+  with a message. Required for cell-level data. Defaults:
+  `colnames(object)` for a bulk `SummarizedExperiment`, one sample per
+  dataset for a MarchR project, and the file or folder name (or the
+  column names of a multi-sample table) for a path. For a path, one
+  value renames the sample, and for Cell Ranger output one value per
+  barcode splits it into samples.
 
 - use_assay:
 
-  for `Seurat`/`SingleCellExperiment`/`SummarizedExperiment`: the assay
-  to read counts from. Default `NULL` uses the active assay (Seurat) or
-  the `"counts"` assay (it stops if there is none, listing the assays,
-  so that normalized values are never read by mistake).
+  the assay to read. Default `NULL`: the active assay (Seurat),
+  `"GeneExpressionMatrix"` (MarchR) or `"counts"`. If there is no
+  `"counts"` assay it stops and lists the assays, so normalized values
+  are never read by mistake.
 
 - use_layer:
 
-  for `Seurat` only: the layer (formerly "slot") to read counts from.
-  Default `NULL` uses `"counts"`. Counts split over several layers
-  (`counts.1`, `counts.2`, ..., e.g. after
-  [`split()`](https://rdrr.io/r/base/split.html)) are read together.
+  `Seurat` only: the layer to read. Default `NULL`: `"counts"`. Split
+  layers (`counts.1`, `counts.2`, ...) are read together.
 
 - reported_sex, predicted_sex:
 
-  optional, instead of `results`: one value per sample, as a vector
-  named by sample (or, unnamed, one value per sample in the sorted order
-  of the sample names). `reported_sex` can also be a metadata column
-  name or a vector with one value per cell, reduced to one value per
-  sample as in
-  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md);
-  it is read by its first letter, ignoring case. Values given here
-  replace those from `results`.
+  optional, and override `results`: one value per sample, named by
+  sample (unnamed: in sorted sample-name order). `reported_sex` can also
+  be a metadata column name or one value per cell, reduced to one per
+  sample and read as in
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
 
 - plot_type:
 
-  `"dotplot"` (default; one point per sample, split by reported sex,
-  with samples without one under `"Unknown"`) or `"histogram"` (a
-  histogram for each gene instead of points; for many samples). The dot
-  plot spreads overlapping points with the `ggbeeswarm` package and
-  labels mismatches with `ggrepel`, when they are installed. Marker
-  genes missing from the data are named in the caption.
+  `"dotplot"` (default; one point per sample, with samples of unknown
+  reported sex under `"Unknown"`) or `"histogram"` (for many samples).
+  The dot plot uses `ggbeeswarm` and `ggrepel` when installed.
 
 - log_scale:
 
@@ -108,7 +108,7 @@ plotMarkerGenes(
 
 - bins:
 
-  number of histogram bins (histogram only).
+  number of histogram bins.
 
 - title, subtitle:
 
@@ -116,7 +116,7 @@ plotMarkerGenes(
 
 - verbose:
 
-  logical; print progress messages. Default `TRUE`.
+  print progress messages. Default `TRUE`.
 
 ## Value
 

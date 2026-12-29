@@ -1,11 +1,10 @@
 # Plot the male/female signal ratio of each sample
 
-Shows the ratio of male to female marker signal that each call rests on,
-for any modality. By default a dot plot: one point per sample along the
-ratio, in one row per reported sex, colored by predicted sex, with
-mismatches (predicted sex different from reported sex) highlighted and
-labeled. The thresholds are drawn as dashed lines and the female,
-ambiguous and male zones are shaded.
+Plots the male/female signal ratio that each call rests on, for any
+modality. In the default dot plot, samples are in one row per reported
+sex, colored by predicted sex, with mismatches highlighted and labeled.
+Thresholds are dashed lines, and the female, ambiguous and male zones
+are shaded.
 
 ## Usage
 
@@ -26,34 +25,27 @@ plotSexRatio(
 
 - results:
 
-  the list returned by
-  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md),
-  or a tibble with `ratio` and `predicted_sex` columns (e.g.
-  [`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md)
-  output, or `predictSex()$results`). With the list, the thresholds are
-  taken from its `parameters` unless given below. A `reported_sex`
-  column splits the samples by reported sex (without it, or where it is
-  missing, they are in a row labeled `"Unknown"`) and adds mismatch
-  coloring; with a `sample` column too, mismatches are listed and
-  labeled.
+  the
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
+  list, or a tibble with `ratio` and `predicted_sex` columns (e.g. from
+  [`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md)).
+  A `reported_sex` column splits the rows by reported sex (`"Unknown"`
+  if missing) and adds mismatch coloring. With a `sample` column too,
+  mismatches are listed and labeled.
 
 - male_threshold, female_threshold:
 
-  the thresholds to draw. If `NULL`, taken from `results$parameters`
-  when `results` is the
+  the thresholds to draw. Default `NULL`: from `results$parameters` for
+  the
   [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
-  list. Otherwise the default thresholds of the modality the results
-  come from (a `modality` column, or the `"modality"` attribute that
-  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
-  sets on its `results`): RNA 2 and 0.1, ATAC 0.5 and 0.1, WGS 0.5 and
-  0.2; the RNA ones when the modality is not known.
+  list, otherwise the modality defaults (RNA 2 and 0.1, ATAC 0.5 and
+  0.1, WGS 0.5 and 0.2). The modality comes from a `modality` column or
+  attribute, and is taken as RNA if unknown.
 
 - plot_type:
 
-  `"dotplot"` (default; one point per sample) or `"histogram"` (for many
-  samples). The dot plot spreads overlapping points with the
-  `ggbeeswarm` package and labels mismatches with `ggrepel`, when they
-  are installed.
+  `"dotplot"` (default) or `"histogram"` (for many samples). The dot
+  plot uses `ggbeeswarm` and `ggrepel` when installed.
 
 - log_scale:
 
@@ -61,13 +53,13 @@ plotSexRatio(
 
 - bins:
 
-  number of histogram bins (histogram only).
+  number of histogram bins.
 
 - title, subtitle:
 
   optional. The default subtitle lists the mismatches and any sample
-  that cannot be plotted (e.g. a ratio of 0 on the log scale). The
-  thresholds used are in `results$parameters$threshold_note`.
+  that cannot be plotted on the log scale. How the thresholds were set
+  is in `results$parameters$threshold_note`.
 
 ## Value
 

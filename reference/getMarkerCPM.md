@@ -1,7 +1,7 @@
 # Get the CPM of each marker gene per sample (RNA)
 
 Pseudobulks `object` by sample and returns the CPM of each marker gene
-that is present: the per-gene values that
+present: the per-gene values that
 [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
 averages into `male_signal` and `female_signal`.
 
@@ -21,11 +21,20 @@ getMarkerCPM(
 
 - object:
 
-  any RNA input that
-  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
-  accepts: a `Seurat`, `SingleCellExperiment` or `SummarizedExperiment`
-  object, a MarchR project, a plain feature (gene) x cell/sample matrix
-  of raw counts, or the path to a count file or Cell Ranger output.
+  raw counts, as one of:
+
+  - a `Seurat`, `SingleCellExperiment` or `SummarizedExperiment` object
+    (including a `DESeqDataSet`), in memory or on disk (BPCells);
+
+  - a MarchR project (genes matched by symbol);
+
+  - a gene x cell/sample matrix (`matrix`, `dgCMatrix` or BPCells
+    `IterableMatrix`);
+
+  - a path to Cell Ranger output (matrix folder, `outs` folder or
+    `.h5`), a count file from STAR, featureCounts, HTSeq, RSEM, Salmon
+    or kallisto, or a gene x sample count table (e.g. nf-core/rnaseq
+    `salmon.merged.gene_counts.tsv`).
 
 - markers:
 
@@ -33,25 +42,26 @@ getMarkerCPM(
 
 - sample_labels:
 
-  which sample each column belongs to, as for
-  [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md):
-  a metadata column name, or a vector of length `ncol(object)`. Required
-  for cell-level data; bulk `SummarizedExperiment` objects and count
-  files default to one sample per column or file.
+  which sample each column belongs to: a metadata column name, or a
+  vector of length `ncol(object)`. Columns labeled `NA` are dropped,
+  with a message. Required for cell-level data. Defaults:
+  `colnames(object)` for a bulk `SummarizedExperiment`, one sample per
+  dataset for a MarchR project, and the file or folder name (or the
+  column names of a multi-sample table) for a path. For a path, one
+  value renames the sample, and for Cell Ranger output one value per
+  barcode splits it into samples.
 
 - use_assay:
 
-  for `Seurat`/`SingleCellExperiment`/`SummarizedExperiment`: the assay
-  to read counts from. Default `NULL` uses the active assay (Seurat) or
-  the `"counts"` assay (it stops if there is none, listing the assays,
-  so that normalized values are never read by mistake).
+  the assay to read. Default `NULL`: the active assay (Seurat),
+  `"GeneExpressionMatrix"` (MarchR) or `"counts"`. If there is no
+  `"counts"` assay it stops and lists the assays, so normalized values
+  are never read by mistake.
 
 - use_layer:
 
-  for `Seurat` only: the layer (formerly "slot") to read counts from.
-  Default `NULL` uses `"counts"`. Counts split over several layers
-  (`counts.1`, `counts.2`, ..., e.g. after
-  [`split()`](https://rdrr.io/r/base/split.html)) are read together.
+  `Seurat` only: the layer to read. Default `NULL`: `"counts"`. Split
+  layers (`counts.1`, `counts.2`, ...) are read together.
 
 ## Value
 

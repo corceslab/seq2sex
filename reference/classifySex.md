@@ -1,11 +1,11 @@
 # Classify sex from male- and female-associated signal
 
-The classification step shared by every modality. Computes
+Computes
 `ratio = (male_signal + pseudocount) / (female_signal + pseudocount)`
-and calls each value `"M"` if `ratio > male_threshold`, `"F"` if
+and calls `"M"` if `ratio > male_threshold`, `"F"` if
 `ratio <= female_threshold`, and `"ambiguous"` in between. Unlike
 [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md),
-it uses the thresholds as given and does no calibration.
+it uses the thresholds as given, with no calibration.
 
 ## Usage
 
@@ -42,17 +42,15 @@ classifySex(
 
 - evidence_ok:
 
-  logical, recycled to the length of `male_signal`. Values that are
-  `FALSE` or `NA` are labeled `"insufficient_evidence"`. Mainly used by
-  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
-  Default `TRUE`.
+  logical, recycled to the length of `male_signal`. `FALSE` or `NA`
+  values are labeled `"insufficient_evidence"`. Default `TRUE`.
 
 ## Value
 
 a tibble with columns `male_signal`, `female_signal`, `ratio`,
 `predicted_sex` (`"M"`, `"F"`, `"ambiguous"` or
-`"insufficient_evidence"`; also `"insufficient_evidence"` when `ratio`
-is `NA`) and `evidence_ok`.
+`"insufficient_evidence"`, which is also used when `ratio` is `NA`) and
+`evidence_ok`.
 
 ## Examples
 

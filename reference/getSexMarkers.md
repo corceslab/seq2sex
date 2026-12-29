@@ -1,12 +1,10 @@
 # Get the shipped sex markers for a species, assay and genome build
 
-Reads the marker file for `species` and `assay` from the folder
-`system.file("extdata", "markers", package = "seq2sex")`
-(`<species>_RNA.tsv`, `<species>_RNA_<genome_build>.bed`,
-`<species>_ATAC_<genome_build>.bed` or `<species>_WGS.tsv`). Stops with
-the list of available files if there is no file for the combination. To
-use other genes, regions, species or genome builds, give both
-`female_markers` and `male_markers` to
+Reads the marker file for `species` and `assay` from
+`system.file("extdata", "markers", package = "seq2sex")`. Stops, listing
+the available files, if there is none for the combination. For other
+genes, regions, species or builds, give both `female_markers` and
+`male_markers` to
 [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
 
 ## Usage
@@ -23,21 +21,13 @@ getSexMarkers(
 
 - species:
 
-  one of `"human"`, `"mouse"`, `"chimp"`, `"macaque"` (any *Macaca*; the
-  gene symbols are shared), `"marmoset"`, `"rat"`. Only human and mouse
-  ship markers for every modality (RNA; ATAC for hg38, hg19, mm10 and
-  mm39; WGS). The other species ship RNA markers only: human or mouse
-  marker genes, checked on public data from each species. The shipped
-  files are in `system.file("extdata", "markers", package = "seq2sex")`.
-  ATAC or WGS for one of the other species needs both `female_markers`
-  and `male_markers`; without them it stops with an error that names the
-  missing file. To use other genes, regions, species or genome builds,
-  give both `female_markers` and `male_markers` (for a species not
-  listed, pick the closest listed one; it only names the shipped
-  markers). Gene symbols are matched exactly, so `"Xist"` (mouse, rat)
-  does not match `"XIST"`. When a marker is missing but present with
-  different letter case, the error or warning says so, because that
-  usually means the wrong species was chosen.
+  one of `"human"`, `"mouse"`, `"chimp"`, `"macaque"` (any *Macaca*),
+  `"marmoset"`, `"rat"`. Only human and mouse have markers for every
+  modality. The others have RNA markers only. For other modalities,
+  species or builds, give both `female_markers` and `male_markers` (for
+  an unlisted species, pick the closest one). Gene symbols match exactly
+  (`"Xist"` is not `"XIST"`). A marker found only in another letter case
+  usually means the wrong species, and the message says so.
 
 - assay:
 
@@ -45,29 +35,26 @@ getSexMarkers(
 
 - genome_build:
 
-  required for `"ATAC"` (`"hg38"`, `"hg19"`, `"mm10"`, `"mm39"`) and for
-  RNA BAM files (e.g. `"hg38"`, `"hg19"`, `"mm10"`, `"mm39"`,
-  `"panTro6"`, `"rheMac10"`, `"calJac4"`, `"rn7"`, `"rn6"`; see
-  `getSexMarkers()`), unless both `female_markers` and `male_markers`
-  are given (for RNA BAM files: as data frames); not used for other RNA
-  input or `"WGS"`.
+  needed for `"ATAC"` (`"hg38"`, `"hg19"`, `"mm10"`, `"mm39"`) and for
+  RNA BAM files (builds listed in `getSexMarkers()`), unless both
+  `female_markers` and `male_markers` are given (as data frames for RNA
+  BAM files). Not used for other RNA input or `"WGS"`.
 
 ## Value
 
 a tibble of markers. The columns depend on `assay`:
 
-- `RNA` with a `genome_build` (for BAM input): `chrom`, `start`, `end`,
-  `class` and `gene`, one row per gene (two rows for a gene annotated at
-  two places). Builds: human hg38, hg19; mouse mm10, mm39; chimp
-  panTro6; macaque rheMac10; marmoset calJac4; rat rn7, rn6.
+- `RNA` without `genome_build`: `gene`, `class` (`"female"` or `"male"`)
+  and `aliases`, other names of the gene separated by `";"` (Ensembl
+  IDs, and NCBI `LOC` IDs where a gene has no symbol). A marker missing
+  from the data is matched through its first alias that is present
+  (Ensembl IDs also match versioned IDs such as `ENSG00000229807.13`)
+  and is reported under the marker name.
 
-- `RNA` without a `genome_build`: `gene`, `class` (`"female"` or
-  `"male"`) and `aliases`: other feature names of the same gene,
-  separated by `";"` (Ensembl gene IDs, and NCBI `LOC` IDs where a gene
-  model has no symbol). A marker whose own name is not a feature in the
-  data is matched through its first alias that is (an Ensembl ID also
-  matches a versioned feature, e.g. `ENSG00000229807.13`) and is
-  reported under the marker name.
+- `RNA` with `genome_build` (for BAM input): `chrom`, `start`, `end`,
+  `class` and `gene`, one row per gene locus. Builds: human hg38, hg19;
+  mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4;
+  rat rn7, rn6.
 
 - `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`).
 

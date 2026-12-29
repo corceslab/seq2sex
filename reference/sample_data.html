@@ -67,11 +67,10 @@ per donor) and <code>reported_sex</code> (<code>"M"</code> or <code>"F"</code>)<
 </dl></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>To keep the object small, only the marker genes are kept as features,
-plus one feature, <code>other-genes</code>, that holds the sum of every other gene's
-counts in each cell. Each cell's total counts, and so the CPM values, are
-therefore the same as in the full data. The script that made it is in the
-package source, in <code>data-raw/</code>.</p>
+    <p>Only the marker genes are kept as features, plus <code>other-genes</code>, the sum
+of every other gene's counts in each cell. Each cell's total counts, and
+so the CPM values, match the full data. The script that made it is in
+<code>data-raw/</code> in the package source.</p>
     </div>
 
     <div class="section level2">
