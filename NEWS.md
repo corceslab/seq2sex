@@ -4,6 +4,9 @@ First stable release. It includes the changes below, made after 0.4.2.
 
 ## Fixes
 
+* A sample whose male and female signal are both below the pseudocount is `"ambiguous"`. Its ratio is then between
+  0.5 and 2 whatever the data, and auto-detected thresholds could call it `"M"` or `"F"`. With a pseudocount below 1,
+  a warning is given for calls with both signals below 1. Thresholds set by hand are used as given.
 * Your own markers work for any species and genome build when both `female_markers` and `male_markers` are given
   (RNA BAM input with genes given by name still needs shipped coordinates).
 * Own markers never add the chr21/chr19 reference, so a peak or tile matrix without chrY is not called from chrX

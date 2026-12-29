@@ -355,6 +355,23 @@
           zf$n, .fmt(.SINGLE_MARKER_CLASS_CUTOFFS_CPM$male[["present"]])))
       }
     }
+    if (markers_used == "both" && !uncalibrated) {
+      bp <- .belowPseudocountGate(results[!failed, , drop = FALSE], new_predicted[!failed], pseudocount)
+      new_predicted[!failed] <- bp$predicted
+      if (bp$n > 0) {
+        calibrated$note <- paste0(calibrated$note, sprintf(
+          paste0(" %d sample(s) with male and female signal both below the pseudocount (%s) were called ",
+                 "ambiguous: their ratio is set mainly by the pseudocount."), bp$n, .fmt(pseudocount)))
+      }
+      if (pseudocount < 1 && modality != "WGS") {
+        n_low <- .lowSignalCalls(results[!failed, , drop = FALSE], new_predicted[!failed], 1)
+        if (n_low > 0) {
+          warning("pseudocount is ", .fmt(pseudocount), ": ", n_low, " sample(s) with male and female signal ",
+                  "both below 1 were still called M or F. Their calls may rest on very little signal; check ",
+                  "them, or use pseudocount 1.", call. = FALSE)
+        }
+      }
+    }
     if (uncalibrated) {
       callable <- !failed & new_predicted %in% c("M", "F", "ambiguous")
       new_predicted[callable] <- "uncalibrated"
@@ -432,6 +449,28 @@
   low <- !is.na(predicted) & predicted == "M" & measured &
     !is.na(results$female_signal) & results$female_signal == 0 &
     !is.na(results$male_signal) & results$male_signal <= .SINGLE_MARKER_CLASS_CUTOFFS_CPM$male[["present"]]
+  predicted[low] <- "ambiguous"
+  list(predicted = predicted, n = sum(low))
+}
+
+# Both signals below the pseudocount ---------------------------
+#
+# With male and female signal both below the pseudocount, the ratio lies
+# between 0.5 and 2 whatever the data, so it says little about sex. Default
+# thresholds already call such samples ambiguous, but auto-detected ones can
+# fall in that range. An M or F call of such a sample becomes "ambiguous".
+# Applied with both marker classes and default or auto-detected thresholds,
+# not to thresholds set by hand.
+.lowSignalCalls <- function(results, predicted, level) {
+  sum(!is.na(predicted) & predicted %in% c("M", "F") &
+        !is.na(results$male_signal) & results$male_signal < level &
+        !is.na(results$female_signal) & results$female_signal < level)
+}
+
+.belowPseudocountGate <- function(results, predicted, pc) {
+  low <- !is.na(predicted) & predicted %in% c("M", "F") &
+    !is.na(results$male_signal) & results$male_signal < pc &
+    !is.na(results$female_signal) & results$female_signal < pc
   predicted[low] <- "ambiguous"
   list(predicted = predicted, n = sum(low))
 }

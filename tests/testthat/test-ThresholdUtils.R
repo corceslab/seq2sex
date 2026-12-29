@@ -340,6 +340,49 @@ test_that("the zero-female-signal rule also applies to auto-detected thresholds,
   expect_equal(man$results$predicted_sex[9], "M")
 })
 
+no_signal_set <- function() {
+  # two clear groups, plus two samples with almost no signal on either side
+  tibble::tibble(
+    sample = c(paste0("m", 1:5), paste0("f", 1:6), "none1", "none2"),
+    male_signal = c(38, 29, 25, 31, 27, 0.04, 0, 0, 0.007, 0, 0.008, 0.0036, 0.0045),
+    female_signal = c(0.18, 11.3, 0.27, 9, 10, 178, 154, 152, 133, 208, 141, 1.0027, 0.7686),
+    ratio = NA_real_, predicted_sex = NA_character_, evidence_ok = TRUE,
+    library_size = 5e7, n_male_genes_measured = 5L, n_female_genes_measured = 2L,
+    absent_marker_class = NA_character_
+  )
+}
+
+test_that("samples with both signals below the pseudocount are not called M or F", {
+  out <- seq2sex:::.applyAutoThresholds(no_signal_set(), TRUE, 1, 2, 0.1)
+  expect_equal(out$method, "auto_detected")
+  expect_lt(out$male_threshold, 0.6)   # the thresholds fall inside the 0.5-2 range
+  expect_equal(out$results$predicted_sex[13], "ambiguous")   # both signals below 1
+  expect_equal(out$results$predicted_sex[1:11], rep(c("M", "F"), c(5, 6)))
+  expect_match(out$note, "1 sample\\(s\\) with male and female signal both below the pseudocount \\(1\\)")
+  gate <- seq2sex:::.belowPseudocountGate(no_signal_set(), rep("M", 13), 1)
+  expect_equal(gate$n, 1)
+  expect_equal(gate$predicted[13], "ambiguous")
+})
+
+test_that("a pseudocount below 1 warns about calls with both signals below 1", {
+  res <- no_signal_set()
+  res$female_signal[13] <- 0.6
+  res$male_signal[13] <- 0.7
+  expect_warning(out <- seq2sex:::.applyAutoThresholds(res, TRUE, 0.5, 2, 0.1),
+                 "pseudocount is 0.5: 1 sample\\(s\\) with male and female signal both below 1 were still called")
+  expect_true(out$results$predicted_sex[13] %in% c("M", "F"))
+  # no warning with pseudocount 1, where such a sample is ambiguous
+  expect_no_warning(out1 <- seq2sex:::.applyAutoThresholds(res, TRUE, 1, 2, 0.1))
+  expect_equal(out1$results$predicted_sex[13], "ambiguous")
+})
+
+test_that("the below-pseudocount rule leaves thresholds set by hand as given", {
+  res <- no_signal_set()
+  res$predicted_sex <- seq2sex::classifySex(res$male_signal, res$female_signal, 1, 0.4, 0.05)$predicted_sex
+  man <- seq2sex:::.applyAutoThresholds(res, FALSE, 1, 2, 0.1, male_threshold = 0.4, female_threshold = 0.05)
+  expect_equal(man$results$predicted_sex[13], "M")
+})
+
 test_that("the zero-female-signal rule is not used for normalized data or other modalities", {
   results <- tibble::tibble(
     sample = c("a", "b", "c"), male_signal = c(5, 400, 0.1), female_signal = c(0, 0.5, 300),

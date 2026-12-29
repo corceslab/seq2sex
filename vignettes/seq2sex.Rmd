@@ -314,6 +314,7 @@ knitr::include_graphics("figures/threshold_flowchart.svg")
 
 * **Auto-detection**: the samples must split into two groups of at least 2, one on each side of the defaults. With the built-in markers the groups must be about 300-fold apart for RNA, 500-fold for ATAC and 5-fold for WGS. With normalized data or custom markers they must be at least 10-fold apart and well separated.
 * **No female signal** (RNA, built-in markers, raw counts): a sample whose female markers read zero is called M only above 10 CPM male signal. Otherwise it is ambiguous. Thresholds set by hand are used as given.
+* **Almost no signal**: a sample whose male and female signal are both below the pseudocount (1 by default for RNA and ATAC) is ambiguous, since its ratio is then set mainly by the pseudocount. Thresholds set by hand are used as given.
 * **Reported sex** never moves the thresholds. A warning is given when fewer than 75% of samples with a reported sex fall in the matching group.
 * **Both sexes' signal**: a sample with clear male and female signal gets `mixed_signal = TRUE` and a warning, but its call is not changed. Causes include pooled donors, ambient RNA or DNA, and XXY. See `?predictSex`.
 

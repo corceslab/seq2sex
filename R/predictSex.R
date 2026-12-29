@@ -60,7 +60,9 @@
 #'   `NULL` uses 1, or 0 for `"WGS"` (a WGS sample with no chrX signal is
 #'   `"insufficient_evidence"`). With a marker class absent, 0 becomes 1, with
 #'   a warning. A pseudocount large compared with the signal pulls ratios
-#'   toward 1.
+#'   toward 1, and samples with both signals below it are not called (see
+#'   "Thresholds"). Below 1, a warning is given for calls with both signals
+#'   below 1.
 #' @param reported_sex optional known sex, used only to check the calls (see
 #'   "Reported sex"). Adds `reported_sex` and `sex_mismatch` columns. Default
 #'   `NULL` skips the check. Accepted forms:
@@ -149,9 +151,15 @@
 #' `"M"` only if
 #' `male_signal` is above 10 CPM, and `"ambiguous"` otherwise.
 #'
+#' With both marker classes (default or auto-detected thresholds), a sample
+#' whose male and female signal are both below the pseudocount is
+#' `"ambiguous"`: its ratio is then between 0.5 and 2 whatever the data, so it
+#' says little about sex. With a pseudocount below 1, a warning is given if
+#' samples with both signals below 1 are still called `"M"` or `"F"`.
+#'
 #' A warning is given when most samples are `"ambiguous"` with the default
 #' thresholds. `parameters$threshold_note` explains the thresholds used and
-#' counts samples changed by the 10 CPM rule.
+#' counts samples changed by these two rules.
 #'
 #' @section One marker class:
 #' `parameters$markers_used` is `"both"` unless one marker class is missing:
