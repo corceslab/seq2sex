@@ -5,11 +5,10 @@
 #' CELLxGENE, CC BY 4.0), used in the tutorial: 50 randomly chosen nuclei
 #' from each of 12 donors (6 female, 6 male).
 #'
-#' To keep the object small, only the marker genes are kept as features,
-#' plus one feature, `other-genes`, that holds the sum of every other gene's
-#' counts in each cell. Each cell's total counts, and so the CPM values, are
-#' therefore the same as in the full data. The script that made it is in the
-#' package source, in `data-raw/`.
+#' Only the marker genes are kept as features, plus `other-genes`, the sum
+#' of every other gene's counts in each cell. Each cell's total counts, and
+#' so the CPM values, match the full data. The script that made it is in
+#' `data-raw/` in the package source.
 #'
 #' @format A Seurat object with 11 features (the 10 human RNA marker genes
 #'   and `other-genes`) and 600 cells (12 samples of 50 cells):

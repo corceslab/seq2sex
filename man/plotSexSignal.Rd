@@ -15,43 +15,35 @@ plotSexSignal(
 )
 }
 \arguments{
-\item{results}{the list returned by \code{predictSex()}, or a tibble with
-\code{male_signal}, \code{female_signal} and \code{predicted_sex} columns (e.g.
-\code{classifySex()} output, or \code{predictSex()$results}). With the list, the
-thresholds and pseudocount are taken from its \code{parameters} unless given
-below. A \code{reported_sex}
-column adds mismatch coloring; with a \code{sample} column too, the
-mismatches are listed and labeled.}
+\item{results}{the \code{\link[=predictSex]{predictSex()}} list, or a tibble with \code{male_signal},
+\code{female_signal} and \code{predicted_sex} columns (e.g. from \code{\link[=classifySex]{classifySex()}}).
+A \code{reported_sex} column adds mismatch coloring. With a \code{sample} column
+too, mismatches are listed and labeled.}
 
-\item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},
-taken from \code{results$parameters} when \code{results} is the \code{predictSex()}
-list. Otherwise the default thresholds of the modality the results come
-from (a \code{modality} column, or the \code{"modality"} attribute that
-\code{predictSex()} sets on its \code{results}): RNA 2 and 0.1, ATAC 0.5 and 0.1,
-WGS 0.5 and 0.2; the RNA ones when the modality is not known.}
+\item{male_threshold, female_threshold}{the thresholds to draw. Default
+\code{NULL}: from \code{results$parameters} for the \code{\link[=predictSex]{predictSex()}} list, otherwise
+the modality defaults (RNA 2 and 0.1, ATAC 0.5 and 0.1, WGS 0.5 and
+0.2). The modality comes from a \code{modality} column or attribute, and is
+taken as RNA if unknown.}
 
-\item{pseudocount}{added to both signals on the log scale, so that the
-axes show \code{log10(signal + pseudocount)}, match the ratio that was
-classified and keep a zero signal on the plot. If \code{NULL}, taken from \code{results$parameters} when available,
-otherwise 1.}
+\item{pseudocount}{added to both signals on the log scale, so the axes
+match the classified ratio and zero signals stay on the plot. Default
+\code{NULL}: from \code{results$parameters} if available, otherwise 1.}
 
-\item{log_scale}{plot \code{log10(signal + pseudocount)} on both axes
-(default) or the signal.}
+\item{log_scale}{plot \code{log10(signal + pseudocount)} (default) or the
+signal.}
 
 \item{title, subtitle}{optional. The default subtitle lists the mismatches
-and any sample that cannot be plotted (e.g. a zero signal on the log
-scale with \code{pseudocount = 0}). The thresholds used are in
-\code{results$parameters$threshold_note}.}
+and any sample that cannot be plotted on the log scale. How the
+thresholds were set is in \code{results$parameters$threshold_note}.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Scatter plot of female marker signal (x) against male marker signal (y),
-one point per sample, for any modality. The two thresholds are drawn
-as dashed lines, and the male (above the upper line), ambiguous and female
-(below the lower line) zones are shaded. Points are colored as in
-\code{plotSexRatio()}, and mismatches are labeled (with the \code{ggrepel} package,
+Scatter plot of female (x) against male (y) marker signal, one point per
+sample, for any modality. Thresholds are dashed lines, and the zones are
+shaded as in \code{\link[=plotSexRatio]{plotSexRatio()}}. Mismatches are labeled (with \code{ggrepel},
 if installed).
 }
 \examples{

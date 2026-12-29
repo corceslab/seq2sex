@@ -23,11 +23,10 @@ CELLxGENE, CC BY 4.0), used in the tutorial: 50 randomly chosen nuclei
 from each of 12 donors (6 female, 6 male).
 }
 \details{
-To keep the object small, only the marker genes are kept as features,
-plus one feature, \code{other-genes}, that holds the sum of every other gene's
-counts in each cell. Each cell's total counts, and so the CPM values, are
-therefore the same as in the full data. The script that made it is in the
-package source, in \verb{data-raw/}.
+Only the marker genes are kept as features, plus \code{other-genes}, the sum
+of every other gene's counts in each cell. Each cell's total counts, and
+so the CPM values, match the full data. The script that made it is in
+\verb{data-raw/} in the package source.
 }
 \examples{
 data(sample_data)

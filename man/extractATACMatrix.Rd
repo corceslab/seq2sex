@@ -16,132 +16,81 @@ extractATACMatrix(
 )
 }
 \arguments{
-\item{object}{the counts, features (peaks or tiles) x cells or samples, as
-one of:
+\item{object}{a features x cells (or samples) count matrix, as one of:
 \itemize{
-\item a path: a Cell Ranger ATAC or ARC matrix folder
-(\code{filtered_peak_bc_matrix}, or a folder holding it), \code{.h5} file or
-\code{.mtx}/\code{.mtx.gz} file (with its features or \code{peaks.bed} file and
-barcodes file next to it); an AnnData \code{.h5ad} file (e.g. a SnapATAC
-cell x bin matrix); or a table with one feature per row and one column
-per cell (\code{.tsv}, \code{.csv}, gzipped or not, e.g. a UCSC Cell Browser
-\code{exprMatrix.tsv.gz});
+\item a path: a Cell Ranger ATAC/ARC matrix folder or \code{.h5}, an
+\code{.mtx} with its features and barcodes files, an \code{.h5ad} file, or a
+\code{.tsv}/\code{.csv} table with one feature per row;
 \item a \code{matrix}, \code{dgCMatrix} or BPCells \code{IterableMatrix};
-\item a \code{SummarizedExperiment} (e.g. from \code{ArchR::getMatrixFromProject()})
-or \code{SingleCellExperiment};
-\item a Seurat object (e.g. a Signac object without fragment files);
-the counts layer is read, and a Seurat v5 assay split into several
-counts layers is read as one.
+\item a \code{SummarizedExperiment} or \code{SingleCellExperiment};
+\item a Seurat object (counts layer).
 }
-Features are read from the region names (\code{chr1-1000-1500},
-\code{chr1:1000-1500}, \code{chr1_1000_1500}) or, for a \code{SummarizedExperiment},
-from its row ranges.}
+Feature names must be regions (\code{chr1-1000-1500}, \code{chr1:1000-1500} or
+\code{chr1_1000_1500}), except for a \code{SummarizedExperiment} with row ranges.}
 
-\item{markers}{a markers tibble from \code{getSexMarkers(assay = "ATAC", ...)},
-with columns \code{chrom}, \code{start}, \code{end}, \code{class}. The genome build must
-match the one the matrix features use.}
+\item{markers}{markers from \code{getSexMarkers(assay = "ATAC", ...)}, for the
+genome build the matrix uses.}
 
-\item{sample_labels}{which sample each cell (column) belongs to: a
-cell metadata column name (object metadata, or \code{cell_metadata} for a
-path), or a vector with one value per column (with \code{cell_metadata}: one
-value per row of it). Cells with a missing sample are left out.
-Default \code{NULL}:
-\itemize{
-\item a path with \code{cell_metadata}: its \code{"sample"} column, or one
-sample named after the file or folder if it has none;
-\item a path without \code{cell_metadata}: one sample named after the
-file or folder;
-\item a Seurat object or \code{SingleCellExperiment}: one sample for all
-cells (\code{"all_cells"});
-\item a \code{SummarizedExperiment} with a \code{Sample} column (e.g. from
-\code{ArchR::getMatrixFromProject()}): one sample per \code{Sample} value;
-\item a plain matrix or other \code{SummarizedExperiment}: one sample
-per column.
-}}
+\item{sample_labels}{which sample each column belongs to: a metadata
+column name, or a vector with one value per column (per row of
+\code{cell_metadata}, if given). Columns with no sample are dropped. If
+\code{NULL}: the \code{"sample"} column of \code{cell_metadata}, else one sample for
+a path (named after it) or a Seurat object or \code{SingleCellExperiment}
+(\code{"all_cells"}), one per \code{Sample} value for a \code{SummarizedExperiment}
+that has one, and one per column otherwise.}
 
-\item{reported_sex}{optional reported sex, given like \code{sample_labels},
-reduced to one value per sample and returned as a \code{reported_sex}
-column. With \code{cell_metadata}, its \code{"reported_sex"} column is used if
-this is \code{NULL}.}
+\item{reported_sex}{optional reported sex, given like \code{sample_labels}
+(default: a \code{"reported_sex"} column of \code{cell_metadata}).}
 
 \item{cell_metadata}{for a path only: optional data frame with one row per
-cell, holding the cell barcodes and the columns named by
-\code{sample_labels} and \code{reported_sex}, as for a pooled fragment file in
-\code{extractATAC()}. Matrix columns whose barcode is not in \code{cell_metadata}
-are left out.}
+cell, as in \code{\link[=extractATAC]{extractATAC()}}. Columns not in it are dropped.}
 
-\item{barcode_labels}{with \code{cell_metadata}: the column holding the cell
-barcodes, or a vector with one barcode per row of \code{cell_metadata},
-matched to the matrix column names. Default: the \code{"barcode"} column, or
-the row names of \code{cell_metadata} if there is no such column.}
+\item{barcode_labels}{with \code{cell_metadata}: the column (or a vector)
+holding the barcodes that match the matrix column names. Default: the
+\code{"barcode"} column, or the row names.}
 
-\item{use_assay}{for a Seurat object: the assay to read (default: the
-active assay if it is a Signac \code{ChromatinAssay}, otherwise the first
-\code{ChromatinAssay}, or the active assay if there is none). For a
-\code{SummarizedExperiment}: the assay to read (default: \code{"counts"}, or the
-first one). For an \code{.h5ad} file: a layer name (default: \code{X}).}
+\item{use_assay}{the assay or layer to read. Seurat: default is the active
+assay if it is a \code{ChromatinAssay}, else the first \code{ChromatinAssay}.
+\code{SummarizedExperiment}: default \code{"counts"}. \code{.h5ad}: default \code{X}.}
 
-\item{min_marker_reads_per_sample}{as in \code{extractATAC()}: counts in the marker
-regions needed for a call (default 50). Not used for a call from chrX
-alone; see below.}
+\item{min_marker_reads_per_sample}{as in \code{\link[=extractATAC]{extractATAC()}} (default 50).
+Not used for matrices without chrY.}
 }
 \value{
-a tibble with one row per sample, with the columns of
-\code{extractATAC()}.
+a tibble with the columns of \code{\link[=extractATAC]{extractATAC()}}. Matrices without
+chrY have extra columns (see Details).
 }
 \description{
-Sums the counts of the matrix features (peaks or genome tiles) that
-overlap the male and female marker regions, and returns one pseudobulk row
-per sample in the same form as \code{extractATAC()}. Use it when only a count
-matrix is available, without fragment files.
+Sums the counts of features (peaks or tiles) that overlap the marker
+regions. Use it when you have a count matrix but no fragment files.
 }
 \details{
-\strong{What is counted.} For each marker region, the counts of every feature
-that overlaps it by at least one base are added up (feature names are
-read as BED coordinates: 0-based start, end not included); a wide peak or
-tile also takes in signal next to the region. So the signal is on a different scale from fragment
-counts: peak matrices from Signac count fragments, ArchR peak matrices
-count insertions (about two per fragment), and tile matrices are often
-binary (a cell has signal in a tile or not), so their signal is the number
-of cells. \code{predictSex()} therefore sets the thresholds from the data where
-it can, and warns when it has to use the default thresholds.
+\strong{Signal scale.} A wide peak or tile also picks up signal next to a
+region. ArchR peak matrices count insertions (about two per fragment) and
+tile matrices often count cells. \code{\link[=predictSex]{predictSex()}} sets thresholds from the
+data where it can.
 
-\strong{Tile matrices with filtered tiles.} Some pipelines remove the tiles with
-the highest coverage, treating them as artifacts. In females these
-include the most female-specific tiles (the XIST promoter and parts of
-FIRRE), so the female signal of such a matrix is low and can even be higher
-in males than in females. The male signal (chrY) is not affected, so the
-calls still separate the sexes, mainly on the male signal. If the
-\code{female_signal} of known female samples is unexpectedly low, check whether
-the tiles holding the female regions are missing from the matrix.
+\strong{Large files.} Only the features that overlap a marker region are kept
+in memory.
 
-\strong{Matrices without chrY.} Some pipelines remove chrY, so the male signal
-cannot be measured. For human and mouse data with the markers from
-\code{getSexMarkers()}, a peak matrix without chrY features is then called from
-the female regions alone (the XIST/Xist promoter and FIRRE/Firre). Their
-counts depend on depth, so they are scaled to the counts on a whole
-reference chromosome (human chr21, mouse chr19): \code{female_signal} is the
-female-region count per million reference counts, and \code{male_signal} is 0.
-Two columns are added: \code{female_counts} (the raw count) and
-\code{autosomal_reference_counts} (the reference chromosome count), and
-\code{absent_marker_class} is \code{"male"}. A sample with fewer than 50,000
-reference counts is \code{"insufficient_evidence"}; this replaces
-\code{min_marker_reads_per_sample}, which is not used here. A minimum on the female-region counts would mark males (who have few
-such counts) as having too little evidence, while the reference count
-measures the depth of every sample alike. \code{predictSex()} then uses its
-own cutoffs (see \code{male_threshold} there). This is not done for tile
-matrices, where the female regions do not separate the sexes well, for
-other species, or with your own markers (\code{female_markers} or
-\code{male_markers} in \code{predictSex()}).
+\strong{Filtered tile matrices.} Some pipelines remove the highest-coverage
+tiles, which in females include the most female-specific ones. Then
+\code{female_signal} is low and calls rest on chrY. If known females have
+low \code{female_signal}, check whether the tiles over the female regions are
+missing.
 
-\strong{Checks.} It stops when the features are not genomic regions (e.g. a
-gene activity matrix; in a multiome file only the peaks are counted), when the matrix has no features on the chromosome
-of one marker class and no call from chrX alone is possible (see above),
-and when the values are not whole numbers (normalized data; give the raw
-counts).
+\strong{Matrices without chrY.} A human or mouse peak matrix with no chrY
+features is called from the female regions alone (built-in markers only,
+not tile matrices). \code{female_signal} is then the female-region count per
+million counts on chr21 (human) or chr19 (mouse), and \code{male_signal} is 0.
+Extra columns are \code{female_counts} (raw count) and \code{absent_marker_class}
+(\code{"male"}). Samples with under 50,000 reference counts are
+\code{"insufficient_evidence"}.
 
-Only the rows that overlap a marker region are read into memory, so large
-files are read in one pass without loading the whole matrix.
+\strong{Errors.} Stops if the features are not genomic regions (such as a gene
+activity matrix), if the values are not whole numbers (give raw counts),
+or if one marker class has no features and a chrX-only call is not
+possible.
 }
 \examples{
 \dontrun{

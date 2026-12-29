@@ -23,74 +23,74 @@ plotMarkerGenes(
 )
 }
 \arguments{
-\item{object}{any RNA input that \code{extractRNA()} accepts: a \code{Seurat},
-\code{SingleCellExperiment} or \code{SummarizedExperiment} object, a MarchR
-project, a plain feature (gene) x cell/sample matrix of raw counts, or
-the path to a count file or Cell Ranger output.}
+\item{object}{raw counts, as one of:
+\itemize{
+\item a \code{Seurat}, \code{SingleCellExperiment} or \code{SummarizedExperiment}
+object (including a \code{DESeqDataSet}), in memory or on disk (BPCells);
+\item a MarchR project (genes matched by symbol);
+\item a gene x cell/sample matrix (\code{matrix}, \code{dgCMatrix} or BPCells
+\code{IterableMatrix});
+\item a path to Cell Ranger output (matrix folder, \code{outs} folder or
+\code{.h5}), a count file from STAR, featureCounts, HTSeq, RSEM, Salmon or
+kallisto, or a gene x sample count table (e.g. nf-core/rnaseq
+\code{salmon.merged.gene_counts.tsv}).
+}}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.
-If \code{NULL} (default), the shipped RNA markers for \code{species} are used;
-give \code{markers} for a custom marker set.}
+Default \code{NULL}: the shipped RNA markers for \code{species}.}
 
-\item{results}{optional: the list returned by \code{predictSex()} for the same
-\code{object} and \code{sample_labels}. The predicted and reported sex of each
-sample are taken from it (matched by sample name), and so is the
-species when \code{markers} and \code{species} are not given.}
+\item{results}{optional: the \code{\link[=predictSex]{predictSex()}} list for the same \code{object}
+and \code{sample_labels}. Predicted and reported sex are taken from it
+(matched by sample name), and so is the species if \code{markers} and
+\code{species} are not given.}
 
-\item{species}{used only when \code{markers} is \code{NULL}: the species whose
-shipped RNA markers to use (see \code{predictSex()}). Default \code{NULL}: the
-species of \code{results}, otherwise \code{"human"}.}
+\item{species}{the species whose shipped markers to use when \code{markers} is
+\code{NULL}. Default \code{NULL}: the species of \code{results}, otherwise \code{"human"}.}
 
-\item{sample_labels}{which sample each column belongs to, as for
-\code{extractRNA()}: a metadata column name, or a vector of length
-\code{ncol(object)}. Required for cell-level data; bulk
-\code{SummarizedExperiment} objects and count files default to one sample
-per column or file.}
+\item{sample_labels}{which sample each column belongs to: a metadata
+column name, or a vector of length \code{ncol(object)}. Columns labeled \code{NA}
+are dropped, with a message. Required for cell-level data. Defaults:
+\code{colnames(object)} for a bulk \code{SummarizedExperiment}, one sample per
+dataset for a MarchR project, and the file or folder name (or the
+column names of a multi-sample table) for a path. For a path, one value
+renames the sample, and for Cell Ranger output one value per barcode
+splits it into samples.}
 
-\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}:
-the assay to read counts from. Default \code{NULL} uses the active assay
-(Seurat) or the \code{"counts"} assay (it stops if there is none, listing the
-assays, so that normalized values are never read by mistake).}
+\item{use_assay}{the assay to read. Default \code{NULL}: the active assay
+(Seurat), \code{"GeneExpressionMatrix"} (MarchR) or \code{"counts"}. If there is no
+\code{"counts"} assay it stops and lists the assays, so normalized values are
+never read by mistake.}
 
-\item{use_layer}{for \code{Seurat} only: the layer (formerly "slot") to read
-counts from. Default \code{NULL} uses \code{"counts"}. Counts split over several
-layers (\code{counts.1}, \code{counts.2}, ..., e.g. after \code{split()}) are read
-together.}
+\item{use_layer}{\code{Seurat} only: the layer to read. Default \code{NULL}:
+\code{"counts"}. Split layers (\code{counts.1}, \code{counts.2}, ...) are read together.}
 
-\item{reported_sex, predicted_sex}{optional, instead of \code{results}: one
-value per sample, as a vector named by sample (or, unnamed, one
-value per sample in the sorted order of the sample names).
-\code{reported_sex} can also be a metadata column name or a vector with one
-value per cell, reduced to one value per sample as in \code{predictSex()};
-it is read by its first letter, ignoring case. Values given here replace
-those from \code{results}.}
+\item{reported_sex, predicted_sex}{optional, and override \code{results}: one
+value per sample, named by sample (unnamed: in sorted sample-name
+order). \code{reported_sex} can also be a metadata column name or one value
+per cell, reduced to one per sample and read as in \code{\link[=predictSex]{predictSex()}}.}
 
-\item{plot_type}{\code{"dotplot"} (default; one point per sample, split by
-reported sex, with samples without one under \code{"Unknown"}) or
-\code{"histogram"} (a histogram for each gene instead of points; for many
-samples). The dot plot spreads overlapping points with the
-\code{ggbeeswarm} package and labels mismatches with \code{ggrepel}, when they are
-installed. Marker genes missing from the data are named in the caption.}
+\item{plot_type}{\code{"dotplot"} (default; one point per sample, with samples
+of unknown reported sex under \code{"Unknown"}) or \code{"histogram"} (for many
+samples). The dot plot uses \code{ggbeeswarm} and \code{ggrepel} when installed.}
 
 \item{log_scale}{plot \code{log10(CPM + 1)} (default) or CPM.}
 
-\item{bins}{number of histogram bins (histogram only).}
+\item{bins}{number of histogram bins.}
 
 \item{title, subtitle}{optional. The default subtitle lists the
 mismatches.}
 
-\item{verbose}{logical; print progress messages. Default \code{TRUE}.}
+\item{verbose}{print progress messages. Default \code{TRUE}.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Shows the CPM of every marker gene in every sample, one panel per
-gene, to show which genes drove a call. By default a dot plot: one point
-per sample, split by reported sex and colored by predicted sex, with
-mismatches (predicted sex different from reported sex) highlighted and
-labeled. With the \code{ggh4x} package installed, each gene's panel header is
-colored by its class (female or male marker).
+Plots the CPM of every marker gene in every sample, one panel per gene,
+to show which genes drove a call. Points are split by reported sex,
+colored by predicted sex, and mismatches are highlighted and labeled. With
+the \code{ggh4x} package installed, panel headers are colored by marker class.
+Marker genes missing from the data are named in the caption.
 }
 \examples{
 data(sample_data)

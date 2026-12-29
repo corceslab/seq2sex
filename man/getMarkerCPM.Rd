@@ -13,28 +13,37 @@ getMarkerCPM(
 )
 }
 \arguments{
-\item{object}{any RNA input that \code{extractRNA()} accepts: a \code{Seurat},
-\code{SingleCellExperiment} or \code{SummarizedExperiment} object, a MarchR
-project, a plain feature (gene) x cell/sample matrix of raw counts, or
-the path to a count file or Cell Ranger output.}
+\item{object}{raw counts, as one of:
+\itemize{
+\item a \code{Seurat}, \code{SingleCellExperiment} or \code{SummarizedExperiment}
+object (including a \code{DESeqDataSet}), in memory or on disk (BPCells);
+\item a MarchR project (genes matched by symbol);
+\item a gene x cell/sample matrix (\code{matrix}, \code{dgCMatrix} or BPCells
+\code{IterableMatrix});
+\item a path to Cell Ranger output (matrix folder, \code{outs} folder or
+\code{.h5}), a count file from STAR, featureCounts, HTSeq, RSEM, Salmon or
+kallisto, or a gene x sample count table (e.g. nf-core/rnaseq
+\code{salmon.merged.gene_counts.tsv}).
+}}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
-\item{sample_labels}{which sample each column belongs to, as for
-\code{extractRNA()}: a metadata column name, or a vector of length
-\code{ncol(object)}. Required for cell-level data; bulk
-\code{SummarizedExperiment} objects and count files default to one sample
-per column or file.}
+\item{sample_labels}{which sample each column belongs to: a metadata
+column name, or a vector of length \code{ncol(object)}. Columns labeled \code{NA}
+are dropped, with a message. Required for cell-level data. Defaults:
+\code{colnames(object)} for a bulk \code{SummarizedExperiment}, one sample per
+dataset for a MarchR project, and the file or folder name (or the
+column names of a multi-sample table) for a path. For a path, one value
+renames the sample, and for Cell Ranger output one value per barcode
+splits it into samples.}
 
-\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}:
-the assay to read counts from. Default \code{NULL} uses the active assay
-(Seurat) or the \code{"counts"} assay (it stops if there is none, listing the
-assays, so that normalized values are never read by mistake).}
+\item{use_assay}{the assay to read. Default \code{NULL}: the active assay
+(Seurat), \code{"GeneExpressionMatrix"} (MarchR) or \code{"counts"}. If there is no
+\code{"counts"} assay it stops and lists the assays, so normalized values are
+never read by mistake.}
 
-\item{use_layer}{for \code{Seurat} only: the layer (formerly "slot") to read
-counts from. Default \code{NULL} uses \code{"counts"}. Counts split over several
-layers (\code{counts.1}, \code{counts.2}, ..., e.g. after \code{split()}) are read
-together.}
+\item{use_layer}{\code{Seurat} only: the layer to read. Default \code{NULL}:
+\code{"counts"}. Split layers (\code{counts.1}, \code{counts.2}, ...) are read together.}
 }
 \value{
 a long-format tibble with columns \code{gene}, \code{class}, \code{sample},
@@ -42,7 +51,7 @@ a long-format tibble with columns \code{gene}, \code{class}, \code{sample},
 }
 \description{
 Pseudobulks \code{object} by sample and returns the CPM of each marker gene
-that is present: the per-gene values that \code{extractRNA()} averages into
+present: the per-gene values that \code{\link[=extractRNA]{extractRNA()}} averages into
 \code{male_signal} and \code{female_signal}.
 }
 \examples{

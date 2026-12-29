@@ -12,31 +12,33 @@ extractWGS(bam_file, markers, min_marker_reads_per_sample = 500)
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "WGS", ...)},
 with columns \code{chrom} and \code{class} (\code{"female"} or \code{"male"}).}
 
-\item{min_marker_reads_per_sample}{minimum number of mapped reads on the marker
+\item{min_marker_reads_per_sample}{minimum mapped reads on the marker
 chromosomes (chrX and chrY together) for the sample to be called.
-Default 500. Real whole-genome data has far more, so this only catches
-almost empty files.}
+Default 500, which only catches nearly empty files.}
 }
 \value{
-a one-row tibble: \code{sample} (the sample name, from the file
-name, or from the folder name when the file has a standard aligner name
-such as \code{possorted_bam.bam}), \code{male_signal} and \code{female_signal} (mapped
-reads per base, averaged over the chromosomes of that class, so
-chromosome length does not bias the ratio), \code{marker_reads} (mapped reads
-on the marker chromosomes) and \code{evidence_ok}. chrX signal should never
-be zero in real WGS data, so \code{evidence_ok} is \code{FALSE} when
-\code{female_signal} is 0 or \code{marker_reads} is below \code{min_marker_reads_per_sample}, and \code{predictSex()} labels the sample
-\code{"insufficient_evidence"}.
+a one-row tibble:
+\itemize{
+\item \code{sample}: from the file name, or the folder name for a standard
+aligner name such as \code{possorted_bam.bam};
+\item \code{male_signal}, \code{female_signal}: mapped reads per base, averaged
+over the class's chromosomes (so chromosome length does not bias the
+ratio);
+\item \code{marker_reads}: mapped reads on the marker chromosomes;
+\item \code{evidence_ok}: \code{FALSE} if \code{female_signal} is 0 (chrX should
+never be empty) or \code{marker_reads} is below
+\code{min_marker_reads_per_sample}.
+}
 }
 \description{
-Gets mapped-read counts per chromosome from a BAM/CRAM index with
+Reads mapped-read counts per chromosome from a BAM/CRAM index with
 \verb{samtools idxstats}, so no reads are scanned. The file must be indexed
 (\code{.bai}/\code{.crai}) and \code{samtools} must be on \code{PATH} (see
-\code{checkDependencies()}).
+\code{\link[=checkDependencies]{checkDependencies()}}). Most users call it through \code{\link[=predictSex]{predictSex()}}.
 }
 \details{
-\strong{Chromosome names.} \code{"chrX"} in the markers also matches \code{"X"} in the
-file, and the other way round.
+\code{"chrX"} in the markers matches \code{"X"} in the file, and the other way
+round.
 }
 \examples{
 # needs samtools

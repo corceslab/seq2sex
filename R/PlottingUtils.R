@@ -231,19 +231,10 @@ seq2sexPalette <- function() {
 #' Get the CPM of each marker gene per sample (RNA)
 #'
 #' Pseudobulks `object` by sample and returns the CPM of each marker gene
-#' that is present: the per-gene values that `extractRNA()` averages into
+#' present: the per-gene values that [extractRNA()] averages into
 #' `male_signal` and `female_signal`.
 #'
 #' @inheritParams extractRNA
-#' @param object any RNA input that `extractRNA()` accepts: a `Seurat`,
-#'   `SingleCellExperiment` or `SummarizedExperiment` object, a MarchR
-#'   project, a plain feature (gene) x cell/sample matrix of raw counts, or
-#'   the path to a count file or Cell Ranger output.
-#' @param sample_labels which sample each column belongs to, as for
-#'   `extractRNA()`: a metadata column name, or a vector of length
-#'   `ncol(object)`. Required for cell-level data; bulk
-#'   `SummarizedExperiment` objects and count files default to one sample
-#'   per column or file.
 #'
 #' @return a long-format tibble with columns `gene`, `class`, `sample`,
 #'   `cpm`.
@@ -300,42 +291,33 @@ getMarkerCPM <- function(object,
 
 #' Plot the CPM of each marker gene per sample (RNA)
 #'
-#' Shows the CPM of every marker gene in every sample, one panel per
-#' gene, to show which genes drove a call. By default a dot plot: one point
-#' per sample, split by reported sex and colored by predicted sex, with
-#' mismatches (predicted sex different from reported sex) highlighted and
-#' labeled. With the `ggh4x` package installed, each gene's panel header is
-#' colored by its class (female or male marker).
+#' Plots the CPM of every marker gene in every sample, one panel per gene,
+#' to show which genes drove a call. Points are split by reported sex,
+#' colored by predicted sex, and mismatches are highlighted and labeled. With
+#' the `ggh4x` package installed, panel headers are colored by marker class.
+#' Marker genes missing from the data are named in the caption.
 #'
 #' @inheritParams getMarkerCPM
+#' @inheritParams plotSexRatio
 #' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
-#'   If `NULL` (default), the shipped RNA markers for `species` are used;
-#'   give `markers` for a custom marker set.
-#' @param results optional: the list returned by `predictSex()` for the same
-#'   `object` and `sample_labels`. The predicted and reported sex of each
-#'   sample are taken from it (matched by sample name), and so is the
-#'   species when `markers` and `species` are not given.
-#' @param species used only when `markers` is `NULL`: the species whose
-#'   shipped RNA markers to use (see `predictSex()`). Default `NULL`: the
-#'   species of `results`, otherwise `"human"`.
-#' @param reported_sex,predicted_sex optional, instead of `results`: one
-#'   value per sample, as a vector named by sample (or, unnamed, one
-#'   value per sample in the sorted order of the sample names).
-#'   `reported_sex` can also be a metadata column name or a vector with one
-#'   value per cell, reduced to one value per sample as in `predictSex()`;
-#'   it is read by its first letter, ignoring case. Values given here replace
-#'   those from `results`.
-#' @param plot_type `"dotplot"` (default; one point per sample, split by
-#'   reported sex, with samples without one under `"Unknown"`) or
-#'   `"histogram"` (a histogram for each gene instead of points; for many
-#'   samples). The dot plot spreads overlapping points with the
-#'   `ggbeeswarm` package and labels mismatches with `ggrepel`, when they are
-#'   installed. Marker genes missing from the data are named in the caption.
+#'   Default `NULL`: the shipped RNA markers for `species`.
+#' @param results optional: the [predictSex()] list for the same `object`
+#'   and `sample_labels`. Predicted and reported sex are taken from it
+#'   (matched by sample name), and so is the species if `markers` and
+#'   `species` are not given.
+#' @param species the species whose shipped markers to use when `markers` is
+#'   `NULL`. Default `NULL`: the species of `results`, otherwise `"human"`.
+#' @param reported_sex,predicted_sex optional, and override `results`: one
+#'   value per sample, named by sample (unnamed: in sorted sample-name
+#'   order). `reported_sex` can also be a metadata column name or one value
+#'   per cell, reduced to one per sample and read as in [predictSex()].
+#' @param plot_type `"dotplot"` (default; one point per sample, with samples
+#'   of unknown reported sex under `"Unknown"`) or `"histogram"` (for many
+#'   samples). The dot plot uses `ggbeeswarm` and `ggrepel` when installed.
 #' @param log_scale plot `log10(CPM + 1)` (default) or CPM.
-#' @param bins number of histogram bins (histogram only).
 #' @param title,subtitle optional. The default subtitle lists the
 #'   mismatches.
-#' @param verbose logical; print progress messages. Default `TRUE`.
+#' @param verbose print progress messages. Default `TRUE`.
 #'
 #' @return a `ggplot2` object.
 #'
@@ -668,35 +650,29 @@ plotMarkerGenes <- function(object,
 
 #' Plot the male/female signal ratio of each sample
 #'
-#' Shows the ratio of male to female marker signal that each call rests on,
-#' for any modality. By default a dot plot: one point per sample along
-#' the ratio, in one row per reported sex, colored by predicted sex, with
-#' mismatches (predicted sex different from reported sex) highlighted and
-#' labeled. The thresholds are drawn as dashed lines and the female,
-#' ambiguous and male zones are shaded.
+#' Plots the male/female signal ratio that each call rests on, for any
+#' modality. In the default dot plot, samples are in one row per reported
+#' sex, colored by predicted sex, with mismatches highlighted and labeled.
+#' Thresholds are dashed lines, and the female, ambiguous and male zones are
+#' shaded.
 #'
-#' @param results the list returned by `predictSex()`, or a tibble with
-#'   `ratio` and `predicted_sex` columns (e.g. `classifySex()` output, or
-#'   `predictSex()$results`). With the list, the thresholds are taken from
-#'   its `parameters` unless given below. A `reported_sex` column splits the
-#'   samples by reported sex (without it, or where it is missing, they are
-#'   in a row labeled `"Unknown"`) and adds mismatch coloring; with a
-#'   `sample` column too, mismatches are listed and labeled.
-#' @param male_threshold,female_threshold the thresholds to draw. If `NULL`,
-#'   taken from `results$parameters` when `results` is the `predictSex()`
-#'   list. Otherwise the default thresholds of the modality the results come
-#'   from (a `modality` column, or the `"modality"` attribute that
-#'   `predictSex()` sets on its `results`): RNA 2 and 0.1, ATAC 0.5 and 0.1,
-#'   WGS 0.5 and 0.2; the RNA ones when the modality is not known.
-#' @param plot_type `"dotplot"` (default; one point per sample) or
-#'   `"histogram"` (for many samples). The dot plot spreads overlapping
-#'   points with the `ggbeeswarm` package and labels mismatches with
-#'   `ggrepel`, when they are installed.
+#' @param results the [predictSex()] list, or a tibble with `ratio` and
+#'   `predicted_sex` columns (e.g. from [classifySex()]). A `reported_sex`
+#'   column splits the rows by reported sex (`"Unknown"` if missing) and adds
+#'   mismatch coloring. With a `sample` column too, mismatches are listed
+#'   and labeled.
+#' @param male_threshold,female_threshold the thresholds to draw. Default
+#'   `NULL`: from `results$parameters` for the [predictSex()] list, otherwise
+#'   the modality defaults (RNA 2 and 0.1, ATAC 0.5 and 0.1, WGS 0.5 and
+#'   0.2). The modality comes from a `modality` column or attribute, and is
+#'   taken as RNA if unknown.
+#' @param plot_type `"dotplot"` (default) or `"histogram"` (for many
+#'   samples). The dot plot uses `ggbeeswarm` and `ggrepel` when installed.
 #' @param log_scale plot `log10(ratio)` (default) or the ratio.
-#' @param bins number of histogram bins (histogram only).
+#' @param bins number of histogram bins.
 #' @param title,subtitle optional. The default subtitle lists the mismatches
-#'   and any sample that cannot be plotted (e.g. a ratio of 0 on the log
-#'   scale). The thresholds used are in `results$parameters$threshold_note`.
+#'   and any sample that cannot be plotted on the log scale. How the
+#'   thresholds were set is in `results$parameters$threshold_note`.
 #'
 #' @return a `ggplot2` object.
 #'
@@ -799,36 +775,21 @@ plotSexRatio <- function(results,
 
 #' Plot male- against female-associated signal
 #'
-#' Scatter plot of female marker signal (x) against male marker signal (y),
-#' one point per sample, for any modality. The two thresholds are drawn
-#' as dashed lines, and the male (above the upper line), ambiguous and female
-#' (below the lower line) zones are shaded. Points are colored as in
-#' `plotSexRatio()`, and mismatches are labeled (with the `ggrepel` package,
+#' Scatter plot of female (x) against male (y) marker signal, one point per
+#' sample, for any modality. Thresholds are dashed lines, and the zones are
+#' shaded as in [plotSexRatio()]. Mismatches are labeled (with `ggrepel`,
 #' if installed).
 #'
-#' @param results the list returned by `predictSex()`, or a tibble with
-#'   `male_signal`, `female_signal` and `predicted_sex` columns (e.g.
-#'   `classifySex()` output, or `predictSex()$results`). With the list, the
-#'   thresholds and pseudocount are taken from its `parameters` unless given
-#'   below. A `reported_sex`
-#'   column adds mismatch coloring; with a `sample` column too, the
-#'   mismatches are listed and labeled.
-#' @param male_threshold,female_threshold the thresholds to draw. If `NULL`,
-#'   taken from `results$parameters` when `results` is the `predictSex()`
-#'   list. Otherwise the default thresholds of the modality the results come
-#'   from (a `modality` column, or the `"modality"` attribute that
-#'   `predictSex()` sets on its `results`): RNA 2 and 0.1, ATAC 0.5 and 0.1,
-#'   WGS 0.5 and 0.2; the RNA ones when the modality is not known.
-#' @param pseudocount added to both signals on the log scale, so that the
-#'   axes show `log10(signal + pseudocount)`, match the ratio that was
-#'   classified and keep a zero signal on the plot. If `NULL`, taken from `results$parameters` when available,
-#'   otherwise 1.
-#' @param log_scale plot `log10(signal + pseudocount)` on both axes
-#'   (default) or the signal.
-#' @param title,subtitle optional. The default subtitle lists the mismatches
-#'   and any sample that cannot be plotted (e.g. a zero signal on the log
-#'   scale with `pseudocount = 0`). The thresholds used are in
-#'   `results$parameters$threshold_note`.
+#' @inheritParams plotSexRatio
+#' @param results the [predictSex()] list, or a tibble with `male_signal`,
+#'   `female_signal` and `predicted_sex` columns (e.g. from [classifySex()]).
+#'   A `reported_sex` column adds mismatch coloring. With a `sample` column
+#'   too, mismatches are listed and labeled.
+#' @param pseudocount added to both signals on the log scale, so the axes
+#'   match the classified ratio and zero signals stay on the plot. Default
+#'   `NULL`: from `results$parameters` if available, otherwise 1.
+#' @param log_scale plot `log10(signal + pseudocount)` (default) or the
+#'   signal.
 #'
 #' @return a `ggplot2` object.
 #'

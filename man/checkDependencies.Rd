@@ -10,23 +10,21 @@ checkDependencies(modality = c("ATAC", "WGS", "RNA"))
 \item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 }
 \value{
-invisibly \code{TRUE} if all the tools are found; errors otherwise,
-naming the missing tools and the input each is for.
+invisibly \code{TRUE} if all tools are found. Otherwise an error names
+the missing tools, the input each is for, and how to install them.
 }
 \description{
-Checks the command-line tools that a modality's file input needs:
+Checks the command-line tools needed for a modality's file input:
 \itemize{
-\item \code{"ATAC"}: \code{bedtools} for fragment files, \code{tabix} for fragment files
-with a tabix index (\code{.tbi}), and \code{samtools} for BAM or CRAM files. Peak or
-tile matrices and ATAC objects need none of them.
-\item \code{"WGS"}: \code{samtools} for BAM or CRAM files.
-\item \code{"RNA"}: \code{samtools} for BAM or CRAM files. Other RNA input needs
-none.
+\item \code{"ATAC"}: \code{bedtools} for fragment files, \code{tabix} for indexed
+(\code{.tbi}) fragment files, \code{samtools} for BAM or CRAM files. Matrices and
+ATAC objects need none.
+\item \code{"WGS"} and \code{"RNA"}: \code{samtools} for BAM or CRAM files. Other RNA
+input needs none.
 }
-Stops with install hints if a tool is missing. Each extraction function
-only needs the tools for its own input, so for ATAC a missing tool that
-you do not use (e.g. \code{samtools} when you only read fragment files) can be
-ignored.
+Each extractor only needs the tools for its own input, so you can ignore
+a missing tool you do not use (e.g. \code{samtools} if you only read fragment
+files).
 }
 \examples{
 # TRUE if samtools is on PATH, otherwise an error with install hints

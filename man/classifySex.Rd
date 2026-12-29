@@ -26,21 +26,21 @@ length as \code{male_signal}.}
 0.1 (the RNA defaults).}
 
 \item{evidence_ok}{logical, recycled to the length of \code{male_signal}.
-Values that are \code{FALSE} or \code{NA} are labeled \code{"insufficient_evidence"}. Mainly
-used by \code{predictSex()}. Default \code{TRUE}.}
+\code{FALSE} or \code{NA} values are labeled \code{"insufficient_evidence"}. Default
+\code{TRUE}.}
 }
 \value{
 a tibble with columns \code{male_signal}, \code{female_signal}, \code{ratio},
 \code{predicted_sex} (\code{"M"}, \code{"F"}, \code{"ambiguous"} or
-\code{"insufficient_evidence"}; also \code{"insufficient_evidence"} when \code{ratio} is
-\code{NA}) and \code{evidence_ok}.
+\code{"insufficient_evidence"}, which is also used when \code{ratio} is \code{NA}) and
+\code{evidence_ok}.
 }
 \description{
-The classification step shared by every modality. Computes
+Computes
 \code{ratio = (male_signal + pseudocount) / (female_signal + pseudocount)} and
-calls each value \code{"M"} if \code{ratio > male_threshold}, \code{"F"} if
+calls \code{"M"} if \code{ratio > male_threshold}, \code{"F"} if
 \code{ratio <= female_threshold}, and \code{"ambiguous"} in between. Unlike
-\code{predictSex()}, it uses the thresholds as given and does no calibration.
+\code{\link[=predictSex]{predictSex()}}, it uses the thresholds as given, with no calibration.
 }
 \examples{
 classifySex(male_signal = c(500, 2, 0), female_signal = c(10, 800, 5))

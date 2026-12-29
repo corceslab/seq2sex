@@ -1,27 +1,25 @@
 #' Get the shipped sex markers for a species, assay and genome build
 #'
-#' Reads the marker file for `species` and `assay` from the folder
-#' `system.file("extdata", "markers", package = "seq2sex")`
-#' (`<species>_RNA.tsv`, `<species>_RNA_<genome_build>.bed`,
-#' `<species>_ATAC_<genome_build>.bed` or `<species>_WGS.tsv`). Stops with
-#' the list of available files if there is no file for the combination. To
-#' use other genes, regions, species or genome builds, give both
-#' `female_markers` and `male_markers` to `predictSex()`.
+#' Reads the marker file for `species` and `assay` from
+#' `system.file("extdata", "markers", package = "seq2sex")`. Stops, listing
+#' the available files, if there is none for the combination. For other
+#' genes, regions, species or builds, give both `female_markers` and
+#' `male_markers` to [predictSex()].
 #'
 #' @param assay one of `"RNA"`, `"ATAC"`, `"WGS"`.
 #' @inheritParams predictSex
 #'
 #' @return a tibble of markers. The columns depend on `assay`:
-#'   - `RNA` with a `genome_build` (for BAM input): `chrom`, `start`, `end`,
-#'     `class` and `gene`, one row per gene (two rows for a gene annotated at
-#'     two places). Builds: human hg38, hg19; mouse mm10, mm39; chimp
-#'     panTro6; macaque rheMac10; marmoset calJac4; rat rn7, rn6.
-#'   - `RNA` without a `genome_build`: `gene`, `class` (`"female"` or `"male"`) and `aliases`: other
-#'     feature names of the same gene, separated by `";"` (Ensembl gene IDs,
-#'     and NCBI `LOC` IDs where a gene model has no symbol). A marker whose
-#'     own name is not a feature in the data is matched through its first
-#'     alias that is (an Ensembl ID also matches a versioned feature, e.g.
-#'     `ENSG00000229807.13`) and is reported under the marker name.
+#'   - `RNA` without `genome_build`: `gene`, `class` (`"female"` or `"male"`)
+#'     and `aliases`, other names of the gene separated by `";"` (Ensembl IDs,
+#'     and NCBI `LOC` IDs where a gene has no symbol). A marker missing from
+#'     the data is matched through its first alias that is present (Ensembl
+#'     IDs also match versioned IDs such as `ENSG00000229807.13`) and is
+#'     reported under the marker name.
+#'   - `RNA` with `genome_build` (for BAM input): `chrom`, `start`, `end`,
+#'     `class` and `gene`, one row per gene locus. Builds: human hg38, hg19;
+#'     mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4;
+#'     rat rn7, rn6.
 #'   - `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`).
 #'   - `WGS`: `chrom`, `class` (`"female"` or `"male"`).
 #'

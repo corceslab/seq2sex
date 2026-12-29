@@ -1,31 +1,33 @@
 #' Extract WGS signal
 #'
-#' Gets mapped-read counts per chromosome from a BAM/CRAM index with
+#' Reads mapped-read counts per chromosome from a BAM/CRAM index with
 #' `samtools idxstats`, so no reads are scanned. The file must be indexed
 #' (`.bai`/`.crai`) and `samtools` must be on `PATH` (see
-#' `checkDependencies()`).
+#' [checkDependencies()]). Most users call it through [predictSex()].
 #'
 #' @param bam_file path to an indexed BAM or CRAM file.
 #' @param markers a markers tibble from `getSexMarkers(assay = "WGS", ...)`,
 #'   with columns `chrom` and `class` (`"female"` or `"male"`).
-#' @param min_marker_reads_per_sample minimum number of mapped reads on the marker
+#' @param min_marker_reads_per_sample minimum mapped reads on the marker
 #'   chromosomes (chrX and chrY together) for the sample to be called.
-#'   Default 500. Real whole-genome data has far more, so this only catches
-#'   almost empty files.
+#'   Default 500, which only catches nearly empty files.
 #'
-#' @return a one-row tibble: `sample` (the sample name, from the file
-#'   name, or from the folder name when the file has a standard aligner name
-#'   such as `possorted_bam.bam`), `male_signal` and `female_signal` (mapped
-#'   reads per base, averaged over the chromosomes of that class, so
-#'   chromosome length does not bias the ratio), `marker_reads` (mapped reads
-#'   on the marker chromosomes) and `evidence_ok`. chrX signal should never
-#'   be zero in real WGS data, so `evidence_ok` is `FALSE` when
-#'   `female_signal` is 0 or `marker_reads` is below `min_marker_reads_per_sample`, and `predictSex()` labels the sample
-#'   `"insufficient_evidence"`.
+#' @return a one-row tibble:
+#'   \itemize{
+#'     \item `sample`: from the file name, or the folder name for a standard
+#'     aligner name such as `possorted_bam.bam`;
+#'     \item `male_signal`, `female_signal`: mapped reads per base, averaged
+#'     over the class's chromosomes (so chromosome length does not bias the
+#'     ratio);
+#'     \item `marker_reads`: mapped reads on the marker chromosomes;
+#'     \item `evidence_ok`: `FALSE` if `female_signal` is 0 (chrX should
+#'     never be empty) or `marker_reads` is below
+#'     `min_marker_reads_per_sample`.
+#'   }
 #'
 #' @details
-#' **Chromosome names.** `"chrX"` in the markers also matches `"X"` in the
-#' file, and the other way round.
+#' `"chrX"` in the markers matches `"X"` in the file, and the other way
+#' round.
 #'
 #' @examples
 #' # needs samtools

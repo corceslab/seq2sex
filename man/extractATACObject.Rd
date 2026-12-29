@@ -14,67 +14,40 @@ extractATACObject(
 )
 }
 \arguments{
-\item{object}{one of: a Seurat object with a Signac \code{ChromatinAssay}
-whose fragment files are attached (\code{Signac::Fragments()}); an
-\code{ArchRProject}; a \code{MarchRProject}; or a BPCells fragments object
-(\code{IterableFragments}, e.g. from \code{BPCells::open_fragments_dir()}).}
+\item{object}{a Seurat object with a Signac \code{ChromatinAssay} and attached
+fragment files, an \code{ArchRProject}, a \code{MarchRProject}, or a BPCells
+\code{IterableFragments} object.}
 
-\item{markers}{a markers tibble from \code{getSexMarkers(assay = "ATAC", ...)},
-with columns \code{chrom}, \code{start}, \code{end}, \code{class}.}
+\item{markers}{markers from \code{getSexMarkers(assay = "ATAC", ...)}.}
 
-\item{sample_labels}{which sample each cell belongs to: a cell
-metadata column name, or a vector with one value per cell. Default
-\code{NULL}: for Signac, one sample per fragment file, named after the
-file or its folder; for ArchR, the \code{Sample} column (one sample per
-Arrow file); for MarchR, one sample per dataset; for a BPCells
-fragments object, one sample for all cells. For MarchR, give a column
-name; for a BPCells fragments object, a vector with one value per cell in
-the order of \code{BPCells::cellNames()}.}
+\item{sample_labels}{which sample each cell belongs to: a cell metadata
+column name (required form for MarchR), or a vector with one value per
+cell (required for BPCells, in the order of \code{BPCells::cellNames()}). If
+\code{NULL}: one sample per fragment file (Signac), \code{Sample} value (ArchR) or
+dataset (MarchR), or one for all cells (BPCells).}
 
-\item{reported_sex}{optional reported sex: a cell metadata column name or
-a vector with one value per cell, reduced to one value per sample and
-returned as a \code{reported_sex} column.}
+\item{reported_sex}{optional reported sex, given like \code{sample_labels}.}
 
-\item{use_assay}{for Signac: the \code{ChromatinAssay} to read. Default \code{NULL}
-uses the default assay if it is a \code{ChromatinAssay}, otherwise the first
-one. For MarchR: the fragments name (default: the first fragments of
-each dataset).}
+\item{use_assay}{Signac: the \code{ChromatinAssay} to read (default: the
+default assay if it is one, else the first). MarchR: the fragments name
+(default: the first of each dataset).}
 
-\item{min_marker_reads_per_sample}{as in \code{extractATAC()}: fragments in the marker
-regions needed for a call (default 50).}
+\item{min_marker_reads_per_sample}{as in \code{\link[=extractATAC]{extractATAC()}} (default 50).}
 }
 \value{
-a tibble with one row per sample, with the columns of
-\code{extractATAC()}, including \code{autosomal_reference_counts} (the fragments on
-human chr21 or mouse chr19 from the same cells, for the built-in markers;
-\code{NA} when the fragments have no such chromosome).
+a tibble with the columns of \code{\link[=extractATAC]{extractATAC()}}.
 }
 \description{
-Counts fragments in the male and female marker regions for the cells of a
-Signac object (a Seurat object with a \code{ChromatinAssay}), an ArchR or
-MarchR project, or a BPCells fragments object, and returns one pseudobulk
-row per sample in the same form as \code{extractATAC()}.
+Counts fragments in the marker regions for the cells of an object, with
+the output of \code{\link[=extractATAC]{extractATAC()}}. A count matrix, or a Seurat object without
+fragment files, is passed to \code{\link[=extractATACMatrix]{extractATACMatrix()}}.
 }
 \details{
-\strong{Signac.} The fragment files must still be at the paths stored in the
-object, with their tabix index (\code{.tbi}). They are read with the
-Rsamtools package (installed with Signac), so \code{bedtools} and \code{tabix} are
-not needed. Only the object's cells are counted, so cells removed during
-quality control are left out. A fragment object made without a cell list
-is read with the object's cell names as the barcodes in the file.
-
-\strong{ArchR.} Fragments are read from the project's Arrow files with
-\code{ArchR::getFragmentsFromProject()}, so the ArchR package must be
-installed and the Arrow files must be at the paths stored in the project.
-
-\strong{MarchR and BPCells.} Fragments are counted with
-\code{BPCells::peak_matrix()} (a fragment counts for a region when it overlaps
-it), so the BPCells package must be installed, and the MarchR package for
-a MarchR project. MarchR cell metadata is matched to the fragments by cell
-barcode within each dataset; cells without metadata (e.g. removed during
-quality control) are left out.
-
-Marker chromosome names (\code{"chrX"}) also match \code{"X"} in the data.
+Only the object's cells are counted. Fragment files (Signac) or Arrow
+files (ArchR) must still be at the paths stored in the object, and Signac
+fragment files need their \code{.tbi} index. Signac objects need Rsamtools,
+not \code{bedtools} or \code{tabix}. ArchR projects need ArchR. MarchR and BPCells
+need BPCells (and MarchR).
 }
 \examples{
 \dontrun{

@@ -1,82 +1,58 @@
 #' Extract ATAC signal
 #'
 #' Counts fragments in the male and female marker regions of an ATAC
-#' fragment file. A fragment counts for a region when it overlaps it by at
-#' least one base, and once per region. With a tabix index (`.tbi`) only the
-#' marker regions are read; without one the file is streamed. Chromosome
-#' names are matched with or without the `"chr"` prefix. Needs `bedtools` on
-#' `PATH`, and `tabix` too for an indexed file (see `checkDependencies()`).
-#' For a pooled, multi-donor
-#' file, give `cell_metadata` or `barcode_labels`/`sample_labels` to get
-#' one pseudobulk row per sample.
+#' fragment file, BAM or CRAM file, or count matrix, giving one row per
+#' sample. Most users call this through [predictSex()].
 #'
-#' An indexed BAM or CRAM file of aligned ATAC reads can be given instead of
-#' a fragment file; it needs only `samtools`, not `bedtools` or `tabix`.
-#' A properly paired read pair is one fragment, spanning both mates, and
-#' counts for a region when that span overlaps it (fragments up to 1,000 bp
-#' are found); a single-end read, or a read whose mate is not properly
-#' paired, counts by its own alignment. Reads with mapping quality below 10,
-#' and unmapped, secondary, supplementary and duplicate-flagged reads, are
-#' left out. The whole file is one sample, so a pooled file needs a
-#' fragment file and `cell_metadata`.
+#' @details
+#' **Fragment files** need `bedtools`, and `tabix` if indexed (see
+#' `checkDependencies()`). A `.tbi` index makes reading faster. A fragment
+#' counts once per region it overlaps. Chromosome names match with or
+#' without the `chr` prefix. For a pooled, multi-donor file, give
+#' `cell_metadata` (or `barcode_labels` and `sample_labels`) to get one row
+#' per sample.
 #'
-#' A peak or tile count matrix (a Cell Ranger ATAC matrix folder or `.h5`
-#' file, an `.mtx` file, an `.h5ad` file, or a table with one region per row)
-#' can also be given; it is read by `extractATACMatrix()`, with
-#' `cell_metadata`, `barcode_labels`, `sample_labels` and `reported_sex`
-#' used as for a pooled fragment file (matched to the matrix column names).
+#' **BAM and CRAM files** must be indexed and need only `samtools`. A
+#' properly paired read pair counts as one fragment. Reads with mapping
+#' quality below 10, and unmapped, secondary, supplementary and duplicate
+#' reads, are left out. The file is one sample. To split a pooled file, use
+#' its fragment file with `cell_metadata`.
 #'
-#' @param frag_file path to an ATAC fragment file (bgzipped `*.tsv.gz`;
-#'   gzip and plain text also work), or to an indexed BAM or CRAM file.
-#'   Without `cell_metadata`, the sample is named after the file, without
-#'   its extensions and a `fragments` suffix (`sample1.fragments.tsv.gz`
-#'   gives `sample1`), or after its folder when the file name is generic
-#'   (`sample1/outs/fragments.tsv.gz` gives `sample1`).
-#' @param markers a markers tibble from
-#'   `getSexMarkers(assay = "ATAC", ...)`, with columns `chrom`, `start`,
-#'   `end`, `class`.
-#' @param cell_metadata optional data frame with one row per cell, for a
-#'   **pooled, multi-donor** fragment file; the fragments are split into one
-#'   pseudobulk per sample. Barcodes in the fragment file that are not in
-#'   `cell_metadata` are dropped, and so are cells with a missing sample.
-#'   It stops if no barcode in the file is in `cell_metadata`, and warns if
-#'   fewer than 10% of the fragments in the marker regions are. Not needed if
-#'   `barcode_labels` and `sample_labels` are given as vectors.
-#' @param barcode_labels,sample_labels each a column name in
-#'   `cell_metadata`, or a vector with one value per cell. With
-#'   `cell_metadata`, a vector must have one value per row of it, and a
-#'   `NULL` falls back to the column `"barcode"` (or, if there is none, the
-#'   row names of `cell_metadata`) or `"sample"`. Without
-#'   `cell_metadata`, both must be given as vectors of the same length.
-#'   Barcodes must be unique.
-#' @param reported_sex optional reported sex per cell, in the same
-#'   column-name-or-vector form as `barcode_labels`. Reduced to one value per
-#'   sample (the first one seen, or `"mixed"`, with a warning, when the
-#'   sample's cells carry more than one sex) and returned as a
-#'   `reported_sex` column.
-#'   If `NULL`, a `"reported_sex"` column in `cell_metadata` is used if there
-#'   is one. Ignored, with a warning, for a single-donor file: give it to
-#'   `predictSex()` instead.
-#' @param min_marker_reads_per_sample minimum number of fragments in the marker regions
-#'   (male and female together) for a sample to be called; below it the
-#'   sample is `"insufficient_evidence"`. Default 50: with fewer
-#'   fragments, chance alone can make a female look ambiguous or a single
-#'   chrY fragment give a male call.
-#' @param use_assay for an `.h5ad` matrix file only: the layer to read (see
-#'   `extractATACMatrix()`). Default `NULL` reads `X`. Ignored, with a
-#'   warning, for fragment, BAM and CRAM files.
+#' **Count matrices** (a Cell Ranger matrix folder or `.h5`, `.mtx`, `.h5ad`,
+#' or a table with one region per row) are passed to [extractATACMatrix()].
+#'
+#' @param frag_file path to a fragment file (`*.tsv.gz`, gzipped or plain),
+#'   an indexed BAM or CRAM file, or a count matrix. Without
+#'   `cell_metadata`, the sample is named after the file
+#'   (`sample1.fragments.tsv.gz` gives `sample1`), or its folder if the name
+#'   is generic (`sample1/outs/fragments.tsv.gz` gives `sample1`).
+#' @param markers markers from `getSexMarkers(assay = "ATAC", ...)`, with
+#'   columns `chrom`, `start`, `end`, `class`.
+#' @param cell_metadata optional data frame with one row per cell, to split
+#'   a pooled file by sample. Barcodes not in it, and cells with no sample,
+#'   are dropped. Stops if no barcode matches, and warns if under 10% of the
+#'   marker-region fragments match.
+#' @param barcode_labels,sample_labels each a column of `cell_metadata`, or
+#'   a vector with one value per cell. Default: the `"barcode"` column (or
+#'   row names) and the `"sample"` column. Without `cell_metadata`, give
+#'   both as vectors. Barcodes must be unique.
+#' @param reported_sex optional reported sex per cell, given like
+#'   `sample_labels` (default: a `"reported_sex"` column of `cell_metadata`).
+#'   A sample whose cells disagree gets `"mixed"`, with a warning. For a
+#'   single-donor file, give it to [predictSex()] instead.
+#' @param min_marker_reads_per_sample minimum marker-region fragments for a
+#'   sample to be called (default 50). See [predictSex()].
+#' @param use_assay for an `.h5ad` file only: the layer to read (default
+#'   `X`).
 #'
 #' @return a tibble with one row per sample and columns `sample`,
-#'   `male_signal`, `female_signal` (fragment counts), `marker_reads`
-#'   (fragments in the marker regions, male and female together),
-#'   `n_female_regions_detected`, `n_male_regions_detected`,
+#'   `male_signal` and `female_signal` (fragment counts), `marker_reads`
+#'   (their sum), `n_female_regions_detected`, `n_male_regions_detected`,
 #'   `n_total_regions_detected`, `autosomal_reference_counts`, `evidence_ok`
-#'   (`marker_reads` at least `min_marker_reads_per_sample`) and, if a reported sex was resolved, `reported_sex`.
-#'   `autosomal_reference_counts` is the number of fragments on a whole small autosome
-#'   (human chr21, mouse chr19) from the same cells: a measure of sequencing
-#'   depth, so that marker counts can be compared between samples. It is
-#'   given for the built-in human and mouse markers only, and is `NA` when the
-#'   file has no such chromosome.
+#'   (`marker_reads` at least `min_marker_reads_per_sample`) and, if given,
+#'   `reported_sex`. `autosomal_reference_counts` is the fragment count on
+#'   human chr21 or mouse chr19, a measure of depth (built-in markers only;
+#'   `NA` if the chromosome is missing).
 #'
 #' @examples
 #' # A pooled fragment file split into one pseudobulk per donor (needs

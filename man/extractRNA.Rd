@@ -14,122 +14,85 @@ extractRNA(
 )
 }
 \arguments{
-\item{object}{the raw counts, as one of:
+\item{object}{raw counts, as one of:
 \itemize{
 \item a \code{Seurat}, \code{SingleCellExperiment} or \code{SummarizedExperiment}
-object (including a DESeq2 \code{DESeqDataSet}), with counts in memory or
-on disk with BPCells;
-\item a MarchR project: the RNA counts of each dataset (\code{use_assay},
-default \code{"GeneExpressionMatrix"}), with genes matched by symbol
-through the project's gene annotation;
-\item a plain feature (gene) x cell/sample matrix (base \code{matrix},
-\code{dgCMatrix} or BPCells \code{IterableMatrix});
-\item the path to a file or folder: a Cell Ranger matrix folder
-(\code{filtered_feature_bc_matrix}, or the \code{outs} folder holding it) or
-\code{.h5} file, read as one sample; or a count file from STAR
-(\code{ReadsPerGene.out.tab}), featureCounts, HTSeq, RSEM
-(\code{genes.results}), Salmon (\code{quant.sf}, \code{quant.genes.sf}) or kallisto
-(\code{abundance.tsv}), or a table with gene columns and one count column
-per sample (e.g. nf-core/rnaseq \code{salmon.merged.gene_counts.tsv}). See
-Details.
+object (including a \code{DESeqDataSet}), in memory or on disk (BPCells);
+\item a MarchR project (genes matched by symbol);
+\item a gene x cell/sample matrix (\code{matrix}, \code{dgCMatrix} or BPCells
+\code{IterableMatrix});
+\item a path to Cell Ranger output (matrix folder, \code{outs} folder or
+\code{.h5}), a count file from STAR, featureCounts, HTSeq, RSEM, Salmon or
+kallisto, or a gene x sample count table (e.g. nf-core/rnaseq
+\code{salmon.merged.gene_counts.tsv}).
 }}
 
 \item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
 
-\item{sample_labels}{which sample each column belongs to. For
-\code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}: a metadata
-column name, or a vector of length \code{ncol(object)}. For a plain matrix: a
-vector of length \code{ncol(object)} (for a matrix that already has one
-column per sample, \code{colnames(object)}). Required for cell-level
-data. For a \code{SummarizedExperiment} that is not a \code{SingleCellExperiment}
-(bulk data), it defaults to \code{colnames(object)}. For a MarchR project: a
-cell metadata column name; default: one sample per dataset. For a
-path: optional; by default the sample name comes from the file or
-folder name (the column names for a table with several samples). One
-value renames a single sample; for a Cell Ranger folder or file, a
-vector with one value
-per cell barcode splits it into samples. Columns (cells) whose label
-is \code{NA} are left out, with a message giving their number.}
+\item{sample_labels}{which sample each column belongs to: a metadata
+column name, or a vector of length \code{ncol(object)}. Columns labeled \code{NA}
+are dropped, with a message. Required for cell-level data. Defaults:
+\code{colnames(object)} for a bulk \code{SummarizedExperiment}, one sample per
+dataset for a MarchR project, and the file or folder name (or the
+column names of a multi-sample table) for a path. For a path, one value
+renames the sample, and for Cell Ranger output one value per barcode
+splits it into samples.}
 
-\item{use_assay}{for \code{Seurat}/\code{SingleCellExperiment}/\code{SummarizedExperiment}:
-the assay to read counts from. Default \code{NULL} uses the active assay
-(Seurat) or the \code{"counts"} assay (it stops if there is none, listing the
-assays, so that normalized values are never read by mistake).}
+\item{use_assay}{the assay to read. Default \code{NULL}: the active assay
+(Seurat), \code{"GeneExpressionMatrix"} (MarchR) or \code{"counts"}. If there is no
+\code{"counts"} assay it stops and lists the assays, so normalized values are
+never read by mistake.}
 
-\item{use_layer}{for \code{Seurat} only: the layer (formerly "slot") to read
-counts from. Default \code{NULL} uses \code{"counts"}. Counts split over several
-layers (\code{counts.1}, \code{counts.2}, ..., e.g. after \code{split()}) are read
-together.}
+\item{use_layer}{\code{Seurat} only: the layer to read. Default \code{NULL}:
+\code{"counts"}. Split layers (\code{counts.1}, \code{counts.2}, ...) are read together.}
 
-\item{min_marker_reads_per_sample}{minimum number of counts on the marker genes (male
-and female together) for a sample to be called; below it the
-sample has \code{evidence_ok = FALSE}. Default 20. Not applied when a
-whole marker class is absent (see Details).}
+\item{min_marker_reads_per_sample}{minimum counts on the marker genes (both
+classes together) for \code{evidence_ok = TRUE}. Default 20. Not applied
+when a whole marker class is absent.}
 }
 \value{
-a tibble with one row per sample: \code{sample}, \code{male_signal}
-and \code{female_signal} (mean CPM over the marker genes of that class
-present as features; 0 for an absent class), \code{n_cells} (\code{NA} for bulk
-input), \code{library_size} (total counts), \code{marker_reads} (counts on the
-marker genes, male and female together), \code{n_male_genes_present},
-\code{n_female_genes_present}, \code{n_total_genes_present} (marker genes with
-nonzero counts), \code{n_male_genes_measured}, \code{n_female_genes_measured}
-(marker genes present as features), \code{evidence_ok} (\code{marker_reads} at
-least \code{min_marker_reads_per_sample}) and
-\code{absent_marker_class} (\code{NA}, or \code{"male"}/\code{"female"} if no marker of that
-class is a feature of \code{object}; see Details).
+a tibble with one row per sample: \code{sample}, \code{male_signal} and
+\code{female_signal} (mean CPM over the class's marker genes in the data, 0
+for an absent class), \code{n_cells} (\code{NA} for bulk), \code{library_size} (total
+counts), \code{marker_reads} (counts on all marker genes),
+\code{n_male_genes_present}, \code{n_female_genes_present},
+\code{n_total_genes_present} (marker genes with nonzero counts),
+\code{n_male_genes_measured}, \code{n_female_genes_measured} (marker genes in the
+data), \code{evidence_ok} and \code{absent_marker_class} (\code{NA}, \code{"male"} or
+\code{"female"}).
 }
 \description{
-Pseudobulks an RNA-seq or single-cell/single-nucleus RNA-seq object by
-sample and returns the male- and female-associated marker signal (in
-CPM) of each sample.
+Pseudobulks RNA-seq counts by sample and returns the male- and
+female-associated marker signal (CPM) of each sample. Most users call it
+through \code{\link[=predictSex]{predictSex()}}.
 }
 \details{
-\strong{Bulk and single-cell input.} There is one code path for both. For a
-bulk matrix, pass \code{sample_labels = colnames(object)} so each sample
-is one column. For a cell matrix, pass one label per cell (e.g. donor ID)
-to pseudobulk.
-
-\strong{Cells.} \code{n_cells} is the number of columns pooled into each
-sample: cells for single-cell input, \code{NA} for bulk input. It is
-reported but does not decide whether a sample is called: the marker
-counts do. When every sample is a single column, the columns are taken
-to be samples already rather than cells, and \code{n_cells} is \code{NA} (with a
-message). This is the case for a matrix whose columns are pseudobulks
-built outside seq2sex (e.g. streamed from a file too large to load), given
-with \code{sample_labels = colnames(object)}; it may hold only the marker
-genes plus one row with the rest of each column's counts (e.g.
+\strong{Bulk and single-cell input.} For a bulk matrix, use
+\code{sample_labels = colnames(object)}. For cells, give one label per cell
+(e.g. donor ID). If every sample is one column, columns are treated as
+samples and \code{n_cells} is \code{NA}. A pseudobulk matrix can hold just the
+marker genes plus one row with the rest of each column's counts (e.g.
 \code{"other-genes"}), which keeps the CPM exact.
 
-\strong{Single marker class.} If \emph{no} marker of one class is a feature of
-\code{object} (e.g. no Y-linked genes in an all-female dataset), that class's
-signal is set to 0 with a warning, instead of an error. \code{predictSex()}
-then calls sex from the other class alone (see its \code{male_threshold}).
-This is valid when the genes are truly unexpressed (a single-sex dataset
-whose zero-count genes were dropped) or missing from the species' gene
-models. If they are missing because of a gene symbol or species mismatch,
-or feature filtering, the calls will be wrong. If \emph{both} classes are
-absent, it stops. One marker gene is enough for a class to count as
-present; when only one of several male genes is present, a warning says
-that the male signal rests on that one gene. With one
-class absent, \code{min_marker_reads_per_sample} is not
-applied (a sample of the absent sex has almost no marker counts);
-\code{predictSex()} checks depth instead.
+\strong{Absent marker class.} If no marker of one class is in the data (e.g.
+no Y genes in an all-female dataset), that signal is set to 0 with a
+warning and \code{\link[=predictSex]{predictSex()}} calls sex from the other class. This is valid
+if the genes are unexpressed or missing from the species' gene models,
+but the calls will be wrong if a symbol or species mismatch or feature
+filtering removed them. One gene is enough for a class to count as
+present. If both classes are absent, it stops.
 
-\strong{Files.} A Cell Ranger folder or \code{.h5} file is read as one sample
-(gene expression features only; rows named by gene symbol). A count file is read as bulk data, one sample
-per count column. STAR files give three count columns (unstranded and each
-strand); the one with the most reads is used. Salmon and kallisto count
-transcripts: their names must carry the gene (GENCODE-style names, e.g.
-\code{ENST...|ENSG...|...|XIST|...}), or use Salmon's \code{quant.genes.sf}. Reading
-an \code{.h5} file needs the \code{hdf5r} package. For an aligned BAM or CRAM file,
-use \code{extractRNABam()}.
+\strong{Zero counts.} It stops if every marker gene has zero counts in every
+sample. It warns if one class is all zero across two or more samples,
+which is expected in a single-sex cohort but can also mean the genes were
+removed.
 
-\strong{Zero counts.} If every marker gene present has zero counts in every
-sample, it stops. If all markers of one class are zero in every
-sample (with at least two samples), it warns: expected in a
-single-sex cohort, but also a sign that the genes were removed from the
-data.
+\strong{Files.} Cell Ranger output is one sample (gene expression features
+only) and \code{.h5} needs the \code{hdf5r} package. A count file gives one sample
+per count column. For STAR, the strand column with the most reads is
+used. Salmon and kallisto transcript names must carry the gene symbol
+(GENCODE-style, e.g. \code{ENST...|ENSG...|...|XIST|...}), or use Salmon's
+\code{quant.genes.sf}. For BAM or CRAM files, use \code{\link[=extractRNABam]{extractRNABam()}}.
 }
 \examples{
 data(sample_data)

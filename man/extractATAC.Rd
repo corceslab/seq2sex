@@ -16,92 +16,67 @@ extractATAC(
 )
 }
 \arguments{
-\item{frag_file}{path to an ATAC fragment file (bgzipped \verb{*.tsv.gz};
-gzip and plain text also work), or to an indexed BAM or CRAM file.
-Without \code{cell_metadata}, the sample is named after the file, without
-its extensions and a \code{fragments} suffix (\code{sample1.fragments.tsv.gz}
-gives \code{sample1}), or after its folder when the file name is generic
-(\code{sample1/outs/fragments.tsv.gz} gives \code{sample1}).}
+\item{frag_file}{path to a fragment file (\verb{*.tsv.gz}, gzipped or plain),
+an indexed BAM or CRAM file, or a count matrix. Without
+\code{cell_metadata}, the sample is named after the file
+(\code{sample1.fragments.tsv.gz} gives \code{sample1}), or its folder if the name
+is generic (\code{sample1/outs/fragments.tsv.gz} gives \code{sample1}).}
 
-\item{markers}{a markers tibble from
-\code{getSexMarkers(assay = "ATAC", ...)}, with columns \code{chrom}, \code{start},
-\code{end}, \code{class}.}
+\item{markers}{markers from \code{getSexMarkers(assay = "ATAC", ...)}, with
+columns \code{chrom}, \code{start}, \code{end}, \code{class}.}
 
-\item{cell_metadata}{optional data frame with one row per cell, for a
-\strong{pooled, multi-donor} fragment file; the fragments are split into one
-pseudobulk per sample. Barcodes in the fragment file that are not in
-\code{cell_metadata} are dropped, and so are cells with a missing sample.
-It stops if no barcode in the file is in \code{cell_metadata}, and warns if
-fewer than 10\% of the fragments in the marker regions are. Not needed if
-\code{barcode_labels} and \code{sample_labels} are given as vectors.}
+\item{cell_metadata}{optional data frame with one row per cell, to split
+a pooled file by sample. Barcodes not in it, and cells with no sample,
+are dropped. Stops if no barcode matches, and warns if under 10\% of the
+marker-region fragments match.}
 
-\item{barcode_labels, sample_labels}{each a column name in
-\code{cell_metadata}, or a vector with one value per cell. With
-\code{cell_metadata}, a vector must have one value per row of it, and a
-\code{NULL} falls back to the column \code{"barcode"} (or, if there is none, the
-row names of \code{cell_metadata}) or \code{"sample"}. Without
-\code{cell_metadata}, both must be given as vectors of the same length.
-Barcodes must be unique.}
+\item{barcode_labels, sample_labels}{each a column of \code{cell_metadata}, or
+a vector with one value per cell. Default: the \code{"barcode"} column (or
+row names) and the \code{"sample"} column. Without \code{cell_metadata}, give
+both as vectors. Barcodes must be unique.}
 
-\item{reported_sex}{optional reported sex per cell, in the same
-column-name-or-vector form as \code{barcode_labels}. Reduced to one value per
-sample (the first one seen, or \code{"mixed"}, with a warning, when the
-sample's cells carry more than one sex) and returned as a
-\code{reported_sex} column.
-If \code{NULL}, a \code{"reported_sex"} column in \code{cell_metadata} is used if there
-is one. Ignored, with a warning, for a single-donor file: give it to
-\code{predictSex()} instead.}
+\item{reported_sex}{optional reported sex per cell, given like
+\code{sample_labels} (default: a \code{"reported_sex"} column of \code{cell_metadata}).
+A sample whose cells disagree gets \code{"mixed"}, with a warning. For a
+single-donor file, give it to \code{\link[=predictSex]{predictSex()}} instead.}
 
-\item{min_marker_reads_per_sample}{minimum number of fragments in the marker regions
-(male and female together) for a sample to be called; below it the
-sample is \code{"insufficient_evidence"}. Default 50: with fewer
-fragments, chance alone can make a female look ambiguous or a single
-chrY fragment give a male call.}
+\item{min_marker_reads_per_sample}{minimum marker-region fragments for a
+sample to be called (default 50). See \code{\link[=predictSex]{predictSex()}}.}
 
-\item{use_assay}{for an \code{.h5ad} matrix file only: the layer to read (see
-\code{extractATACMatrix()}). Default \code{NULL} reads \code{X}. Ignored, with a
-warning, for fragment, BAM and CRAM files.}
+\item{use_assay}{for an \code{.h5ad} file only: the layer to read (default
+\code{X}).}
 }
 \value{
 a tibble with one row per sample and columns \code{sample},
-\code{male_signal}, \code{female_signal} (fragment counts), \code{marker_reads}
-(fragments in the marker regions, male and female together),
-\code{n_female_regions_detected}, \code{n_male_regions_detected},
+\code{male_signal} and \code{female_signal} (fragment counts), \code{marker_reads}
+(their sum), \code{n_female_regions_detected}, \code{n_male_regions_detected},
 \code{n_total_regions_detected}, \code{autosomal_reference_counts}, \code{evidence_ok}
-(\code{marker_reads} at least \code{min_marker_reads_per_sample}) and, if a reported sex was resolved, \code{reported_sex}.
-\code{autosomal_reference_counts} is the number of fragments on a whole small autosome
-(human chr21, mouse chr19) from the same cells: a measure of sequencing
-depth, so that marker counts can be compared between samples. It is
-given for the built-in human and mouse markers only, and is \code{NA} when the
-file has no such chromosome.
+(\code{marker_reads} at least \code{min_marker_reads_per_sample}) and, if given,
+\code{reported_sex}. \code{autosomal_reference_counts} is the fragment count on
+human chr21 or mouse chr19, a measure of depth (built-in markers only;
+\code{NA} if the chromosome is missing).
 }
 \description{
 Counts fragments in the male and female marker regions of an ATAC
-fragment file. A fragment counts for a region when it overlaps it by at
-least one base, and once per region. With a tabix index (\code{.tbi}) only the
-marker regions are read; without one the file is streamed. Chromosome
-names are matched with or without the \code{"chr"} prefix. Needs \code{bedtools} on
-\code{PATH}, and \code{tabix} too for an indexed file (see \code{checkDependencies()}).
-For a pooled, multi-donor
-file, give \code{cell_metadata} or \code{barcode_labels}/\code{sample_labels} to get
-one pseudobulk row per sample.
+fragment file, BAM or CRAM file, or count matrix, giving one row per
+sample. Most users call this through \code{\link[=predictSex]{predictSex()}}.
 }
 \details{
-An indexed BAM or CRAM file of aligned ATAC reads can be given instead of
-a fragment file; it needs only \code{samtools}, not \code{bedtools} or \code{tabix}.
-A properly paired read pair is one fragment, spanning both mates, and
-counts for a region when that span overlaps it (fragments up to 1,000 bp
-are found); a single-end read, or a read whose mate is not properly
-paired, counts by its own alignment. Reads with mapping quality below 10,
-and unmapped, secondary, supplementary and duplicate-flagged reads, are
-left out. The whole file is one sample, so a pooled file needs a
-fragment file and \code{cell_metadata}.
+\strong{Fragment files} need \code{bedtools}, and \code{tabix} if indexed (see
+\code{checkDependencies()}). A \code{.tbi} index makes reading faster. A fragment
+counts once per region it overlaps. Chromosome names match with or
+without the \code{chr} prefix. For a pooled, multi-donor file, give
+\code{cell_metadata} (or \code{barcode_labels} and \code{sample_labels}) to get one row
+per sample.
 
-A peak or tile count matrix (a Cell Ranger ATAC matrix folder or \code{.h5}
-file, an \code{.mtx} file, an \code{.h5ad} file, or a table with one region per row)
-can also be given; it is read by \code{extractATACMatrix()}, with
-\code{cell_metadata}, \code{barcode_labels}, \code{sample_labels} and \code{reported_sex}
-used as for a pooled fragment file (matched to the matrix column names).
+\strong{BAM and CRAM files} must be indexed and need only \code{samtools}. A
+properly paired read pair counts as one fragment. Reads with mapping
+quality below 10, and unmapped, secondary, supplementary and duplicate
+reads, are left out. The file is one sample. To split a pooled file, use
+its fragment file with \code{cell_metadata}.
+
+\strong{Count matrices} (a Cell Ranger matrix folder or \code{.h5}, \code{.mtx}, \code{.h5ad},
+or a table with one region per row) are passed to \code{\link[=extractATACMatrix]{extractATACMatrix()}}.
 }
 \examples{
 # A pooled fragment file split into one pseudobulk per donor (needs

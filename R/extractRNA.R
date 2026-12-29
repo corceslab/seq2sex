@@ -1,114 +1,77 @@
 #' Extract RNA signal
 #'
-#' Pseudobulks an RNA-seq or single-cell/single-nucleus RNA-seq object by
-#' sample and returns the male- and female-associated marker signal (in
-#' CPM) of each sample.
+#' Pseudobulks RNA-seq counts by sample and returns the male- and
+#' female-associated marker signal (CPM) of each sample. Most users call it
+#' through [predictSex()].
 #'
-#' @param object the raw counts, as one of:
+#' @param object raw counts, as one of:
 #'   \itemize{
 #'     \item a `Seurat`, `SingleCellExperiment` or `SummarizedExperiment`
-#'     object (including a DESeq2 `DESeqDataSet`), with counts in memory or
-#'     on disk with BPCells;
-#'     \item a MarchR project: the RNA counts of each dataset (`use_assay`,
-#'     default `"GeneExpressionMatrix"`), with genes matched by symbol
-#'     through the project's gene annotation;
-#'     \item a plain feature (gene) x cell/sample matrix (base `matrix`,
-#'     `dgCMatrix` or BPCells `IterableMatrix`);
-#'     \item the path to a file or folder: a Cell Ranger matrix folder
-#'     (`filtered_feature_bc_matrix`, or the `outs` folder holding it) or
-#'     `.h5` file, read as one sample; or a count file from STAR
-#'     (`ReadsPerGene.out.tab`), featureCounts, HTSeq, RSEM
-#'     (`genes.results`), Salmon (`quant.sf`, `quant.genes.sf`) or kallisto
-#'     (`abundance.tsv`), or a table with gene columns and one count column
-#'     per sample (e.g. nf-core/rnaseq `salmon.merged.gene_counts.tsv`). See
-#'     Details.
+#'     object (including a `DESeqDataSet`), in memory or on disk (BPCells);
+#'     \item a MarchR project (genes matched by symbol);
+#'     \item a gene x cell/sample matrix (`matrix`, `dgCMatrix` or BPCells
+#'     `IterableMatrix`);
+#'     \item a path to Cell Ranger output (matrix folder, `outs` folder or
+#'     `.h5`), a count file from STAR, featureCounts, HTSeq, RSEM, Salmon or
+#'     kallisto, or a gene x sample count table (e.g. nf-core/rnaseq
+#'     `salmon.merged.gene_counts.tsv`).
 #'   }
 #' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
-#' @param sample_labels which sample each column belongs to. For
-#'   `Seurat`/`SingleCellExperiment`/`SummarizedExperiment`: a metadata
-#'   column name, or a vector of length `ncol(object)`. For a plain matrix: a
-#'   vector of length `ncol(object)` (for a matrix that already has one
-#'   column per sample, `colnames(object)`). Required for cell-level
-#'   data. For a `SummarizedExperiment` that is not a `SingleCellExperiment`
-#'   (bulk data), it defaults to `colnames(object)`. For a MarchR project: a
-#'   cell metadata column name; default: one sample per dataset. For a
-#'   path: optional; by default the sample name comes from the file or
-#'   folder name (the column names for a table with several samples). One
-#'   value renames a single sample; for a Cell Ranger folder or file, a
-#'   vector with one value
-#'   per cell barcode splits it into samples. Columns (cells) whose label
-#'   is `NA` are left out, with a message giving their number.
-#' @param use_assay for `Seurat`/`SingleCellExperiment`/`SummarizedExperiment`:
-#'   the assay to read counts from. Default `NULL` uses the active assay
-#'   (Seurat) or the `"counts"` assay (it stops if there is none, listing the
-#'   assays, so that normalized values are never read by mistake).
-#' @param use_layer for `Seurat` only: the layer (formerly "slot") to read
-#'   counts from. Default `NULL` uses `"counts"`. Counts split over several
-#'   layers (`counts.1`, `counts.2`, ..., e.g. after `split()`) are read
-#'   together.
-#' @param min_marker_reads_per_sample minimum number of counts on the marker genes (male
-#'   and female together) for a sample to be called; below it the
-#'   sample has `evidence_ok = FALSE`. Default 20. Not applied when a
-#'   whole marker class is absent (see Details).
+#' @param sample_labels which sample each column belongs to: a metadata
+#'   column name, or a vector of length `ncol(object)`. Columns labeled `NA`
+#'   are dropped, with a message. Required for cell-level data. Defaults:
+#'   `colnames(object)` for a bulk `SummarizedExperiment`, one sample per
+#'   dataset for a MarchR project, and the file or folder name (or the
+#'   column names of a multi-sample table) for a path. For a path, one value
+#'   renames the sample, and for Cell Ranger output one value per barcode
+#'   splits it into samples.
+#' @param use_assay the assay to read. Default `NULL`: the active assay
+#'   (Seurat), `"GeneExpressionMatrix"` (MarchR) or `"counts"`. If there is no
+#'   `"counts"` assay it stops and lists the assays, so normalized values are
+#'   never read by mistake.
+#' @param use_layer `Seurat` only: the layer to read. Default `NULL`:
+#'   `"counts"`. Split layers (`counts.1`, `counts.2`, ...) are read together.
+#' @param min_marker_reads_per_sample minimum counts on the marker genes (both
+#'   classes together) for `evidence_ok = TRUE`. Default 20. Not applied
+#'   when a whole marker class is absent.
 #'
-#' @return a tibble with one row per sample: `sample`, `male_signal`
-#'   and `female_signal` (mean CPM over the marker genes of that class
-#'   present as features; 0 for an absent class), `n_cells` (`NA` for bulk
-#'   input), `library_size` (total counts), `marker_reads` (counts on the
-#'   marker genes, male and female together), `n_male_genes_present`,
-#'   `n_female_genes_present`, `n_total_genes_present` (marker genes with
-#'   nonzero counts), `n_male_genes_measured`, `n_female_genes_measured`
-#'   (marker genes present as features), `evidence_ok` (`marker_reads` at
-#'   least `min_marker_reads_per_sample`) and
-#'   `absent_marker_class` (`NA`, or `"male"`/`"female"` if no marker of that
-#'   class is a feature of `object`; see Details).
+#' @return a tibble with one row per sample: `sample`, `male_signal` and
+#'   `female_signal` (mean CPM over the class's marker genes in the data, 0
+#'   for an absent class), `n_cells` (`NA` for bulk), `library_size` (total
+#'   counts), `marker_reads` (counts on all marker genes),
+#'   `n_male_genes_present`, `n_female_genes_present`,
+#'   `n_total_genes_present` (marker genes with nonzero counts),
+#'   `n_male_genes_measured`, `n_female_genes_measured` (marker genes in the
+#'   data), `evidence_ok` and `absent_marker_class` (`NA`, `"male"` or
+#'   `"female"`).
 #'
 #' @details
-#' **Bulk and single-cell input.** There is one code path for both. For a
-#' bulk matrix, pass `sample_labels = colnames(object)` so each sample
-#' is one column. For a cell matrix, pass one label per cell (e.g. donor ID)
-#' to pseudobulk.
-#'
-#' **Cells.** `n_cells` is the number of columns pooled into each
-#' sample: cells for single-cell input, `NA` for bulk input. It is
-#' reported but does not decide whether a sample is called: the marker
-#' counts do. When every sample is a single column, the columns are taken
-#' to be samples already rather than cells, and `n_cells` is `NA` (with a
-#' message). This is the case for a matrix whose columns are pseudobulks
-#' built outside seq2sex (e.g. streamed from a file too large to load), given
-#' with `sample_labels = colnames(object)`; it may hold only the marker
-#' genes plus one row with the rest of each column's counts (e.g.
+#' **Bulk and single-cell input.** For a bulk matrix, use
+#' `sample_labels = colnames(object)`. For cells, give one label per cell
+#' (e.g. donor ID). If every sample is one column, columns are treated as
+#' samples and `n_cells` is `NA`. A pseudobulk matrix can hold just the
+#' marker genes plus one row with the rest of each column's counts (e.g.
 #' `"other-genes"`), which keeps the CPM exact.
 #'
-#' **Single marker class.** If *no* marker of one class is a feature of
-#' `object` (e.g. no Y-linked genes in an all-female dataset), that class's
-#' signal is set to 0 with a warning, instead of an error. `predictSex()`
-#' then calls sex from the other class alone (see its `male_threshold`).
-#' This is valid when the genes are truly unexpressed (a single-sex dataset
-#' whose zero-count genes were dropped) or missing from the species' gene
-#' models. If they are missing because of a gene symbol or species mismatch,
-#' or feature filtering, the calls will be wrong. If *both* classes are
-#' absent, it stops. One marker gene is enough for a class to count as
-#' present; when only one of several male genes is present, a warning says
-#' that the male signal rests on that one gene. With one
-#' class absent, `min_marker_reads_per_sample` is not
-#' applied (a sample of the absent sex has almost no marker counts);
-#' `predictSex()` checks depth instead.
+#' **Absent marker class.** If no marker of one class is in the data (e.g.
+#' no Y genes in an all-female dataset), that signal is set to 0 with a
+#' warning and [predictSex()] calls sex from the other class. This is valid
+#' if the genes are unexpressed or missing from the species' gene models,
+#' but the calls will be wrong if a symbol or species mismatch or feature
+#' filtering removed them. One gene is enough for a class to count as
+#' present. If both classes are absent, it stops.
 #'
-#' **Files.** A Cell Ranger folder or `.h5` file is read as one sample
-#' (gene expression features only; rows named by gene symbol). A count file is read as bulk data, one sample
-#' per count column. STAR files give three count columns (unstranded and each
-#' strand); the one with the most reads is used. Salmon and kallisto count
-#' transcripts: their names must carry the gene (GENCODE-style names, e.g.
-#' `ENST...|ENSG...|...|XIST|...`), or use Salmon's `quant.genes.sf`. Reading
-#' an `.h5` file needs the `hdf5r` package. For an aligned BAM or CRAM file,
-#' use `extractRNABam()`.
+#' **Zero counts.** It stops if every marker gene has zero counts in every
+#' sample. It warns if one class is all zero across two or more samples,
+#' which is expected in a single-sex cohort but can also mean the genes were
+#' removed.
 #'
-#' **Zero counts.** If every marker gene present has zero counts in every
-#' sample, it stops. If all markers of one class are zero in every
-#' sample (with at least two samples), it warns: expected in a
-#' single-sex cohort, but also a sign that the genes were removed from the
-#' data.
+#' **Files.** Cell Ranger output is one sample (gene expression features
+#' only) and `.h5` needs the `hdf5r` package. A count file gives one sample
+#' per count column. For STAR, the strand column with the most reads is
+#' used. Salmon and kallisto transcript names must carry the gene symbol
+#' (GENCODE-style, e.g. `ENST...|ENSG...|...|XIST|...`), or use Salmon's
+#' `quant.genes.sf`. For BAM or CRAM files, use [extractRNABam()].
 #'
 #' @examples
 #' data(sample_data)

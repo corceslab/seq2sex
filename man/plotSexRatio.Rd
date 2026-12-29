@@ -16,44 +16,38 @@ plotSexRatio(
 )
 }
 \arguments{
-\item{results}{the list returned by \code{predictSex()}, or a tibble with
-\code{ratio} and \code{predicted_sex} columns (e.g. \code{classifySex()} output, or
-\code{predictSex()$results}). With the list, the thresholds are taken from
-its \code{parameters} unless given below. A \code{reported_sex} column splits the
-samples by reported sex (without it, or where it is missing, they are
-in a row labeled \code{"Unknown"}) and adds mismatch coloring; with a
-\code{sample} column too, mismatches are listed and labeled.}
+\item{results}{the \code{\link[=predictSex]{predictSex()}} list, or a tibble with \code{ratio} and
+\code{predicted_sex} columns (e.g. from \code{\link[=classifySex]{classifySex()}}). A \code{reported_sex}
+column splits the rows by reported sex (\code{"Unknown"} if missing) and adds
+mismatch coloring. With a \code{sample} column too, mismatches are listed
+and labeled.}
 
-\item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},
-taken from \code{results$parameters} when \code{results} is the \code{predictSex()}
-list. Otherwise the default thresholds of the modality the results come
-from (a \code{modality} column, or the \code{"modality"} attribute that
-\code{predictSex()} sets on its \code{results}): RNA 2 and 0.1, ATAC 0.5 and 0.1,
-WGS 0.5 and 0.2; the RNA ones when the modality is not known.}
+\item{male_threshold, female_threshold}{the thresholds to draw. Default
+\code{NULL}: from \code{results$parameters} for the \code{\link[=predictSex]{predictSex()}} list, otherwise
+the modality defaults (RNA 2 and 0.1, ATAC 0.5 and 0.1, WGS 0.5 and
+0.2). The modality comes from a \code{modality} column or attribute, and is
+taken as RNA if unknown.}
 
-\item{plot_type}{\code{"dotplot"} (default; one point per sample) or
-\code{"histogram"} (for many samples). The dot plot spreads overlapping
-points with the \code{ggbeeswarm} package and labels mismatches with
-\code{ggrepel}, when they are installed.}
+\item{plot_type}{\code{"dotplot"} (default) or \code{"histogram"} (for many
+samples). The dot plot uses \code{ggbeeswarm} and \code{ggrepel} when installed.}
 
 \item{log_scale}{plot \code{log10(ratio)} (default) or the ratio.}
 
-\item{bins}{number of histogram bins (histogram only).}
+\item{bins}{number of histogram bins.}
 
 \item{title, subtitle}{optional. The default subtitle lists the mismatches
-and any sample that cannot be plotted (e.g. a ratio of 0 on the log
-scale). The thresholds used are in \code{results$parameters$threshold_note}.}
+and any sample that cannot be plotted on the log scale. How the
+thresholds were set is in \code{results$parameters$threshold_note}.}
 }
 \value{
 a \code{ggplot2} object.
 }
 \description{
-Shows the ratio of male to female marker signal that each call rests on,
-for any modality. By default a dot plot: one point per sample along
-the ratio, in one row per reported sex, colored by predicted sex, with
-mismatches (predicted sex different from reported sex) highlighted and
-labeled. The thresholds are drawn as dashed lines and the female,
-ambiguous and male zones are shaded.
+Plots the male/female signal ratio that each call rests on, for any
+modality. In the default dot plot, samples are in one row per reported
+sex, colored by predicted sex, with mismatches highlighted and labeled.
+Thresholds are dashed lines, and the female, ambiguous and male zones are
+shaded.
 }
 \examples{
 data(sample_data)
