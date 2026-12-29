@@ -118,6 +118,14 @@ WGS male > 0.5, female <= 0.2. They sit where males and females
 usually meet with these markers. For RNA, samples with little
 signal of either sex can reach a ratio just above 1 whatever their
 sex, so a ratio between 0.1 and 2 is \code{"ambiguous"}.
+For RNA with the built-in markers on raw counts (default or
+auto-detected thresholds), a sample whose female marker genes are
+measured but read zero is called \code{"M"} only when its \code{male_signal} is
+above 10 CPM, the cutoff used when the female markers are absent;
+otherwise it is \code{"ambiguous"}. With no female signal the ratio is
+\code{male_signal + 1}, so the ratio alone would call it male from about
+1 CPM of male signal, a level female samples can reach.
+\code{parameters$threshold_note} says how many samples this changed.
 \item \strong{None} (\code{"uncalibrated"}). With normalized data (see
 \code{counts_type}) or your own markers, the defaults do not apply; if the
 samples do not split into two groups either, \code{ratio} is kept but
@@ -412,9 +420,7 @@ res$parameters$threshold_method
 if (nzchar(Sys.which("samtools"))) {
   bams <- list.files(system.file("extdata", "sample_data", "WGS", package = "seq2sex"),
                      pattern = "\\\\.bam$", full.names = TRUE)
-  # the example files hold only a small subset of reads, so the minimum is lowered
-  predictSex(bams, modality = "WGS", species = "human",
-             min_marker_reads_per_sample = 100, verbose = FALSE)$results
+  predictSex(bams, modality = "WGS", species = "human", verbose = FALSE)$results
 }
 
 }

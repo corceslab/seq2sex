@@ -43,9 +43,7 @@ file, and the other way round.
 if (nzchar(Sys.which("samtools"))) {
   bam <- system.file("extdata", "sample_data", "WGS", "HG00096.chrXY.subset.bam",
                      package = "seq2sex")
-  # the example files hold only a small subset of reads, so the minimum is lowered
-  extractWGS(bam, getSexMarkers(species = "human", assay = "WGS"),
-             min_marker_reads_per_sample = 100)
+  extractWGS(bam, getSexMarkers(species = "human", assay = "WGS"))
 }
 
 }

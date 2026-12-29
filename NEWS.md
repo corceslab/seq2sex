@@ -1,14 +1,19 @@
-# seq2sex 0.4.1
+# seq2sex 0.4.2
 
-## "Replicate" is now "sample"
+## RNA: no male call from a small Y signal when the female markers read zero
 
-* The unit that gets a sex call (a donor, a library, or any other group of cells or reads) is now called a sample
-  everywhere: in arguments, results, messages, plots and documentation. Code written for 0.4.0 needs these changes:
-  - `replicate_labels` is now `sample_labels` (`predictSex()` and every `extract*()` function).
-  - `min_marker_reads_per_replicate` is now `min_marker_reads_per_sample`.
-  - The `replicate` column of the results is now `sample`.
-* The example data use the same name: `sample_data$sample`, and a `sample` column in the ATAC and WGS example
-  metadata files.
+* With both marker classes in the data, a sample whose female marker genes are measured but read zero has
+  `ratio = male_signal + 1`, so the default male threshold (ratio above 2) called it male from just over 1 CPM of male
+  signal. Female samples can read a few CPM on the Y genes from their X-chromosome copies, so such a sample is now
+  called male only when its male signal is above 10 CPM, the same cutoff as for data without female markers; below
+  that it is `"ambiguous"` (or `"insufficient_evidence"` when it has too few marker reads). This applies to RNA with
+  the built-in markers on raw counts, with default or auto-detected thresholds; thresholds you set yourself are
+  unchanged. `parameters$threshold_note` says how many samples it changed.
+
+## Larger WGS example files
+
+* The WGS example BAM files (`inst/extdata/sample_data/WGS`) now hold a little over 500 reads on chrX and chrY each,
+  so the WGS examples and the tutorial run with the default settings.
 
 ## RNA without female markers: male cutoff raised from 5 to 10 CPM
 
@@ -26,6 +31,18 @@
   male from low Y signal. On 113 public mouse datasets, removing it cut wrong calls from 58 to 34 and lost no right
   ones. Mouse data without `Xist` or `Tsix` is now called from the Y genes alone. Details in the markers README
   (`system.file("extdata/markers/README.md", package = "seq2sex")`).
+
+# seq2sex 0.4.1
+
+## "Replicate" is now "sample"
+
+* The unit that gets a sex call (a donor, a library, or any other group of cells or reads) is now called a sample
+  everywhere: in arguments, results, messages, plots and documentation. Code written for 0.4.0 needs these changes:
+  - `replicate_labels` is now `sample_labels` (`predictSex()` and every `extract*()` function).
+  - `min_marker_reads_per_replicate` is now `min_marker_reads_per_sample`.
+  - The `replicate` column of the results is now `sample`.
+* The example data use the same name: `sample_data$sample`, and a `sample` column in the ATAC and WGS example
+  metadata files.
 
 ## RNA default male threshold raised from 1 to 2
 

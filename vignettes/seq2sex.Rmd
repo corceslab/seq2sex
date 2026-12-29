@@ -224,15 +224,14 @@ WGS_results <- predictSex(
   modality = "WGS", 
   species = "human", 
   sample_labels = WGS_metadata$sample, 
-  reported_sex = WGS_reported_sex_demo,
-  min_marker_reads_per_sample = 100  # the example files hold only a few hundred reads
+  reported_sex = WGS_reported_sex_demo
 )
 WGS_results$results
 ```
 
 **Pseudocount.** The pseudocount added to both signals before taking the ratio depends on the modality: by default 1 for RNA and ATAC and 0 for WGS (the value used is in `WGS_results$parameters$pseudocount`). WGS can use 0 because chrX coverage is never zero in real data. For the same reason, a WGS sample with zero chrX signal is labeled `insufficient_evidence` instead of being called: the zero points to a problem with the file (empty, wrong genome build). Pass `pseudocount` to override the default.
 
-**Minimum reads.** A sample needs at least 500 reads on chrX and chrY together to be called (`min_marker_reads_per_sample`). Real whole-genome data has far more; the example files here are a small subset of reads, so the minimum is lowered to 100.
+**Minimum reads.** By default a sample needs at least 500 reads on chrX and chrY together to be called (`min_marker_reads_per_sample`).
 
 ## Plot results
 
@@ -289,6 +288,7 @@ A few details:
 
 * **Auto-detected**: the samples' log ratios are split into a lower and a higher group. They count as a male and a female group when each has at least 2 samples and they are clearly apart: on the log scale, at least 70% of the usual male-female distance with the built-in markers. For RNA, males and females are usually about 3,000-fold apart, so the groups need about 300-fold; for ATAC about 6,000-fold and 500-fold; for WGS about 10-fold and 5-fold. There must also be one group on each side of the default thresholds. The thresholds then sit in the middle of the gap between the two groups' centres, and the middle 30% of the gap is ambiguous. With normalized data or your own markers, where the usual distance is not known, the groups must be at least 10-fold apart, well separated compared with their spread, and the higher group must have at least 10 times the male signal and the lower group 10 times the female signal.
 * **Defaults**: the default thresholds sit where males and females usually meet with the built-in markers on raw counts. With normalized data or your own markers they do not apply, so a run that does not split into two groups is `"uncalibrated"`: set the thresholds by hand.
+* **No female signal** (RNA, built-in markers on raw counts): a sample whose female marker genes are measured but read zero has a ratio of `male_signal + 1`, so a small Y signal would be enough for a male call. Such a sample is called M only when its male signal is above 10 CPM, the cutoff used for data without female markers; otherwise it is ambiguous. Thresholds you set by hand are used as given.
 * **Reported sex** never sets the thresholds. It is only compared with the calls (`sex_mismatch`), with a warning when fewer than 75% of the samples with a reported sex fall in the matching group.
 * **Both sexes' signal** (`mixed_signal`): a sample that carries both male and female marker signal, each at least a share of its usual level (RNA 10%, ATAC 25%), is flagged, with a warning. This happens with samples pooled from more than one donor, ambient RNA or DNA from other samples, tumours, or sex-chromosome variants such as XXY. The call is not changed.
 

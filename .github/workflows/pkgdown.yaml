@@ -33,9 +33,22 @@ jobs:
       - name: Install bedtools, tabix and samtools
         run: sudo apt-get update && sudo apt-get install -y bedtools tabix samtools
 
+      # only what the site and the tutorial's evaluated chunks use; the other suggested packages (BPCells, Signac, DESeq2,
+      # ...) appear only in chunks that are not run, and building them from source is slow and fragile
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgdown, local::.
+          dependencies: '"hard"'
+          extra-packages: |
+            any::pkgdown
+            any::knitr
+            any::rmarkdown
+            any::Seurat
+            any::ggplot2
+            any::tidyr
+            any::ggbeeswarm
+            any::ggrepel
+            any::ggh4x
+            local::.
           needs: website
 
       - name: Build site

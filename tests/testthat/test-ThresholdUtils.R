@@ -303,3 +303,53 @@ test_that("without female markers the default male cutoff is 10 CPM", {
   out <- seq2sex:::.applyAutoThresholds(results, TRUE, 1, 2, 0.1)
   expect_equal(out$results$predicted_sex, c("ambiguous", "ambiguous", "M", "F"))
 })
+
+test_that("zero female signal with the female markers measured needs 10 CPM of male signal for M", {
+  # Both classes in the data; 3 samples are too few for two groups, so the defaults (ratio > 2) apply
+  results <- tibble::tibble(
+    sample = c("y5", "y12", "y5_with_xist"), male_signal = c(5, 12, 5), female_signal = c(0, 0, 0.2),
+    ratio = NA_real_, predicted_sex = NA_character_, evidence_ok = TRUE,
+    library_size = 5e6, n_male_genes_measured = 5L, n_female_genes_measured = 2L,
+    absent_marker_class = NA_character_
+  )
+  out <- seq2sex:::.applyAutoThresholds(results, TRUE, 1, 2, 0.1)
+  expect_equal(out$method, "default")
+  expect_equal(out$markers_used, "both")
+  # y5: ratio 6 > 2 but female signal 0 and male signal <= 10 CPM; y5_with_xist: ratio 5 is still M
+  expect_equal(out$results$predicted_sex, c("ambiguous", "M", "M"))
+  expect_match(out$note, "1 sample\\(s\\) with no female marker signal were called ambiguous")
+})
+
+test_that("the zero-female-signal rule also applies to auto-detected thresholds, not to manual ones", {
+  results <- tibble::tibble(
+    sample = paste0("s", 1:9),
+    male_signal = c(300, 280, 320, 310, 0.01, 0.02, 0.01, 0.02, 4),
+    female_signal = c(0.5, 0.4, 0.6, 0.5, 400, 380, 420, 410, 0),
+    ratio = NA_real_, predicted_sex = NA_character_, evidence_ok = TRUE,
+    library_size = 5e6, n_male_genes_measured = 5L, n_female_genes_measured = 2L,
+    absent_marker_class = NA_character_
+  )
+  out <- seq2sex:::.applyAutoThresholds(results, TRUE, 1, 2, 0.1)
+  expect_equal(out$method, "auto_detected")
+  expect_equal(out$results$predicted_sex[9], "ambiguous")
+  expect_equal(out$results$predicted_sex[1:8], rep(c("M", "F"), each = 4))
+  # thresholds set by hand are used as given
+  res_m <- results
+  res_m$predicted_sex <- seq2sex::classifySex(res_m$male_signal, res_m$female_signal, 1, 2, 0.1)$predicted_sex
+  man <- seq2sex:::.applyAutoThresholds(res_m, FALSE, 1, 2, 0.1, male_threshold = 2, female_threshold = 0.1)
+  expect_equal(man$results$predicted_sex[9], "M")
+})
+
+test_that("the zero-female-signal rule is not used for normalized data or other modalities", {
+  results <- tibble::tibble(
+    sample = c("a", "b", "c"), male_signal = c(5, 400, 0.1), female_signal = c(0, 0.5, 300),
+    ratio = NA_real_, predicted_sex = NA_character_, evidence_ok = TRUE,
+    library_size = 5e6, n_male_genes_measured = 5L, n_female_genes_measured = 2L,
+    absent_marker_class = NA_character_
+  )
+  wgs <- seq2sex:::.applyAutoThresholds(results, TRUE, 1, 0.5, 0.2, modality = "WGS")
+  expect_equal(wgs$results$predicted_sex[1], "M")
+  gate <- seq2sex:::.noFemaleSignalMaleGate(results, c("M", "M", "F"))
+  expect_equal(gate$predicted, c("ambiguous", "M", "F"))
+  expect_equal(gate$n, 1)
+})

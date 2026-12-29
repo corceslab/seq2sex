@@ -324,6 +324,16 @@
     if (class_absent && !chrX_only && !uncalibrated) {
       new_predicted <- .singleMarkerClassDepthGate(results, new_predicted, absent)
     }
+    if (markers_used == "both" && modality == "RNA" && defaults_apply && !uncalibrated) {
+      zf <- .noFemaleSignalMaleGate(results[!failed, , drop = FALSE], new_predicted[!failed])
+      new_predicted[!failed] <- zf$predicted
+      if (zf$n > 0) {
+        calibrated$note <- paste0(calibrated$note, sprintf(
+          paste0(" %d sample(s) with no female marker signal were called ambiguous rather than male: without ",
+                 "female signal, a male call needs male_signal above %s CPM."),
+          zf$n, .fmt(.SINGLE_MARKER_CLASS_CUTOFFS_CPM$male[["present"]])))
+      }
+    }
     if (uncalibrated) {
       callable <- !failed & new_predicted %in% c("M", "F", "ambiguous")
       new_predicted[callable] <- "uncalibrated"
@@ -381,6 +391,28 @@
     expected < min_expected_reads
   predicted[shallow] <- "insufficient_evidence"
   predicted
+}
+
+# No female signal although the female markers are measured ---------------------------
+#
+# With both marker classes in the data, a sample with zero female signal has
+# ratio = male_signal + 1 (pseudocount 1), so the RNA default male threshold
+# (ratio > 2) would call it male from just over 1 CPM of male signal. Female
+# samples can read a few CPM on the Y genes from their X-chromosome copies,
+# and a sample whose female genes read zero says nothing about the female
+# side. Such a sample is called male only when its male signal reaches the
+# cutoff used when the female markers are absent (10 CPM); below that an M
+# call becomes "ambiguous". Applied to RNA with the built-in markers on raw
+# counts (default or auto-detected thresholds), not to thresholds set by hand.
+.noFemaleSignalMaleGate <- function(results, predicted) {
+  measured <- if ("n_female_genes_measured" %in% names(results)) {
+    !is.na(results$n_female_genes_measured) & results$n_female_genes_measured > 0
+  } else rep(TRUE, nrow(results))
+  low <- !is.na(predicted) & predicted == "M" & measured &
+    !is.na(results$female_signal) & results$female_signal == 0 &
+    !is.na(results$male_signal) & results$male_signal <= .SINGLE_MARKER_CLASS_CUTOFFS_CPM$male[["present"]]
+  predicted[low] <- "ambiguous"
+  list(predicted = predicted, n = sum(low))
 }
 
 # ATAC matrix without chrY (see extractATACMatrix()) ---------------------------
