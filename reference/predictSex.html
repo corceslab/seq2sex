@@ -136,7 +136,9 @@ Setting only one is an error.</p></dd>
 <code>NULL</code> uses 1, or 0 for <code>"WGS"</code> (a WGS sample with no chrX signal is
 <code>"insufficient_evidence"</code>). With a marker class absent, 0 becomes 1, with
 a warning. A pseudocount large compared with the signal pulls ratios
-toward 1.</p></dd>
+toward 1, and samples with both signals below it are not called (see
+"Thresholds"). Below 1, a warning is given for calls with both signals
+below 1.</p></dd>
 
 
 <dt id="arg-reported-sex">reported_sex<a class="anchor" aria-label="anchor" href="#arg-reported-sex"></a></dt>
@@ -307,9 +309,14 @@ a warning is given. Set the thresholds by hand to get calls.</p></li>
 thresholds), a sample whose female markers are measured but read zero is
 <code>"M"</code> only if
 <code>male_signal</code> is above 10 CPM, and <code>"ambiguous"</code> otherwise.</p>
+<p>With both marker classes (default or auto-detected thresholds), a sample
+whose male and female signal are both below the pseudocount is
+<code>"ambiguous"</code>: its ratio is then between 0.5 and 2 whatever the data, so it
+says little about sex. With a pseudocount below 1, a warning is given if
+samples with both signals below 1 are still called <code>"M"</code> or <code>"F"</code>.</p>
 <p>A warning is given when most samples are <code>"ambiguous"</code> with the default
 thresholds. <code>parameters$threshold_note</code> explains the thresholds used and
-counts samples changed by the 10 CPM rule.</p>
+counts samples changed by these two rules.</p>
     </div>
     <div class="section level2">
     <h2 id="one-marker-class">One marker class<a class="anchor" aria-label="anchor" href="#one-marker-class"></a></h2>

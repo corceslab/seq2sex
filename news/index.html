@@ -36,7 +36,8 @@
 <p>First stable release. It includes the changes below, made after 0.4.2.</p>
 <div class="section level3">
 <h3 id="fixes-1-0-0">Fixes<a class="anchor" aria-label="anchor" href="#fixes-1-0-0"></a></h3>
-<ul><li>Your own markers work for any species and genome build when both <code>female_markers</code> and <code>male_markers</code> are given (RNA BAM input with genes given by name still needs shipped coordinates).</li>
+<ul><li>A sample whose male and female signal are both below the pseudocount is <code>"ambiguous"</code>. Its ratio is then between 0.5 and 2 whatever the data, and auto-detected thresholds could call it <code>"M"</code> or <code>"F"</code>. With a pseudocount below 1, a warning is given for calls with both signals below 1. Thresholds set by hand are used as given.</li>
+<li>Your own markers work for any species and genome build when both <code>female_markers</code> and <code>male_markers</code> are given (RNA BAM input with genes given by name still needs shipped coordinates).</li>
 <li>Own markers never add the chr21/chr19 reference, so a peak or tile matrix without chrY is not called from chrX alone, also when only <code>male_markers</code> is given.</li>
 <li>ATAC fragment files without a <code>.tbi</code> index get the same chromosome checks as indexed ones. <code>tabix</code> is only needed for indexed files.</li>
 <li>With your own thresholds, <code>pseudocount = 0</code> and one marker class missing, <code>pseudocount = 1</code> is used with a warning instead of giving an infinite or undefined ratio.</li>
