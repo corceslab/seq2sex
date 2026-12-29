@@ -100,8 +100,10 @@ extractATACMatrix(
 
 - use_assay:
 
-  for a Seurat object or `SummarizedExperiment`: the assay to read
-  (default: the active assay, or `"counts"`, or the first one). For an
+  for a Seurat object: the assay to read (default: the active assay if
+  it is a Signac `ChromatinAssay`, otherwise the first `ChromatinAssay`,
+  or the active assay if there is none). For a `SummarizedExperiment`:
+  the assay to read (default: `"counts"`, or the first one). For an
   `.h5ad` file: a layer name (default: `X`).
 
 - min_marker_reads_per_sample:
@@ -160,7 +162,9 @@ of every sample alike.
 [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
 then uses its own cutoffs (see `male_threshold` there). This is not done
 for tile matrices, where the female regions do not separate the sexes
-well, for other species, or with your own markers.
+well, for other species, or with your own markers (`female_markers` or
+`male_markers` in
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)).
 
 **Checks.** It stops when the features are not genomic regions (e.g. a
 gene activity matrix; in a multiome file only the peaks are counted),

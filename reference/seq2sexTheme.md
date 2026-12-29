@@ -1,7 +1,6 @@
 # seq2sex ggplot theme
 
-The ggplot2 theme used by the seq2sex plotting functions, adapted from
-`permuteDEtheme()` in the permuteDE package.
+The ggplot2 theme used by the seq2sex plotting functions.
 
 ## Usage
 

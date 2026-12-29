@@ -11,7 +11,7 @@ CPM) of each sample."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -149,7 +149,7 @@ message). This is the case for a matrix whose columns are pseudobulks
 built outside seq2sex (e.g. streamed from a file too large to load), given
 with <code>sample_labels = colnames(object)</code>; it may hold only the marker
 genes plus one row with the rest of each column's counts (e.g.
-<code>"__other__"</code>), which keeps the CPM exact.</p>
+<code>"other-genes"</code>), which keeps the CPM exact.</p>
 <p><strong>Single marker class.</strong> If <em>no</em> marker of one class is a feature of
 <code>object</code> (e.g. no Y-linked genes in an all-female dataset), that class's
 signal is set to 0 with a warning, instead of an error. <code><a href="predictSex.html">predictSex()</a></code>

@@ -17,7 +17,7 @@ ambiguous and male zones are shaded."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -82,7 +82,10 @@ in a row labeled <code>"Unknown"</code>) and adds mismatch coloring; with a
 <dt id="arg-male-threshold-female-threshold">male_threshold, female_threshold<a class="anchor" aria-label="anchor" href="#arg-male-threshold-female-threshold"></a></dt>
 <dd><p>the thresholds to draw. If <code>NULL</code>,
 taken from <code>results$parameters</code> when <code>results</code> is the <code><a href="predictSex.html">predictSex()</a></code>
-list, otherwise 1 and 0.1.</p></dd>
+list. Otherwise the default thresholds of the modality the results come
+from (a <code>modality</code> column, or the <code>"modality"</code> attribute that
+<code><a href="predictSex.html">predictSex()</a></code> sets on its <code>results</code>): RNA 2 and 0.1, ATAC 0.5 and 0.1,
+WGS 0.5 and 0.2; the RNA ones when the modality is not known.</p></dd>
 
 
 <dt id="arg-plot-type">plot_type<a class="anchor" aria-label="anchor" href="#arg-plot-type"></a></dt>

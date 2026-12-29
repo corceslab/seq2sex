@@ -1,10 +1,13 @@
 # Get the shipped sex markers for a species, assay and genome build
 
-Reads the marker file for `species` and `assay` from
-`inst/extdata/markers/` (`<species>_RNA.tsv`,
-`<species>_RNA_<genome_build>.bed`, `<species>_ATAC_<genome_build>.bed`
-or `<species>_WGS.tsv`). Stops with the list of available files if there
-is no file for the combination.
+Reads the marker file for `species` and `assay` from the folder
+`system.file("extdata", "markers", package = "seq2sex")`
+(`<species>_RNA.tsv`, `<species>_RNA_<genome_build>.bed`,
+`<species>_ATAC_<genome_build>.bed` or `<species>_WGS.tsv`). Stops with
+the list of available files if there is no file for the combination. To
+use other genes, regions, species or genome builds, give both
+`female_markers` and `male_markers` to
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
 
 ## Usage
 
@@ -24,14 +27,16 @@ getSexMarkers(
   gene symbols are shared), `"marmoset"`, `"rat"`. Only human and mouse
   ship markers for every modality (RNA; ATAC for hg38, hg19, mm10 and
   mm39; WGS). The other species ship RNA markers only: human or mouse
-  marker genes, checked on public data from each species (see
-  `inst/extdata/markers/README.md` for the limits). Asking for ATAC or
-  WGS with one of them stops in `getSexMarkers()` with an error that
-  names the missing file. For another species, pick the closest listed
-  species and give your own marker genes with `female_markers` and
-  `male_markers`. Gene symbols are matched exactly, so `"Xist"` (mouse,
-  rat) does not match `"XIST"`. When a marker is missing but present
-  with different letter case, the error or warning says so, because that
+  marker genes, checked on public data from each species. The shipped
+  files are in `system.file("extdata", "markers", package = "seq2sex")`.
+  ATAC or WGS for one of the other species needs both `female_markers`
+  and `male_markers`; without them it stops with an error that names the
+  missing file. To use other genes, regions, species or genome builds,
+  give both `female_markers` and `male_markers` (for a species not
+  listed, pick the closest listed one; it only names the shipped
+  markers). Gene symbols are matched exactly, so `"Xist"` (mouse, rat)
+  does not match `"XIST"`. When a marker is missing but present with
+  different letter case, the error or warning says so, because that
   usually means the wrong species was chosen.
 
 - assay:
@@ -43,7 +48,9 @@ getSexMarkers(
   required for `"ATAC"` (`"hg38"`, `"hg19"`, `"mm10"`, `"mm39"`) and for
   RNA BAM files (e.g. `"hg38"`, `"hg19"`, `"mm10"`, `"mm39"`,
   `"panTro6"`, `"rheMac10"`, `"calJac4"`, `"rn7"`, `"rn6"`; see
-  `getSexMarkers()`); not used for other RNA input or `"WGS"`.
+  `getSexMarkers()`), unless both `female_markers` and `male_markers`
+  are given (for RNA BAM files: as data frames); not used for other RNA
+  input or `"WGS"`.
 
 ## Value
 

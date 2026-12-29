@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -78,37 +78,22 @@ call command-line tools.</p>
 <p>External tools (not installed with the package):</p>
 <ul>
 <li>
-<strong>ATAC</strong>: <code>bedtools</code>, <code>tabix</code> on
-<code>PATH</code>
+<strong>RNA (BAM files only)</strong>: <code>samtools</code>
 </li>
 <li>
-<strong>WGS</strong>: <code>samtools</code> on
-<code>PATH</code>
+<strong>ATAC (fragment or BAM files)</strong>:
+<code>bedtools</code>, <code>tabix</code>, <code>samtools</code>
 </li>
 <li>
-<strong>RNA</strong>: none for objects, count matrices and count
-files; <code>samtools</code> on <code>PATH</code> for BAM files; the
-<code>hdf5r</code> R package for Cell Ranger <code>.h5</code> files</li>
-<li>
-<strong>ATAC from BAM files</strong>: <code>samtools</code> on
-<code>PATH</code> instead of <code>bedtools</code> and
-<code>tabix</code>
+<strong>WGS</strong>: <code>samtools</code>
 </li>
-<li>
-<strong>ATAC from Signac, ArchR or MarchR objects or BPCells
-fragments</strong>: the matching R package (Signac, ArchR, MarchR or
-BPCells); no command-line tools</li>
-<li>
-<strong>ATAC from peak or tile count matrices</strong>: none; the
-<code>hdf5r</code> R package for <code>.h5</code> and <code>.h5ad</code>
-files</li>
-<li>
-<strong>RNA from MarchR projects</strong>: the MarchR and BPCells R
-packages</li>
 </ul>
 <p><code>checkDependencies("ATAC")</code>,
 <code>checkDependencies("WGS")</code> and
 <code>checkDependencies("RNA")</code> report any that are missing.</p>
+<p>Some inputs need an R package that is not installed with seq2sex:
+<code>hdf5r</code> for <code>.h5</code> and <code>.h5ad</code> files, <a href="https://stuartlab.org/signac/" class="external-link">Signac</a> for Signac objects, <a href="https://www.archrproject.com" class="external-link">ArchR</a> for ArchR projects, and <a href="https://greenleaflab.github.io/MarchR/" class="external-link">MarchR</a> and <a href="https://bnprks.github.io/BPCells/" class="external-link">BPCells</a> for MarchR projects
+and BPCells data.</p>
 <p>This tutorial uses the following packages:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
@@ -121,8 +106,8 @@ packages</li>
 <hr>
 <p>This tutorial shows how to use seq2sex to check whether the reported
 sex of sequencing data matches the sex predicted from the data. A
-mismatch can point to a sample swap or another labelling or data
-handling error.</p>
+mismatch can point to a sample swap or another labeling or data handling
+error.</p>
 <p>Input by modality:</p>
 <ul>
 <li>
@@ -140,6 +125,7 @@ project, BPCells fragments, or a peak or tile count matrix</li>
 <li>
 <strong>WGS</strong>: one or more indexed BAM or CRAM files</li>
 </ul>
+<p><img src="figures/input_overview.svg" class="r-plt" alt="The inputs predictSex() accepts for RNA, ATAC and WGS data" width="100%"></p>
 <p>The main function is <code><a href="../reference/predictSex.html">predictSex()</a></code>. It measures
 male-associated and female-associated signal for each sample and calls
 sex from their ratio.</p>
@@ -178,7 +164,7 @@ each; the code marks where.</p>
 <span></span>
 <span><span class="co"># For demonstration, one reported sex value is deliberately flipped</span></span>
 <span><span class="va">sample_data</span><span class="op">$</span><span class="va">reported_sex_demo</span> <span class="op">&lt;-</span> <span class="va">sample_data</span><span class="op">$</span><span class="va">reported_sex</span></span>
-<span><span class="va">sample_data</span><span class="op">$</span><span class="va">reported_sex_demo</span><span class="op">[</span><span class="va">sample_data</span><span class="op">$</span><span class="va">sample</span> <span class="op">==</span> <span class="st">"S1"</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">sample_data</span><span class="op">$</span><span class="va">reported_sex_demo</span><span class="op">[</span><span class="va">sample_data</span><span class="op">$</span><span class="va">sample</span> <span class="op">==</span> <span class="st">"S1"</span><span class="op">]</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span> <span class="op">==</span> <span class="st">"Male"</span>, <span class="st">"Female"</span>, <span class="st">"Male"</span><span class="op">)</span></span>
+<span><span class="va">sample_data</span><span class="op">$</span><span class="va">reported_sex_demo</span><span class="op">[</span><span class="va">sample_data</span><span class="op">$</span><span class="va">sample</span> <span class="op">==</span> <span class="st">"S1"</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">sample_data</span><span class="op">$</span><span class="va">reported_sex</span><span class="op">[</span><span class="va">sample_data</span><span class="op">$</span><span class="va">sample</span> <span class="op">==</span> <span class="st">"S1"</span><span class="op">]</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span> <span class="op">==</span> <span class="st">"M"</span>, <span class="st">"F"</span>, <span class="st">"M"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">RNA_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictSex.html">predictSex</a></span><span class="op">(</span></span>
 <span>  input <span class="op">=</span> <span class="va">sample_data</span>, </span>
@@ -187,11 +173,11 @@ each; the code marks where.</p>
 <span>  sample_labels <span class="op">=</span> <span class="st">"sample"</span>, </span>
 <span>  reported_sex <span class="op">=</span> <span class="st">"reported_sex_demo"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:15 : (Step 1/3) Checked inputs and resolved human RNA sex markers.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:15 : (Step 2/3) Extracting marker signal from a single RNA input.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:15 : (Step 3/3) Choosing thresholds and classifying.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:15 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 2.46, female if ratio &lt;= 0.093.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:15 : Done in 0.0 s.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:34 : (Step 1/3) Checked inputs and resolved human RNA sex markers.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:34 : (Step 2/3) Extracting marker signal from a single RNA input.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:34 : (Step 3/3) Choosing thresholds and classifying.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:34 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 2.46, female if ratio &lt;= 0.093.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:34 : Done in 0.0 s.</span></span>
 <span><span class="va">RNA_results</span><span class="op">$</span><span class="va">results</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 12 × 18</span></span></span>
 <span><span class="co">#&gt;    sample male_signal female_signal n_cells library_size marker_reads</span></span>
@@ -264,9 +250,9 @@ pink headers and male marker genes blue ones. Markers missing from the
 data are named below the plot.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plotMarkerGenes.html">plotMarkerGenes</a></span><span class="op">(</span><span class="va">sample_data</span>, results <span class="op">=</span> <span class="va">RNA_results</span>, sample_labels <span class="op">=</span> <span class="st">"sample"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:17 : Resolving human RNA sex markers.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:17 : Computing marker gene CPM.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:17 : Building plot.</span></span></code></pre></div>
+<span><span class="co">#&gt; 2026-12-29 09:49:36 : Resolving human RNA sex markers.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:36 : Computing marker gene CPM.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:36 : Building plot.</span></span></code></pre></div>
 <p><img src="seq2sex_files/figure-html/unnamed-chunk-11-1.png" class="r-plt" alt="" width="768"></p>
 <p>Points that overlap are spread out with the <code>ggbeeswarm</code>
 package and mismatches are labeled with <code>ggrepel</code>, when they
@@ -305,11 +291,11 @@ draws a histogram for each gene instead of points.</p>
 <span>  sample_labels <span class="op">=</span> <span class="st">"sample"</span>,</span>
 <span>  barcode_labels <span class="op">=</span> <span class="st">"barcode"</span>,</span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:18 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:18 : (Step 2/3) Extracting marker signal from a single ATAC input.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:18 : (Step 3/3) Choosing thresholds and classifying.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:18 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.99 (37,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 0.126, female if ratio &lt;= 0.00539.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:18 : Done in 0.1 s.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:37 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:37 : (Step 2/3) Extracting marker signal from a single ATAC input.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:37 : (Step 3/3) Choosing thresholds and classifying.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:37 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.99 (37,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 0.126, female if ratio &lt;= 0.00539.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:37 : Done in 0.2 s.</span></span>
 <span><span class="va">ATAC_results</span><span class="op">$</span><span class="va">results</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 8 × 14</span></span></span>
 <span><span class="co">#&gt;   sample male_signal female_signal marker_reads n_female_regions_detected</span></span>
@@ -388,11 +374,11 @@ processed as a batch, as for WGS below:</p>
 <span>  sample_labels <span class="op">=</span> <span class="va">WGS_metadata</span><span class="op">$</span><span class="va">sample</span>, </span>
 <span>  reported_sex <span class="op">=</span> <span class="va">WGS_reported_sex_demo</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:19 : (Step 1/3) Checked inputs and resolved human WGS sex markers.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:19 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:19 : (Step 3/3) Choosing thresholds and classifying.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:19 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 0.405, female if ratio &lt;= 0.209.</span></span>
-<span><span class="co">#&gt; 2026-12-29 08:37:19 : Done in 0.1 s.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:39 : (Step 1/3) Checked inputs and resolved human WGS sex markers.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:39 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:39 : (Step 3/3) Choosing thresholds and classifying.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:39 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio &gt; 0.405, female if ratio &lt;= 0.209.</span></span>
+<span><span class="co">#&gt; 2026-12-29 09:49:39 : Done in 0.1 s.</span></span>
 <span><span class="va">WGS_results</span><span class="op">$</span><span class="va">results</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 8 × 9</span></span></span>
 <span><span class="co">#&gt;   sample male_signal female_signal marker_reads evidence_ok  ratio predicted_sex</span></span>
@@ -466,10 +452,13 @@ makes many calls ambiguous, so these samples are labeled
 the <code>marker_reads</code> column.</li>
 <li>
 <strong>Mixed-sex samples</strong>:
-<code>reported_sex = "mixed"</code> (also <code>"both"</code>,
-<code>"M/F"</code>, <code>"male and female"</code>) marks a sample known
-to pool donors of both sexes. It is left out when the thresholds are set
-from the data, and its expected call is <code>"ambiguous"</code>.</li>
+<code>reported_sex = "mixed"</code> (also <code>"mix"</code>,
+<code>"both"</code>, <code>"ambiguous"</code>,
+<code>"pooled mixed"</code>, <code>"mixed sex"</code>,
+<code>"M/F"</code>, <code>"M+F"</code>, <code>"male and female"</code>)
+marks a sample known to pool donors of both sexes. It is left out when
+the thresholds are set from the data, and its expected call is
+<code>"ambiguous"</code>.</li>
 <li>
 <strong>Single marker class (RNA)</strong>: if none of one sex’s
 marker genes are features of the object (e.g. no Y-linked genes in an
@@ -491,13 +480,13 @@ column records which class was missing.</li>
 <code>predictSex(..., female_markers = ..., male_markers = ...)</code>
 replaces the shipped markers. See <code><a href="../reference/predictSex.html">?predictSex</a></code>.</li>
 <li>
-<strong>Adding species or genome builds</strong>:
-<code><a href="../reference/getSexMarkers.html">getSexMarkers()</a></code> reads flat files from
-<code>inst/extdata/markers/</code>. A new genome build or region set for
-a listed species needs no code changes; a new species also needs its
-name added to the <code>species</code> choices. See
-<code>inst/extdata/markers/README.md</code>. Shipped species per
-modality:
+<strong>Other species or genome builds</strong>: the shipped markers
+are flat files in
+<code>system.file("extdata", "markers", package = "seq2sex")</code>,
+described in the <code>README.md</code> there. For a species or genome
+build that is not shipped, give your own markers with
+<code>female_markers</code> and <code>male_markers</code>. Shipped
+species per modality:
 <ul>
 <li>
 <strong>RNA</strong>: human, mouse, chimp, macaque (any
@@ -639,10 +628,10 @@ fragment files. The counts of the peaks or tiles that overlap each
 marker region are added up. A file is one sample unless
 <code>cell_metadata</code> splits it by donor. Three things to check:
 the matrix must use the genome build given in <code>genome_build</code>
-(hg19 is shipped for human), it must hold raw counts, and tile matrices
-(and matrices for other species or with your own markers) must still
-have chrY features. A human or mouse peak matrix without chrY (some
-pipelines remove it) is called from chrX alone; see
+(shipped: human hg38, hg19; mouse mm10, mm39), it must hold raw counts,
+and tile matrices (and matrices for other species or with your own
+markers) must still have chrY features. A human or mouse peak matrix
+without chrY (some pipelines remove it) is called from chrX alone; see
 <code><a href="../reference/extractATACMatrix.html">?extractATACMatrix</a></code>. Peaks and tiles also count signal next
 to the marker regions, and tile matrices are often binary, so the signal
 is on another scale from fragment counts: thresholds are best set from
@@ -680,7 +669,7 @@ both thresholds, <code><a href="../reference/predictSex.html">predictSex()</a></
 the chart below and stopping at the first “yes”. Samples reported as
 <code>"mixed"</code>, and samples with too little signal, are left out
 while the thresholds are chosen.</p>
-<p><img src="figures/threshold_flowchart.svg" class="r-plt" alt="Flow chart of how predictSex() chooses its thresholds" width="100%"></p>
+<p><img src="figures/threshold_flowchart.svg" class="r-plt" alt="How samples are called from the sex ratio thresholds, and how predictSex() chooses the thresholds" width="77%"></p>
 <p>A few details:</p>
 <ul>
 <li>
@@ -691,13 +680,13 @@ scale, at least 70% of the usual male-female distance with the built-in
 markers. For RNA, males and females are usually about 3,000-fold apart,
 so the groups need about 300-fold; for ATAC about 6,000-fold and
 500-fold; for WGS about 10-fold and 5-fold. There must also be one group
-on each side of the default thresholds. The thresholds then sit in the
-middle of the gap between the two groups’ centres, and the middle 30% of
-the gap is ambiguous. With normalized data or your own markers, where
-the usual distance is not known, the groups must be at least 10-fold
-apart, well separated compared with their spread, and the higher group
-must have at least 10 times the male signal and the lower group 10 times
-the female signal.</li>
+on each side of the default thresholds. The middle 30% of the distance
+between the two groups’ medians is ambiguous, and the thresholds sit at
+its edges. With normalized data or your own markers, where the usual
+distance is not known, the groups must be at least 10-fold apart, well
+separated compared with their spread, and the higher group must have at
+least 10 times the male signal and the lower group 10 times the female
+signal.</li>
 <li>
 <strong>Defaults</strong>: the default thresholds sit where males
 and females usually meet with the built-in markers on raw counts. With
@@ -721,9 +710,10 @@ group.</li>
 <strong>Both sexes’ signal</strong> (<code>mixed_signal</code>): a
 sample that carries both male and female marker signal, each at least a
 share of its usual level (RNA 10%, ATAC 25%), is flagged, with a
-warning. This happens with samples pooled from more than one donor,
-ambient RNA or DNA from other samples, tumours, or sex-chromosome
-variants such as XXY. The call is not changed.</li>
+warning. This is checked for human and mouse RNA and human ATAC, with
+the built-in markers on raw counts. It happens with samples pooled from
+more than one donor, ambient RNA or DNA from other samples, tumors, or
+sex-chromosome variants such as XXY. The call is not changed.</li>
 </ul>
 <p>The thresholds used are in <code>parameters$male_threshold</code> and
 <code>parameters$female_threshold</code>, the path taken is in

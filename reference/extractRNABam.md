@@ -2,10 +2,11 @@
 
 Counts the reads that fall on each marker gene in an aligned RNA-seq BAM
 or CRAM file and returns the male- and female-associated marker signal
-(in CPM) of the file, in the same form as
-[`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md).
-The whole file is one sample. The file must be indexed (`.bai`/`.crai`)
-and `samtools` must be on `PATH` (see
+(in CPM) of the file. The columns match those of
+[`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md),
+except that there is no `n_cells` column and there is a `library_size`
+column. The whole file is one sample. The file must be indexed
+(`.bai`/`.crai`) and `samtools` must be on `PATH` (see
 [`checkDependencies()`](https://www.corceslab.com/seq2sex/reference/checkDependencies.md)).
 
 ## Usage

@@ -42,7 +42,11 @@ plotSexRatio(
   the thresholds to draw. If `NULL`, taken from `results$parameters`
   when `results` is the
   [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
-  list, otherwise 1 and 0.1.
+  list. Otherwise the default thresholds of the modality the results
+  come from (a `modality` column, or the `"modality"` attribute that
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
+  sets on its `results`): RNA 2 and 0.1, ATAC 0.5 and 0.1, WGS 0.5 and
+  0.2; the RNA ones when the modality is not known.
 
 - plot_type:
 

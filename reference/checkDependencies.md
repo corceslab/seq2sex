@@ -1,8 +1,19 @@
 # Check that the external command-line tools are on PATH
 
-ATAC extraction calls `bedtools` and `tabix`; WGS extraction and RNA
-extraction from BAM files call `samtools`. Stops with install hints if a
-tool is missing.
+Checks the command-line tools that a modality's file input needs:
+
+- `"ATAC"`: `bedtools` for fragment files, `tabix` for fragment files
+  with a tabix index (`.tbi`), and `samtools` for BAM or CRAM files.
+  Peak or tile matrices and ATAC objects need none of them.
+
+- `"WGS"`: `samtools` for BAM or CRAM files.
+
+- `"RNA"`: `samtools` for BAM or CRAM files. Other RNA input needs none.
+
+Stops with install hints if a tool is missing. Each extraction function
+only needs the tools for its own input, so for ATAC a missing tool that
+you do not use (e.g. `samtools` when you only read fragment files) can
+be ignored.
 
 ## Usage
 
@@ -14,11 +25,12 @@ checkDependencies(modality = c("ATAC", "WGS", "RNA"))
 
 - modality:
 
-  one of `"ATAC"`, `"WGS"`, `"RNA"` (BAM input).
+  one of `"ATAC"`, `"WGS"`, `"RNA"`.
 
 ## Value
 
-invisibly `TRUE` if all required tools are found; errors otherwise.
+invisibly `TRUE` if all the tools are found; errors otherwise, naming
+the missing tools and the input each is for.
 
 ## Examples
 

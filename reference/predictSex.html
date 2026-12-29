@@ -13,7 +13,7 @@ file paths, which are processed as a batch and classified together."></head><bod
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -108,11 +108,13 @@ and <code>female_signal</code>, such as the row-bound output of several
 <em>Macaca</em>; the gene symbols are shared), <code>"marmoset"</code>, <code>"rat"</code>. Only
 human and mouse ship markers for every modality (RNA; ATAC for hg38,
 hg19, mm10 and mm39; WGS). The other species ship RNA markers only: human or
-mouse marker genes, checked on public data from each species (see
-<code>inst/extdata/markers/README.md</code> for the limits). Asking for ATAC or WGS
-with one of them stops in <code><a href="getSexMarkers.html">getSexMarkers()</a></code> with an error that names the
-missing file. For another species, pick the closest listed species and
-give your own marker genes with <code>female_markers</code> and <code>male_markers</code>. Gene
+mouse marker genes, checked on public data from each species. The shipped
+files are in <code>system.file("extdata", "markers", package = "seq2sex")</code>.
+ATAC or WGS for one of the other species needs both <code>female_markers</code> and
+<code>male_markers</code>; without them it stops with an error that names the
+missing file. To use other genes, regions, species or genome builds,
+give both <code>female_markers</code> and <code>male_markers</code> (for a species not listed,
+pick the closest listed one; it only names the shipped markers). Gene
 symbols are matched exactly, so <code>"Xist"</code> (mouse, rat) does not match
 <code>"XIST"</code>. When a marker is missing but present with different letter
 case, the error or warning says so, because that usually means the wrong
@@ -123,7 +125,9 @@ species was chosen.</p></dd>
 <dd><p>required for <code>"ATAC"</code> (<code>"hg38"</code>, <code>"hg19"</code>, <code>"mm10"</code>,
 <code>"mm39"</code>) and for RNA BAM files (e.g. <code>"hg38"</code>, <code>"hg19"</code>, <code>"mm10"</code>,
 <code>"mm39"</code>, <code>"panTro6"</code>, <code>"rheMac10"</code>, <code>"calJac4"</code>, <code>"rn7"</code>, <code>"rn6"</code>; see
-<code><a href="getSexMarkers.html">getSexMarkers()</a></code>); not used for other RNA input or <code>"WGS"</code>.</p></dd>
+<code><a href="getSexMarkers.html">getSexMarkers()</a></code>), unless both <code>female_markers</code> and <code>male_markers</code> are
+given (for RNA BAM files: as data frames); not used for other RNA input
+or <code>"WGS"</code>.</p></dd>
 
 
 <dt id="arg-female-markers-male-markers">female_markers, male_markers<a class="anchor" aria-label="anchor" href="#arg-female-markers-male-markers"></a></dt>
@@ -134,8 +138,15 @@ other genes are given as a data frame with <code>chrom</code>, <code>start</code
 columns (BED coordinates) and optionally <code>gene</code>.</p></li>
 <li><p><code>"WGS"</code>: a character vector of chromosome names (e.g. <code>"chrX"</code>).</p></li>
 <li><p><code>"ATAC"</code>: a data frame with <code>chrom</code>, <code>start</code> and <code>end</code> columns.</p></li>
-</ul><p>If only one of the two is given, the shipped markers are kept for the
-other class. A marker may not appear in both.</p></dd>
+</ul><p>With both given, no shipped markers are needed, so they work for any
+species and genome build (except RNA BAM files with genes given by
+name, which take their coordinates from the shipped genes). If only one
+of the two is given, the shipped markers are kept for the other class,
+so that species and build must have shipped markers. A marker may not
+appear in both. With your own markers the default thresholds do not
+apply (see <code>male_threshold</code>), and for ATAC no
+<code>autosomal_reference_counts</code> is measured, so there is no call from chrX
+alone (see <code><a href="extractATACMatrix.html">extractATACMatrix()</a></code>).</p></dd>
 
 
 <dt id="arg-male-threshold-female-threshold">male_threshold, female_threshold<a class="anchor" aria-label="anchor" href="#arg-male-threshold-female-threshold"></a></dt>
@@ -163,7 +174,7 @@ the usual distance is unknown, the groups must be at least 10x apart,
 well separated relative to their spread, and the high group must have
 at least 10x more male signal and the low group at least 10x more
 female signal. The thresholds then sit in the middle of the gap between
-the two groups' centres (medians), and the middle 30% of the gap is
+the two groups' centers (medians), and the middle 30% of the gap is
 <code>"ambiguous"</code>.</p></li>
 <li><p><strong>Defaults</strong> (<code>"default"</code>), for the built-in markers on raw
 counts: RNA male &gt; 2, female &lt;= 0.1; ATAC male &gt; 0.5, female &lt;= 0.1;
@@ -204,7 +215,7 @@ share thresholds: run them in separate calls.</p></li>
 <li><p><code>"female_only"</code>, ATAC peak matrix without chrY (human and mouse;
 see <code><a href="extractATACMatrix.html">extractATACMatrix()</a></code>): sex is called from <code>female_signal</code>, the
 female-region count per million counts on the reference chromosome
-(human chr21, mouse chr19). Females score about 20x higher than males.
+(human chr21, mouse chr19). Females score about 20-30x higher than males.
 Default cutoffs: human <code>"M"</code> below 1,500 and <code>"F"</code> from 5,500, mouse
 <code>"M"</code> below 200 and <code>"F"</code> from 1,000. Thresholds cannot be set by hand
 here, and matrices with and without chrY cannot be run in one batch.
@@ -238,13 +249,17 @@ called directly defaults to 1.)</p></dd>
 (it never sets the thresholds). Adds
 <code>reported_sex</code> and <code>sex_mismatch</code> columns to the results. Values are
 read by their first letter, ignoring case, so <code>"M"</code>/<code>"F"</code> and
-<code>"male"</code>/<code>"female"</code> both work. <code>"mixed"</code> (also <code>"both"</code>, <code>"M/F"</code>,
-<code>"male and female"</code> and similar) marks a sample known to hold cells
-of both sexes, such as a pool of male and female donors: it is left
-out when the thresholds are set from the data, its expected call is
-<code>"ambiguous"</code>, and an
-<code>"M"</code> or <code>"F"</code> call on it is a mismatch. Any other value (e.g.
-<code>"unknown"</code>) is treated as missing. Default <code>NULL</code> skips the check.
+<code>"male"</code>/<code>"female"</code> both work. A <strong>mixed</strong> value marks a sample known
+to hold cells of both sexes, such as a pool of male and female donors:
+<code>"mixed"</code>, <code>"mix"</code>, <code>"both"</code>, <code>"ambiguous"</code>, <code>"pooled mixed"</code>,
+<code>"mixed sex"</code>, <code>"mixed sexes"</code>, <code>"M/F"</code>, <code>"F/M"</code>, <code>"M+F"</code>, <code>"F+M"</code>,
+<code>"M&amp;F"</code>, <code>"male and female"</code>, <code>"female and male"</code>, <code>"males and females"</code>, <code>"male/female"</code>, <code>"male + female"</code> and <code>"male &amp; female"</code>
+(ignoring case, with or without spaces around <code>/</code>, <code>+</code> and <code>&amp;</code>). Note
+that <code>"ambiguous"</code> counts as mixed, not as missing. A mixed sample is
+left out when the thresholds are set from the data, its expected call
+is <code>"ambiguous"</code>, and an <code>"M"</code> or <code>"F"</code> call on it is a mismatch. Any
+other value (e.g. <code>"unknown"</code>) is treated as missing. Default <code>NULL</code>
+skips the check.
 Accepted forms:</p><ul><li><p>A <strong>named vector</strong>, matched to the <code>sample</code> column by name.
 Works for every input, including a vector of files.</p></li>
 <li><p><code>"RNA"</code> only: a <strong>metadata column name</strong> on a Seurat,
@@ -351,7 +366,10 @@ SummarizedExperiment <code>input</code>: the assay to read counts from. Default
 <code>NULL</code> uses the active assay (Seurat) or <code>"counts"</code>. For a MarchR
 project (<code>"RNA"</code>): the RNA count matrix, default
 <code>"GeneExpressionMatrix"</code>. For <code>"ATAC"</code>: the Signac <code>ChromatinAssay</code>, or
-the MarchR fragments, to read.</p></dd>
+the MarchR fragments, to read; for a peak or tile matrix, the assay of
+a Seurat object or <code>SummarizedExperiment</code>, or the layer of an <code>.h5ad</code>
+file (see <code><a href="extractATACMatrix.html">extractATACMatrix()</a></code>). Not used for fragment, BAM or CRAM
+files.</p></dd>
 
 
 <dt id="arg-use-layer">use_layer<a class="anchor" aria-label="anchor" href="#arg-use-layer"></a></dt>
@@ -405,7 +423,7 @@ no reported sex or the call is <code>"insufficient_evidence"</code> or
 both male and female marker signal, each at least a share of its usual
 level in males and in females (RNA 10%, ATAC 25%), so it holds signal
 of both sexes: e.g. a sample pooled from more than one donor,
-ambient RNA or DNA from other samples, a tumour, or a sex-chromosome
+ambient RNA or DNA from other samples, a tumor, or a sex-chromosome
 variant such as XXY. The call is not changed, and a warning names the
 flagged samples. It is given for human and mouse RNA and human ATAC
 (ATAC needs <code>autosomal_reference_counts</code>, see <code><a href="extractATAC.html">extractATAC()</a></code>) with the built-in

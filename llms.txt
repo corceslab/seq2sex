@@ -4,7 +4,7 @@
 
 seq2sex is an R package for predicting sex from sequencing data
 (RNA-seq, ATAC-seq or WGS), intended as a check for sample swaps and
-labelling errors. It compares male- and female-associated marker signal
+labeling errors. It compares male- and female-associated marker signal
 and calls each sample M, F or ambiguous.
 
   

@@ -1,7 +1,7 @@
 # Color palette for seq2sex sex categories
 
 Fixed colors for every category the seq2sex plots use: `"M"`, `"F"`,
-`"ambiguous"`, `"insufficient_evidence"`, `"uncalibrated"` (same grey as
+`"ambiguous"`, `"insufficient_evidence"`, `"uncalibrated"` (same gray as
 `"insufficient_evidence"`), `"mixed"` and `"mismatch"`.
 
 ## Usage

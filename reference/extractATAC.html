@@ -3,15 +3,17 @@
 fragment file. A fragment counts for a region when it overlaps it by at
 least one base, and once per region. With a tabix index (.tbi) only the
 marker regions are read; without one the file is streamed. Chromosome
-names are matched with or without the &quot;chr&quot; prefix. Needs bedtools and
-tabix on PATH (see checkDependencies()). For a pooled, multi-donor
+names are matched with or without the &quot;chr&quot; prefix. Needs bedtools on
+PATH, and tabix too for an indexed file (see checkDependencies()).
+For a pooled, multi-donor
 file, give cell_metadata or barcode_labels/sample_labels to get
 one pseudobulk row per sample."><meta property="og:description" content="Counts fragments in the male and female marker regions of an ATAC
 fragment file. A fragment counts for a region when it overlaps it by at
 least one base, and once per region. With a tabix index (.tbi) only the
 marker regions are read; without one the file is streamed. Chromosome
-names are matched with or without the &quot;chr&quot; prefix. Needs bedtools and
-tabix on PATH (see checkDependencies()). For a pooled, multi-donor
+names are matched with or without the &quot;chr&quot; prefix. Needs bedtools on
+PATH, and tabix too for an indexed file (see checkDependencies()).
+For a pooled, multi-donor
 file, give cell_metadata or barcode_labels/sample_labels to get
 one pseudobulk row per sample."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -21,7 +23,7 @@ one pseudobulk row per sample."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,8 +53,9 @@ one pseudobulk row per sample."></head><body>
 fragment file. A fragment counts for a region when it overlaps it by at
 least one base, and once per region. With a tabix index (<code>.tbi</code>) only the
 marker regions are read; without one the file is streamed. Chromosome
-names are matched with or without the <code>"chr"</code> prefix. Needs <code>bedtools</code> and
-<code>tabix</code> on <code>PATH</code> (see <code><a href="checkDependencies.html">checkDependencies()</a></code>). For a pooled, multi-donor
+names are matched with or without the <code>"chr"</code> prefix. Needs <code>bedtools</code> on
+<code>PATH</code>, and <code>tabix</code> too for an indexed file (see <code><a href="checkDependencies.html">checkDependencies()</a></code>).
+For a pooled, multi-donor
 file, give <code>cell_metadata</code> or <code>barcode_labels</code>/<code>sample_labels</code> to get
 one pseudobulk row per sample.</p>
     </div>
@@ -66,7 +69,8 @@ one pseudobulk row per sample.</p>
 <span>  barcode_labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  sample_labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  reported_sex <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  min_marker_reads_per_sample <span class="op">=</span> <span class="fl">50</span></span>
+<span>  min_marker_reads_per_sample <span class="op">=</span> <span class="fl">50</span>,</span>
+<span>  use_assay <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -127,6 +131,12 @@ sample is <code>"insufficient_evidence"</code>. Default 50: with fewer
 fragments, chance alone can make a female look ambiguous or a single
 chrY fragment give a male call.</p></dd>
 
+
+<dt id="arg-use-assay">use_assay<a class="anchor" aria-label="anchor" href="#arg-use-assay"></a></dt>
+<dd><p>for an <code>.h5ad</code> matrix file only: the layer to read (see
+<code><a href="extractATACMatrix.html">extractATACMatrix()</a></code>). Default <code>NULL</code> reads <code>X</code>. Ignored, with a
+warning, for fragment, BAM and CRAM files.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -145,7 +155,7 @@ file has no such chromosome.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>An indexed BAM or CRAM file of aligned ATAC reads can be given instead of
-a fragment file; it needs <code>samtools</code> instead of <code>bedtools</code> and <code>tabix</code>.
+a fragment file; it needs only <code>samtools</code>, not <code>bedtools</code> or <code>tabix</code>.
 A properly paired read pair is one fragment, spanning both mates, and
 counts for a region when that span overlaps it (fragments up to 1,000 bp
 are found); a single-end read, or a read whose mate is not properly
@@ -160,6 +170,34 @@ can also be given; it is read by <code><a href="extractATACMatrix.html">extractA
 used as for a pooled fragment file (matched to the matrix column names).</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># A pooled fragment file split into one pseudobulk per donor (needs</span></span></span>
+<span class="r-in"><span><span class="co"># bedtools and tabix)</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.which.html" class="external-link">Sys.which</a></span><span class="op">(</span><span class="st">"bedtools"</span><span class="op">)</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.which.html" class="external-link">Sys.which</a></span><span class="op">(</span><span class="st">"tabix"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="va">atac_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"sample_data"</span>, <span class="st">"ATAC"</span>, package <span class="op">=</span> <span class="st">"seq2sex"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="va">cell_metadata</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.delim</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">atac_dir</span>, <span class="st">"ATAC_cell_metadata.tsv"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="va">markers</span> <span class="op">&lt;-</span> <span class="fu"><a href="getSexMarkers.html">getSexMarkers</a></span><span class="op">(</span>species <span class="op">=</span> <span class="st">"human"</span>, assay <span class="op">=</span> <span class="st">"ATAC"</span>, genome_build <span class="op">=</span> <span class="st">"hg38"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu">extractATAC</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">atac_dir</span>, <span class="st">"ATAC.fragments.tsv.bgz"</span><span class="op">)</span>, <span class="va">markers</span>,</span></span>
+<span class="r-in"><span>              cell_metadata <span class="op">=</span> <span class="va">cell_metadata</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 8 × 10</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   sample male_signal female_signal marker_reads n_female_regions_detected</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>                     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> S8               0         <span style="text-decoration: underline;">12</span>053        <span style="text-decoration: underline;">12</span>053                        13</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> S3               0         <span style="text-decoration: underline;">13</span>551        <span style="text-decoration: underline;">13</span>551                        13</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span> S2             959           143         <span style="text-decoration: underline;">1</span>102                        12</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span> S1            <span style="text-decoration: underline;">1</span>219           165         <span style="text-decoration: underline;">1</span>384                        12</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">5</span> S4             961           257         <span style="text-decoration: underline;">1</span>218                        13</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">6</span> S5               0          <span style="text-decoration: underline;">4</span>466         <span style="text-decoration: underline;">4</span>466                        13</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">7</span> S6               0           455          455                        13</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">8</span> S7             151            56          207                         8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 5 more variables: n_male_regions_detected &lt;int&gt;,</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   n_total_regions_detected &lt;int&gt;, autosomal_reference_counts &lt;dbl&gt;,</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   evidence_ok &lt;lgl&gt;, reported_sex &lt;chr&gt;</span></span>
+<span class="r-in"><span></span></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

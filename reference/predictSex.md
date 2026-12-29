@@ -78,24 +78,26 @@ predictSex(
   gene symbols are shared), `"marmoset"`, `"rat"`. Only human and mouse
   ship markers for every modality (RNA; ATAC for hg38, hg19, mm10 and
   mm39; WGS). The other species ship RNA markers only: human or mouse
-  marker genes, checked on public data from each species (see
-  `inst/extdata/markers/README.md` for the limits). Asking for ATAC or
-  WGS with one of them stops in
-  [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md)
-  with an error that names the missing file. For another species, pick
-  the closest listed species and give your own marker genes with
-  `female_markers` and `male_markers`. Gene symbols are matched exactly,
-  so `"Xist"` (mouse, rat) does not match `"XIST"`. When a marker is
-  missing but present with different letter case, the error or warning
-  says so, because that usually means the wrong species was chosen.
+  marker genes, checked on public data from each species. The shipped
+  files are in `system.file("extdata", "markers", package = "seq2sex")`.
+  ATAC or WGS for one of the other species needs both `female_markers`
+  and `male_markers`; without them it stops with an error that names the
+  missing file. To use other genes, regions, species or genome builds,
+  give both `female_markers` and `male_markers` (for a species not
+  listed, pick the closest listed one; it only names the shipped
+  markers). Gene symbols are matched exactly, so `"Xist"` (mouse, rat)
+  does not match `"XIST"`. When a marker is missing but present with
+  different letter case, the error or warning says so, because that
+  usually means the wrong species was chosen.
 
 - genome_build:
 
   required for `"ATAC"` (`"hg38"`, `"hg19"`, `"mm10"`, `"mm39"`) and for
   RNA BAM files (e.g. `"hg38"`, `"hg19"`, `"mm10"`, `"mm39"`,
   `"panTro6"`, `"rheMac10"`, `"calJac4"`, `"rn7"`, `"rn6"`; see
-  [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md));
-  not used for other RNA input or `"WGS"`.
+  [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md)),
+  unless both `female_markers` and `male_markers` are given (for RNA BAM
+  files: as data frames); not used for other RNA input or `"WGS"`.
 
 - female_markers, male_markers:
 
@@ -112,8 +114,16 @@ predictSex(
 
   - `"ATAC"`: a data frame with `chrom`, `start` and `end` columns.
 
-  If only one of the two is given, the shipped markers are kept for the
-  other class. A marker may not appear in both.
+  With both given, no shipped markers are needed, so they work for any
+  species and genome build (except RNA BAM files with genes given by
+  name, which take their coordinates from the shipped genes). If only
+  one of the two is given, the shipped markers are kept for the other
+  class, so that species and build must have shipped markers. A marker
+  may not appear in both. With your own markers the default thresholds
+  do not apply (see `male_threshold`), and for ATAC no
+  `autosomal_reference_counts` is measured, so there is no call from
+  chrX alone (see
+  [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)).
 
 - male_threshold, female_threshold:
 
@@ -142,7 +152,7 @@ predictSex(
     relative to their spread, and the high group must have at least 10x
     more male signal and the low group at least 10x more female signal.
     The thresholds then sit in the middle of the gap between the two
-    groups' centres (medians), and the middle 30% of the gap is
+    groups' centers (medians), and the middle 30% of the gap is
     `"ambiguous"`.
 
   - **Defaults** (`"default"`), for the built-in markers on raw counts:
@@ -193,13 +203,13 @@ predictSex(
     [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)):
     sex is called from `female_signal`, the female-region count per
     million counts on the reference chromosome (human chr21, mouse
-    chr19). Females score about 20x higher than males. Default cutoffs:
-    human `"M"` below 1,500 and `"F"` from 5,500, mouse `"M"` below 200
-    and `"F"` from 1,000. Thresholds cannot be set by hand here, and
-    matrices with and without chrY cannot be run in one batch. Calls
-    from chrX alone are less certain than calls with chrY: tissues that
-    hold cells of both sexes (e.g. placenta, which holds maternal cells)
-    can make a male look female.
+    chr19). Females score about 20-30x higher than males. Default
+    cutoffs: human `"M"` below 1,500 and `"F"` from 5,500, mouse `"M"`
+    below 200 and `"F"` from 1,000. Thresholds cannot be set by hand
+    here, and matrices with and without chrY cannot be run in one batch.
+    Calls from chrX alone are less certain than calls with chrY: tissues
+    that hold cells of both sexes (e.g. placenta, which holds maternal
+    cells) can make a male look female.
 
   Single-marker-class cutoffs are written as ratio thresholds, so
   `ratio` and the plots stay consistent. The values used are in
@@ -229,13 +239,18 @@ predictSex(
   optional known sex, used to check the predicted sex (it never sets the
   thresholds). Adds `reported_sex` and `sex_mismatch` columns to the
   results. Values are read by their first letter, ignoring case, so
-  `"M"`/`"F"` and `"male"`/`"female"` both work. `"mixed"` (also
-  `"both"`, `"M/F"`, `"male and female"` and similar) marks a sample
-  known to hold cells of both sexes, such as a pool of male and female
-  donors: it is left out when the thresholds are set from the data, its
-  expected call is `"ambiguous"`, and an `"M"` or `"F"` call on it is a
-  mismatch. Any other value (e.g. `"unknown"`) is treated as missing.
-  Default `NULL` skips the check. Accepted forms:
+  `"M"`/`"F"` and `"male"`/`"female"` both work. A **mixed** value marks
+  a sample known to hold cells of both sexes, such as a pool of male and
+  female donors: `"mixed"`, `"mix"`, `"both"`, `"ambiguous"`,
+  `"pooled mixed"`, `"mixed sex"`, `"mixed sexes"`, `"M/F"`, `"F/M"`,
+  `"M+F"`, `"F+M"`, `"M&F"`, `"male and female"`, `"female and male"`,
+  `"males and females"`, `"male/female"`, `"male + female"` and
+  `"male & female"` (ignoring case, with or without spaces around `/`,
+  `+` and `&`). Note that `"ambiguous"` counts as mixed, not as missing.
+  A mixed sample is left out when the thresholds are set from the data,
+  its expected call is `"ambiguous"`, and an `"M"` or `"F"` call on it
+  is a mismatch. Any other value (e.g. `"unknown"`) is treated as
+  missing. Default `NULL` skips the check. Accepted forms:
 
   - A **named vector**, matched to the `sample` column by name. Works
     for every input, including a vector of files.
@@ -358,7 +373,11 @@ predictSex(
   the assay to read counts from. Default `NULL` uses the active assay
   (Seurat) or `"counts"`. For a MarchR project (`"RNA"`): the RNA count
   matrix, default `"GeneExpressionMatrix"`. For `"ATAC"`: the Signac
-  `ChromatinAssay`, or the MarchR fragments, to read.
+  `ChromatinAssay`, or the MarchR fragments, to read; for a peak or tile
+  matrix, the assay of a Seurat object or `SummarizedExperiment`, or the
+  layer of an `.h5ad` file (see
+  [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)).
+  Not used for fragment, BAM or CRAM files.
 
 - use_layer:
 
@@ -416,7 +435,7 @@ a list with `results`, `parameters`, `time` and, with `donor_labels`,
   `TRUE` when a sample carries both male and female marker signal, each
   at least a share of its usual level in males and in females (RNA 10%,
   ATAC 25%), so it holds signal of both sexes: e.g. a sample pooled from
-  more than one donor, ambient RNA or DNA from other samples, a tumour,
+  more than one donor, ambient RNA or DNA from other samples, a tumor,
   or a sex-chromosome variant such as XXY. The call is not changed, and
   a warning names the flagged samples. It is given for human and mouse
   RNA and human ATAC (ATAC needs `autosomal_reference_counts`, see

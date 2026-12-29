@@ -15,7 +15,7 @@ from each of 12 donors (6 female, 6 male)."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,7 +61,7 @@ and <code>other-genes</code>) and 600 cells (12 samples of 50 cells):</p><dl><dt
 
 <dt>meta.data</dt>
 <dd><p>includes columns <code>sample</code> (<code>"S1"</code> to <code>"S12"</code>, one
-per donor) and <code>reported_sex</code> (<code>"Male"</code> or <code>"Female"</code>)</p></dd>
+per donor) and <code>reported_sex</code> (<code>"M"</code> or <code>"F"</code>)</p></dd>
 
 
 </dl></div>
@@ -81,19 +81,19 @@ package source, in <code>data-raw/</code>.</p>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">sample_data</span><span class="op">$</span><span class="va">sample</span>, <span class="va">sample_data</span><span class="op">$</span><span class="va">reported_sex</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       Female Male</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S1      50    0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S10     50    0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S11      0   50</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S12      0   50</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S2       0   50</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S3       0   50</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S4      50    0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S5      50    0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S6      50    0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S7       0   50</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S8      50    0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   S9       0   50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        F  M</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S1  50  0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S10 50  0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S11  0 50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S12  0 50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S2   0 50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S3   0 50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S4  50  0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S5  50  0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S6  50  0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S7   0 50</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S8  50  0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   S9   0 50</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

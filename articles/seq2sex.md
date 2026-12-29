@@ -34,22 +34,20 @@ remotes::install_github("corceslab/seq2sex", ref="main", repos = BiocManager::re
 
 External tools (not installed with the package):
 
-- **ATAC**: `bedtools`, `tabix` on `PATH`
-- **WGS**: `samtools` on `PATH`
-- **RNA**: none for objects, count matrices and count files; `samtools`
-  on `PATH` for BAM files; the `hdf5r` R package for Cell Ranger `.h5`
-  files
-- **ATAC from BAM files**: `samtools` on `PATH` instead of `bedtools`
-  and `tabix`
-- **ATAC from Signac, ArchR or MarchR objects or BPCells fragments**:
-  the matching R package (Signac, ArchR, MarchR or BPCells); no
-  command-line tools
-- **ATAC from peak or tile count matrices**: none; the `hdf5r` R package
-  for `.h5` and `.h5ad` files
-- **RNA from MarchR projects**: the MarchR and BPCells R packages
+- **RNA (BAM files only)**: `samtools`
+- **ATAC (fragment or BAM files)**: `bedtools`, `tabix`, `samtools`
+- **WGS**: `samtools`
 
 `checkDependencies("ATAC")`, `checkDependencies("WGS")` and
 `checkDependencies("RNA")` report any that are missing.
+
+Some inputs need an R package that is not installed with seq2sex:
+`hdf5r` for `.h5` and `.h5ad` files,
+[Signac](https://stuartlab.org/signac/) for Signac objects,
+[ArchR](https://www.archrproject.com) for ArchR projects, and
+[MarchR](https://greenleaflab.github.io/MarchR/) and
+[BPCells](https://bnprks.github.io/BPCells/) for MarchR projects and
+BPCells data.
 
 This tutorial uses the following packages:
 
@@ -67,7 +65,7 @@ library(seq2sex)
 
 This tutorial shows how to use seq2sex to check whether the reported sex
 of sequencing data matches the sex predicted from the data. A mismatch
-can point to a sample swap or another labelling or data handling error.
+can point to a sample swap or another labeling or data handling error.
 
 Input by modality:
 
@@ -81,6 +79,9 @@ Input by modality:
   of aligned reads, a Signac object, an ArchR or MarchR project, BPCells
   fragments, or a peak or tile count matrix
 - **WGS**: one or more indexed BAM or CRAM files
+
+![The inputs predictSex() accepts for RNA, ATAC and WGS
+data](figures/input_overview.svg)
 
 The main function is
 [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
@@ -121,7 +122,7 @@ data("sample_data")
 
 # For demonstration, one reported sex value is deliberately flipped
 sample_data$reported_sex_demo <- sample_data$reported_sex
-sample_data$reported_sex_demo[sample_data$sample == "S1"] <- ifelse(sample_data$reported_sex_demo[sample_data$sample == "S1"][1] == "Male", "Female", "Male")
+sample_data$reported_sex_demo[sample_data$sample == "S1"] <- ifelse(sample_data$reported_sex[sample_data$sample == "S1"][1] == "M", "F", "M")
 
 RNA_results <- predictSex(
   input = sample_data, 
@@ -130,11 +131,11 @@ RNA_results <- predictSex(
   sample_labels = "sample", 
   reported_sex = "reported_sex_demo"
 )
-#> 2026-12-29 08:37:15 : (Step 1/3) Checked inputs and resolved human RNA sex markers.
-#> 2026-12-29 08:37:15 : (Step 2/3) Extracting marker signal from a single RNA input.
-#> 2026-12-29 08:37:15 : (Step 3/3) Choosing thresholds and classifying.
-#> 2026-12-29 08:37:15 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 2.46, female if ratio <= 0.093.
-#> 2026-12-29 08:37:15 : Done in 0.0 s.
+#> 2026-12-29 09:49:34 : (Step 1/3) Checked inputs and resolved human RNA sex markers.
+#> 2026-12-29 09:49:34 : (Step 2/3) Extracting marker signal from a single RNA input.
+#> 2026-12-29 09:49:34 : (Step 3/3) Choosing thresholds and classifying.
+#> 2026-12-29 09:49:34 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 2.46, female if ratio <= 0.093.
+#> 2026-12-29 09:49:34 : Done in 0.0 s.
 RNA_results$results
 #> # A tibble: 12 × 18
 #>    sample male_signal female_signal n_cells library_size marker_reads
@@ -231,9 +232,9 @@ Markers missing from the data are named below the plot.
 ``` r
 
 plotMarkerGenes(sample_data, results = RNA_results, sample_labels = "sample")
-#> 2026-12-29 08:37:17 : Resolving human RNA sex markers.
-#> 2026-12-29 08:37:17 : Computing marker gene CPM.
-#> 2026-12-29 08:37:17 : Building plot.
+#> 2026-12-29 09:49:36 : Resolving human RNA sex markers.
+#> 2026-12-29 09:49:36 : Computing marker gene CPM.
+#> 2026-12-29 09:49:36 : Building plot.
 ```
 
 ![](seq2sex_files/figure-html/unnamed-chunk-11-1.png)
@@ -275,11 +276,11 @@ ATAC_results <- predictSex(
   sample_labels = "sample",
   barcode_labels = "barcode",
 )
-#> 2026-12-29 08:37:18 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.
-#> 2026-12-29 08:37:18 : (Step 2/3) Extracting marker signal from a single ATAC input.
-#> 2026-12-29 08:37:18 : (Step 3/3) Choosing thresholds and classifying.
-#> 2026-12-29 08:37:18 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.99 (37,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.126, female if ratio <= 0.00539.
-#> 2026-12-29 08:37:18 : Done in 0.1 s.
+#> 2026-12-29 09:49:37 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.
+#> 2026-12-29 09:49:37 : (Step 2/3) Extracting marker signal from a single ATAC input.
+#> 2026-12-29 09:49:37 : (Step 3/3) Choosing thresholds and classifying.
+#> 2026-12-29 09:49:37 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.99 (37,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.126, female if ratio <= 0.00539.
+#> 2026-12-29 09:49:37 : Done in 0.2 s.
 ATAC_results$results
 #> # A tibble: 8 × 14
 #>   sample male_signal female_signal marker_reads n_female_regions_detected
@@ -373,11 +374,11 @@ WGS_results <- predictSex(
   sample_labels = WGS_metadata$sample, 
   reported_sex = WGS_reported_sex_demo
 )
-#> 2026-12-29 08:37:19 : (Step 1/3) Checked inputs and resolved human WGS sex markers.
-#> 2026-12-29 08:37:19 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.
-#> 2026-12-29 08:37:19 : (Step 3/3) Choosing thresholds and classifying.
-#> 2026-12-29 08:37:19 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.405, female if ratio <= 0.209.
-#> 2026-12-29 08:37:19 : Done in 0.1 s.
+#> 2026-12-29 09:49:39 : (Step 1/3) Checked inputs and resolved human WGS sex markers.
+#> 2026-12-29 09:49:39 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.
+#> 2026-12-29 09:49:39 : (Step 3/3) Choosing thresholds and classifying.
+#> 2026-12-29 09:49:39 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.405, female if ratio <= 0.209.
+#> 2026-12-29 09:49:39 : Done in 0.1 s.
 WGS_results$results
 #> # A tibble: 8 × 9
 #>   sample male_signal female_signal marker_reads evidence_ok  ratio predicted_sex
@@ -456,8 +457,9 @@ plotSexSignal(WGS_results)
   many calls ambiguous, so these samples are labeled
   `insufficient_evidence` instead. Each sample’s count is in the
   `marker_reads` column.
-- **Mixed-sex samples**: `reported_sex = "mixed"` (also `"both"`,
-  `"M/F"`, `"male and female"`) marks a sample known to pool donors of
+- **Mixed-sex samples**: `reported_sex = "mixed"` (also `"mix"`,
+  `"both"`, `"ambiguous"`, `"pooled mixed"`, `"mixed sex"`, `"M/F"`,
+  `"M+F"`, `"male and female"`) marks a sample known to pool donors of
   both sexes. It is left out when the thresholds are set from the data,
   and its expected call is `"ambiguous"`.
 - **Single marker class (RNA)**: if none of one sex’s marker genes are
@@ -476,12 +478,11 @@ plotSexSignal(WGS_results)
   `predictSex(..., female_markers = ..., male_markers = ...)` replaces
   the shipped markers. See
   [`?predictSex`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
-- **Adding species or genome builds**:
-  [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md)
-  reads flat files from `inst/extdata/markers/`. A new genome build or
-  region set for a listed species needs no code changes; a new species
-  also needs its name added to the `species` choices. See
-  `inst/extdata/markers/README.md`. Shipped species per modality:
+- **Other species or genome builds**: the shipped markers are flat files
+  in `system.file("extdata", "markers", package = "seq2sex")`, described
+  in the `README.md` there. For a species or genome build that is not
+  shipped, give your own markers with `female_markers` and
+  `male_markers`. Shipped species per modality:
   - **RNA**: human, mouse, chimp, macaque (any *Macaca*), marmoset, rat
     (all checked on public single-cell data; chimp on 2 + 2 donors only,
     rat on males only). Other species: pick the closest listed species
@@ -586,11 +587,11 @@ plotSexSignal(WGS_results)
   files. The counts of the peaks or tiles that overlap each marker
   region are added up. A file is one sample unless `cell_metadata`
   splits it by donor. Three things to check: the matrix must use the
-  genome build given in `genome_build` (hg19 is shipped for human), it
-  must hold raw counts, and tile matrices (and matrices for other
-  species or with your own markers) must still have chrY features. A
-  human or mouse peak matrix without chrY (some pipelines remove it) is
-  called from chrX alone; see
+  genome build given in `genome_build` (shipped: human hg38, hg19; mouse
+  mm10, mm39), it must hold raw counts, and tile matrices (and matrices
+  for other species or with your own markers) must still have chrY
+  features. A human or mouse peak matrix without chrY (some pipelines
+  remove it) is called from chrX alone; see
   [`?extractATACMatrix`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md).
   Peaks and tiles also count signal next to the marker regions, and tile
   matrices are often binary, so the signal is on another scale from
@@ -625,8 +626,8 @@ chooses them by working down the chart below and stopping at the first
 “yes”. Samples reported as `"mixed"`, and samples with too little
 signal, are left out while the thresholds are chosen.
 
-![Flow chart of how predictSex() chooses its
-thresholds](figures/threshold_flowchart.svg)
+![How samples are called from the sex ratio thresholds, and how
+predictSex() chooses the thresholds](figures/threshold_flowchart.svg)
 
 A few details:
 
@@ -637,13 +638,13 @@ A few details:
   For RNA, males and females are usually about 3,000-fold apart, so the
   groups need about 300-fold; for ATAC about 6,000-fold and 500-fold;
   for WGS about 10-fold and 5-fold. There must also be one group on each
-  side of the default thresholds. The thresholds then sit in the middle
-  of the gap between the two groups’ centres, and the middle 30% of the
-  gap is ambiguous. With normalized data or your own markers, where the
-  usual distance is not known, the groups must be at least 10-fold
-  apart, well separated compared with their spread, and the higher group
-  must have at least 10 times the male signal and the lower group 10
-  times the female signal.
+  side of the default thresholds. The middle 30% of the distance between
+  the two groups’ medians is ambiguous, and the thresholds sit at its
+  edges. With normalized data or your own markers, where the usual
+  distance is not known, the groups must be at least 10-fold apart, well
+  separated compared with their spread, and the higher group must have
+  at least 10 times the male signal and the lower group 10 times the
+  female signal.
 - **Defaults**: the default thresholds sit where males and females
   usually meet with the built-in markers on raw counts. With normalized
   data or your own markers they do not apply, so a run that does not
@@ -659,10 +660,11 @@ A few details:
   samples with a reported sex fall in the matching group.
 - **Both sexes’ signal** (`mixed_signal`): a sample that carries both
   male and female marker signal, each at least a share of its usual
-  level (RNA 10%, ATAC 25%), is flagged, with a warning. This happens
-  with samples pooled from more than one donor, ambient RNA or DNA from
-  other samples, tumours, or sex-chromosome variants such as XXY. The
-  call is not changed.
+  level (RNA 10%, ATAC 25%), is flagged, with a warning. This is checked
+  for human and mouse RNA and human ATAC, with the built-in markers on
+  raw counts. It happens with samples pooled from more than one donor,
+  ambient RNA or DNA from other samples, tumors, or sex-chromosome
+  variants such as XXY. The call is not changed.
 
 The thresholds used are in `parameters$male_threshold` and
 `parameters$female_threshold`, the path taken is in

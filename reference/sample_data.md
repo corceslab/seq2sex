@@ -24,7 +24,7 @@ A Seurat object with 11 features (the 10 human RNA marker genes and
 - meta.data:
 
   includes columns `sample` (`"S1"` to `"S12"`, one per donor) and
-  `reported_sex` (`"Male"` or `"Female"`)
+  `reported_sex` (`"M"` or `"F"`)
 
 ## Details
 
@@ -42,17 +42,17 @@ if (requireNamespace("SeuratObject", quietly = TRUE)) {
   table(sample_data$sample, sample_data$reported_sex)
 }
 #>      
-#>       Female Male
-#>   S1      50    0
-#>   S10     50    0
-#>   S11      0   50
-#>   S12      0   50
-#>   S2       0   50
-#>   S3       0   50
-#>   S4      50    0
-#>   S5      50    0
-#>   S6      50    0
-#>   S7       0   50
-#>   S8      50    0
-#>   S9       0   50
+#>        F  M
+#>   S1  50  0
+#>   S10 50  0
+#>   S11  0 50
+#>   S12  0 50
+#>   S2   0 50
+#>   S3   0 50
+#>   S4  50  0
+#>   S5  50  0
+#>   S6  50  0
+#>   S7   0 50
+#>   S8  50  0
+#>   S9   0 50
 ```

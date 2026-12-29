@@ -13,7 +13,7 @@ matrix is available, without fragment files."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -130,9 +130,11 @@ the row names of <code>cell_metadata</code> if there is no such column.</p></dd>
 
 
 <dt id="arg-use-assay">use_assay<a class="anchor" aria-label="anchor" href="#arg-use-assay"></a></dt>
-<dd><p>for a Seurat object or <code>SummarizedExperiment</code>: the assay
-to read (default: the active assay, or <code>"counts"</code>, or the first one). For
-an <code>.h5ad</code> file: a layer name (default: <code>X</code>).</p></dd>
+<dd><p>for a Seurat object: the assay to read (default: the
+active assay if it is a Signac <code>ChromatinAssay</code>, otherwise the first
+<code>ChromatinAssay</code>, or the active assay if there is none). For a
+<code>SummarizedExperiment</code>: the assay to read (default: <code>"counts"</code>, or the
+first one). For an <code>.h5ad</code> file: a layer name (default: <code>X</code>).</p></dd>
 
 
 <dt id="arg-min-marker-reads-per-sample">min_marker_reads_per_sample<a class="anchor" aria-label="anchor" href="#arg-min-marker-reads-per-sample"></a></dt>
@@ -181,7 +183,8 @@ such counts) as having too little evidence, while the reference count
 measures the depth of every sample alike. <code><a href="predictSex.html">predictSex()</a></code> then uses its
 own cutoffs (see <code>male_threshold</code> there). This is not done for tile
 matrices, where the female regions do not separate the sexes well, for
-other species, or with your own markers.</p>
+other species, or with your own markers (<code>female_markers</code> or
+<code>male_markers</code> in <code><a href="predictSex.html">predictSex()</a></code>).</p>
 <p><strong>Checks.</strong> It stops when the features are not genomic regions (e.g. a
 gene activity matrix; in a multiome file only the peaks are counted), when the matrix has no features on the chromosome
 of one marker class and no call from chrX alone is possible (see above),
