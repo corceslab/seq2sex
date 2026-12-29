@@ -1,5 +1,5 @@
 # Builds the pkgdown site on every push to main (or by hand from the Actions tab) and publishes it to the gh-pages
-# branch, which GitHub Pages serves at https://corceslab.github.io/seq2sex/
+# branch, which GitHub Pages serves at https://www.corceslab.com/seq2sex/ (the lab site's custom domain)
 on:
   push:
     branches: [main]
