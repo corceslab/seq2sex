@@ -7,14 +7,26 @@
 checkDependencies(modality = c("ATAC", "WGS", "RNA"))
 }
 \arguments{
-\item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"} (BAM input).}
+\item{modality}{one of \code{"ATAC"}, \code{"WGS"}, \code{"RNA"}.}
 }
 \value{
-invisibly \code{TRUE} if all required tools are found; errors otherwise.
+invisibly \code{TRUE} if all the tools are found; errors otherwise,
+naming the missing tools and the input each is for.
 }
 \description{
-ATAC extraction calls \code{bedtools} and \code{tabix}; WGS extraction and RNA
-extraction from BAM files call \code{samtools}. Stops with install hints if a tool is missing.
+Checks the command-line tools that a modality's file input needs:
+\itemize{
+\item \code{"ATAC"}: \code{bedtools} for fragment files, \code{tabix} for fragment files
+with a tabix index (\code{.tbi}), and \code{samtools} for BAM or CRAM files. Peak or
+tile matrices and ATAC objects need none of them.
+\item \code{"WGS"}: \code{samtools} for BAM or CRAM files.
+\item \code{"RNA"}: \code{samtools} for BAM or CRAM files. Other RNA input needs
+none.
+}
+Stops with install hints if a tool is missing. Each extraction function
+only needs the tools for its own input, so for ATAC a missing tool that
+you do not use (e.g. \code{samtools} when you only read fragment files) can be
+ignored.
 }
 \examples{
 # TRUE if samtools is on PATH, otherwise an error with install hints

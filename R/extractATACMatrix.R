@@ -58,9 +58,11 @@
 #'   barcodes, or a vector with one barcode per row of `cell_metadata`,
 #'   matched to the matrix column names. Default: the `"barcode"` column, or
 #'   the row names of `cell_metadata` if there is no such column.
-#' @param use_assay for a Seurat object or `SummarizedExperiment`: the assay
-#'   to read (default: the active assay, or `"counts"`, or the first one). For
-#'   an `.h5ad` file: a layer name (default: `X`).
+#' @param use_assay for a Seurat object: the assay to read (default: the
+#'   active assay if it is a Signac `ChromatinAssay`, otherwise the first
+#'   `ChromatinAssay`, or the active assay if there is none). For a
+#'   `SummarizedExperiment`: the assay to read (default: `"counts"`, or the
+#'   first one). For an `.h5ad` file: a layer name (default: `X`).
 #' @param min_marker_reads_per_sample as in `extractATAC()`: counts in the marker
 #'   regions needed for a call (default 50). Not used for a call from chrX
 #'   alone; see below.
@@ -104,7 +106,8 @@
 #' measures the depth of every sample alike. `predictSex()` then uses its
 #' own cutoffs (see `male_threshold` there). This is not done for tile
 #' matrices, where the female regions do not separate the sexes well, for
-#' other species, or with your own markers.
+#' other species, or with your own markers (`female_markers` or
+#' `male_markers` in `predictSex()`).
 #'
 #' **Checks.** It stops when the features are not genomic regions (e.g. a
 #' gene activity matrix; in a multiome file only the peaks are counted), when the matrix has no features on the chromosome
@@ -318,10 +321,11 @@ extractATACMatrix <- function(object,
 # mouse data with the shipped markers, sex is then called from the female
 # regions alone (XIST/Xist promoter, FIRRE/Firre), scaled to the counts on a
 # whole small autosome (human chr21, mouse chr19): female_signal =
-# female-region counts per million reference counts. Peak matrices: human
-# females about 20x males (524 donors with reported sex); mouse 2,000 vs 70
-# (one kidney dataset, 2 F / 3 M samples), so the mouse cutoffs are set wide.
-# Tile matrices do not separate this way and are refused.
+# female-region counts per million reference counts. In peak matrices of
+# known sex from public datasets, human females score about 20x higher than
+# males and mouse females about 30x (about 2,000 against 70); fewer mouse
+# samples were available, so the mouse cutoffs are set wide. Tile matrices do
+# not separate this way and are refused.
 #   min_reference_counts: fewer reference counts -> insufficient_evidence
 #   male_cutoff / female_cutoff: default cutoffs on female_signal
 .CHRX_ONLY <- list(

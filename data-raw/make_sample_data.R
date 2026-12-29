@@ -1,7 +1,10 @@
 #!/usr/bin/env Rscript
 # ---------------------------------------------------------------------------
-# Builds seq2sex's example RNA dataset (data/sample_data.rda) from a CellxGene
-# h5ad (CC BY 4.0) with raw counts and donor_id / sex in obs.
+# Builds seq2sex's example RNA dataset (data/sample_data.rda) from the human
+# dorsal striatum single-nucleus RNA-seq data of Phan et al. 2024, Nat Commun
+# (doi:10.1038/s41467-024-45165-7; CELLxGENE collection
+# https://cellxgene.cziscience.com/collections/cec4ef8e-1e70-49a2-ae43-1e6bf1fd5978,
+# CC BY 4.0): an .h5ad file with raw counts and donor_id / sex in obs.
 #
 # Every donor, a fixed number of randomly chosen cells each. Features kept:
 # the human RNA marker genes, plus one feature "other-genes" holding the sum
@@ -9,10 +12,10 @@
 # (and so the CPM) is the same as in the full data while the object stays tiny.
 # Raw counts from raw/X when the file has it, otherwise X (--counts X or raw/X
 # to choose). Samples are named S1, S2, ... (donors sorted by donor_id);
-# reported_sex is "Male" / "Female".
+# reported_sex is "M" / "F".
 #
-# Usage (corehpc):
-#   Rscript make_rna_sample_data.R --h5ad <path to .h5ad> --out <dir> [--cells 50] [--seed 1] [--counts raw/X|X]
+# Usage:
+#   Rscript make_sample_data.R --h5ad <path to .h5ad> --out <dir> [--cells 50] [--seed 1] [--counts raw/X|X]
 # Writes <dir>/sample_data.rda, <dir>/sample_data_donors.csv (S name -> donor_id) and prints a check.
 # ---------------------------------------------------------------------------
 
@@ -109,7 +112,7 @@ counts <- Matrix(M, sparse = TRUE)
 
 h$close_all()
 
-reported <- ifelse(sex[pick] == "male", "Male", ifelse(sex[pick] == "female", "Female", NA))
+reported <- ifelse(sex[pick] == "male", "M", ifelse(sex[pick] == "female", "F", NA))
 meta <- data.frame(sample = unname(rep_of_donor[donor[pick]]), reported_sex = reported, row.names = cells)
 sample_data <- SeuratObject::CreateSeuratObject(counts = counts, meta.data = meta, assay = "RNA")
 save(sample_data, file = file.path(out, "sample_data.rda"), compress = "xz")

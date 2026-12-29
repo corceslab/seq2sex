@@ -21,7 +21,7 @@ test_that("predictSex errors when one threshold is auto and the other is manual"
   )
 })
 
-test_that("predictSex's manual thresholds are unaffected by the auto-calibration machinery", {
+test_that("predictSex's manual thresholds are used as given", {
   counts <- makeTestCounts()
   output <- predictSex(verbose = FALSE, input = counts, modality = "RNA", species = "human",
                        sample_labels = colnames(counts), male_threshold = 2, female_threshold = 0.2,
@@ -137,8 +137,8 @@ test_that(".applyAutoThresholds re-derives sex_mismatch as NA for an unrecognize
 })
 
 # ---------------------------------------------------------------------------
-# .calibrateFromReportedSex: an outlier in the gap between two clusters
-# should be "ambiguous", not a wrong confident call
+# .applyAutoThresholds: insufficient_evidence rows are left out of calibration
+# and still reported as insufficient_evidence
 # ---------------------------------------------------------------------------
 
 test_that(".applyAutoThresholds excludes insufficient_evidence rows from calibration, but still reclassifies them", {

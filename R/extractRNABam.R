@@ -2,8 +2,9 @@
 #'
 #' Counts the reads that fall on each marker gene in an aligned RNA-seq BAM
 #' or CRAM file and returns the male- and female-associated marker signal (in
-#' CPM) of the file, in the same form as `extractRNA()`. The whole file is one
-#' sample. The file must be indexed (`.bai`/`.crai`) and `samtools` must be
+#' CPM) of the file. The columns match those of `extractRNA()`, except that
+#' there is no `n_cells` column and there is a `library_size` column. The
+#' whole file is one sample. The file must be indexed (`.bai`/`.crai`) and `samtools` must be
 #' on `PATH` (see `checkDependencies()`).
 #'
 #' @param bam_file path to an indexed BAM or CRAM file of RNA-seq reads
@@ -69,15 +70,14 @@ extractRNABam <- function(bam_file,
                           markers,
                           min_marker_reads_per_sample = 20) {
   .checkMinMarkerReads(min_marker_reads_per_sample)
-  checkDependencies("RNA")
+  .requireTools("samtools", "to read an RNA BAM or CRAM file")
   if (!all(c("chrom", "start", "end", "class") %in% names(markers))) {
     stop("For a BAM file, the markers need gene coordinates (chrom, start and end columns). ",
          "Use getSexMarkers(assay = \"RNA\", genome_build = ...) or give female_markers and ",
          "male_markers as data frames with chrom, start and end.", call. = FALSE)
   }
-  if (!file.exists(bam_file)) stop("File not found: ", bam_file, call. = FALSE)
   sample_name <- .sampleNameFromPath(bam_file)
-
+  # also stops if the file does not exist
   idx <- .samtoolsIdxstats(bam_file)
   # CPM denominator: every read that passes the filters used for the marker
   # genes (one pass over the file)
@@ -155,9 +155,10 @@ extractRNABam <- function(bam_file,
   }, character(1), USE.NAMES = FALSE)
 }
 
-# Per-gene read counts of one file -> one row in the form of extractRNA()
-.summariseRNABam <- function(gene_reads, library_size, markers, sample_name,
-                             bam_file = sample_name, min_marker_reads_per_sample = 20) {
+# Per-gene read counts of one file -> one row with the columns of
+# extractRNABam() (see there)
+.summariseRNABam <- function(gene_reads, library_size, markers, sample_name, bam_file = sample_name,
+                             min_marker_reads_per_sample = .DEFAULT_MIN_MARKER_READS_PER_SAMPLE[["RNA"]]) {
   male_genes <- intersect(unique(markers$gene[markers$class == "male"]), names(gene_reads))
   female_genes <- intersect(unique(markers$gene[markers$class == "female"]), names(gene_reads))
   male_absent <- length(male_genes) == 0

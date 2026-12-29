@@ -198,17 +198,17 @@ test_that(".isSexMismatch is NA for an unrecognized reported sex, mixed with rea
 # .orderByCategoryPriority (shared internal helper)
 # ---------------------------------------------------------------------------
 
-test_that(".orderByCategoryPriority sorts F, M, insufficient_evidence, ambiguous, mismatch bottom to top", {
+test_that(".orderByCategoryPriority sorts F, M, uncalibrated, insufficient_evidence, ambiguous, mismatch bottom to top", {
   df <- data.frame(
-    id = 1:5,
-    plot_category = c("mismatch", "ambiguous", "insufficient_evidence", "M", "F")
+    id = 1:6,
+    plot_category = c("mismatch", "ambiguous", "insufficient_evidence", "uncalibrated", "M", "F")
   )
 
   ordered <- seq2sex:::.orderByCategoryPriority(df)
 
-  expect_equal(ordered$plot_category, c("F", "M", "insufficient_evidence", "ambiguous", "mismatch"))
+  expect_equal(ordered$plot_category, c("F", "M", "uncalibrated", "insufficient_evidence", "ambiguous", "mismatch"))
   # Rows travel with their category, not just the category column alone
-  expect_equal(ordered$id, c(5, 4, 3, 2, 1))
+  expect_equal(ordered$id, c(6, 5, 4, 3, 2, 1))
 })
 
 test_that(".orderByCategoryPriority handles a subset of categories correctly", {
@@ -664,7 +664,7 @@ test_that(".resolvePredictSexInput lets an explicit threshold override a predict
 })
 
 # ---------------------------------------------------------------------------
-# plotSexRatio/plotSexSignal accepting predictSex()'s list output directly
+# plotSexSignal: zero signal stays visible
 # ---------------------------------------------------------------------------
 
 test_that("plotSexSignal keeps a zero-signal sample visible instead of dropping it via log10(0) = -Inf", {
@@ -794,7 +794,7 @@ test_that("log-scale axis labels are plain numbers", {
 })
 
 # ---------------------------------------------------------------------------
-# plotMarkerGenes
+# plotMarkerGenes: shipped markers, predictSex() input, CPM scale, missing markers, input checks
 # ---------------------------------------------------------------------------
 
 marker_results <- function(counts = makeTestCounts()) {

@@ -1,4 +1,4 @@
-# Automatic thresholds (0.4.0): auto_detected from a clear male and female
+# Automatic thresholds: auto_detected from a clear male and female
 # group, else the defaults for the built-in markers on raw counts, else
 # uncalibrated. The reported sex only checks the calls.
 

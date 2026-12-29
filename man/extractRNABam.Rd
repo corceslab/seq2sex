@@ -37,8 +37,9 @@ chromosomes).
 \description{
 Counts the reads that fall on each marker gene in an aligned RNA-seq BAM
 or CRAM file and returns the male- and female-associated marker signal (in
-CPM) of the file, in the same form as \code{extractRNA()}. The whole file is one
-sample. The file must be indexed (\code{.bai}/\code{.crai}) and \code{samtools} must be
+CPM) of the file. The columns match those of \code{extractRNA()}, except that
+there is no \code{n_cells} column and there is a \code{library_size} column. The
+whole file is one sample. The file must be indexed (\code{.bai}/\code{.crai}) and \code{samtools} must be
 on \code{PATH} (see \code{checkDependencies()}).
 }
 \details{

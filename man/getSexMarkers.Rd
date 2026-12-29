@@ -15,11 +15,13 @@ getSexMarkers(
 \emph{Macaca}; the gene symbols are shared), \code{"marmoset"}, \code{"rat"}. Only
 human and mouse ship markers for every modality (RNA; ATAC for hg38,
 hg19, mm10 and mm39; WGS). The other species ship RNA markers only: human or
-mouse marker genes, checked on public data from each species (see
-\code{inst/extdata/markers/README.md} for the limits). Asking for ATAC or WGS
-with one of them stops in \code{getSexMarkers()} with an error that names the
-missing file. For another species, pick the closest listed species and
-give your own marker genes with \code{female_markers} and \code{male_markers}. Gene
+mouse marker genes, checked on public data from each species. The shipped
+files are in \code{system.file("extdata", "markers", package = "seq2sex")}.
+ATAC or WGS for one of the other species needs both \code{female_markers} and
+\code{male_markers}; without them it stops with an error that names the
+missing file. To use other genes, regions, species or genome builds,
+give both \code{female_markers} and \code{male_markers} (for a species not listed,
+pick the closest listed one; it only names the shipped markers). Gene
 symbols are matched exactly, so \code{"Xist"} (mouse, rat) does not match
 \code{"XIST"}. When a marker is missing but present with different letter
 case, the error or warning says so, because that usually means the wrong
@@ -30,7 +32,9 @@ species was chosen.}
 \item{genome_build}{required for \code{"ATAC"} (\code{"hg38"}, \code{"hg19"}, \code{"mm10"},
 \code{"mm39"}) and for RNA BAM files (e.g. \code{"hg38"}, \code{"hg19"}, \code{"mm10"},
 \code{"mm39"}, \code{"panTro6"}, \code{"rheMac10"}, \code{"calJac4"}, \code{"rn7"}, \code{"rn6"}; see
-\code{getSexMarkers()}); not used for other RNA input or \code{"WGS"}.}
+\code{getSexMarkers()}), unless both \code{female_markers} and \code{male_markers} are
+given (for RNA BAM files: as data frames); not used for other RNA input
+or \code{"WGS"}.}
 }
 \value{
 a tibble of markers. The columns depend on \code{assay}:
@@ -50,11 +54,13 @@ alias that is (an Ensembl ID also matches a versioned feature, e.g.
 }
 }
 \description{
-Reads the marker file for \code{species} and \code{assay} from
-\verb{inst/extdata/markers/} (\verb{<species>_RNA.tsv},
-\verb{<species>_RNA_<genome_build>.bed}, \verb{<species>_ATAC_<genome_build>.bed}
-or \verb{<species>_WGS.tsv}). Stops with the list of available files if there
-is no file for the combination.
+Reads the marker file for \code{species} and \code{assay} from the folder
+\code{system.file("extdata", "markers", package = "seq2sex")}
+(\verb{<species>_RNA.tsv}, \verb{<species>_RNA_<genome_build>.bed},
+\verb{<species>_ATAC_<genome_build>.bed} or \verb{<species>_WGS.tsv}). Stops with
+the list of available files if there is no file for the combination. To
+use other genes, regions, species or genome builds, give both
+\code{female_markers} and \code{male_markers} to \code{predictSex()}.
 }
 \examples{
 getSexMarkers(species = "human", assay = "RNA")

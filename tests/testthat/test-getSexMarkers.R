@@ -82,7 +82,7 @@ test_that("human hg38 ships well-formed ATAC regions with both classes", {
   expect_true(all(m$class %in% c("female", "male")))
 })
 
-test_that("human hg38 ATAC regions are the 0.2.3 set: XIST promoter + 12 FIRRE, 8 Y-gene promoters", {
+test_that("human hg38 ATAC regions: XIST promoter + 12 FIRRE, 8 Y-gene promoters", {
   skip_if_no_marker_files()
   m <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
   expect_equal(sum(m$class == "female"), 13)
@@ -91,8 +91,8 @@ test_that("human hg38 ATAC regions are the 0.2.3 set: XIST promoter + 12 FIRRE, 
   expect_true(all(m$chrom[m$class == "female"] == "chrX"))
   expect_true(73850472 %in% m$start)            # XIST promoter
   expect_true(12904391 %in% m$start)            # DDX3Y promoter
-  expect_false(any(c(131802821, 131816843) %in% m$start))  # FIRRE_12 / FIRRE_13 dropped
-  expect_false(any(c(2802764, 7139993, 15590107, 21728796, 22736758) %in% m$start))  # non-promoter chrY regions dropped
+  expect_false(any(c(131802821, 131816843) %in% m$start))  # FIRRE_12 / FIRRE_13 not included
+  expect_false(any(c(2802764, 7139993, 15590107, 21728796, 22736758) %in% m$start))  # non-promoter chrY regions not included
 })
 
 # ---------------------------------------------------------------------------

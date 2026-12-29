@@ -20,9 +20,9 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
     is.na(predicted) & !is.na(reported_std) ~ reported_std,
     is.na(reported_std) ~ predicted,
     predicted == "insufficient_evidence" ~ predicted,
+    predicted == "uncalibrated" ~ predicted,       # no call to compare, as in .isSexMismatch()
     predicted == "ambiguous" ~ predicted,
     reported_std == "mixed" ~ "mismatch",          # confident M/F call on a known mixed-sex sample
-    predicted == "uncalibrated" ~ predicted,
     predicted == reported_std ~ predicted,
     TRUE ~ "mismatch"
   )
@@ -130,8 +130,7 @@ utils::globalVariables(c("plot_value", "plot_x", "plot_y", "gene",
 
 #' seq2sex ggplot theme
 #'
-#' The ggplot2 theme used by the seq2sex plotting functions, adapted from
-#' `permuteDEtheme()` in the permuteDE package.
+#' The ggplot2 theme used by the seq2sex plotting functions.
 #'
 #' @param color Color of text and lines.
 #' @param base_size Base font size.
@@ -177,14 +176,14 @@ seq2sexTheme <- function(color = "black",
     axis.text = ggplot2::element_text(color = color, size = base_size),
     axis.title = ggplot2::element_text(color = color, size = axis_title_size),
     plot.title = ggplot2::element_text(color = color, size = plot_title_size),
-    plot.margin = grid::unit(c(plot_margin_cm, plot_margin_cm, plot_margin_cm, plot_margin_cm), "cm"),
-    panel.background = ggplot2::element_rect(fill = "transparent", colour = NA),
+    plot.margin = ggplot2::unit(c(plot_margin_cm, plot_margin_cm, plot_margin_cm, plot_margin_cm), "cm"),
+    panel.background = ggplot2::element_rect(fill = "transparent", color = NA),
     panel.grid.major = ggplot2::element_blank(),
     panel.grid.minor = ggplot2::element_blank(),
     panel.border = ggplot2::element_rect(fill = NA, color = color, linewidth = (4 / 3) * base_rect_linewidth),
-    axis.ticks.length = grid::unit(axis_tick_length_mm, "mm"),
+    axis.ticks.length = ggplot2::unit(axis_tick_length_mm, "mm"),
     axis.ticks = ggplot2::element_line(color = color, linewidth = (4 / 3) * base_line_linewidth),
-    legend.key = ggplot2::element_rect(fill = "transparent", colour = NA),
+    legend.key = ggplot2::element_rect(fill = "transparent", color = NA),
     legend.text = ggplot2::element_text(color = color, size = legend_text_size),
     legend.title = ggplot2::element_text(color = color, size = legend_text_size, hjust = legend_title_hjust, vjust = legend_title_vjust),
     legend.box.background = ggplot2::element_blank(),
@@ -208,7 +207,7 @@ seq2sexTheme <- function(color = "black",
 #' Color palette for seq2sex sex categories
 #'
 #' Fixed colors for every category the seq2sex plots use: `"M"`, `"F"`,
-#' `"ambiguous"`, `"insufficient_evidence"`, `"uncalibrated"` (same grey as
+#' `"ambiguous"`, `"insufficient_evidence"`, `"uncalibrated"` (same gray as
 #' `"insufficient_evidence"`), `"mixed"` and `"mismatch"`.
 #'
 #' @return a named character vector of hex colors.
@@ -576,13 +575,14 @@ plotMarkerGenes <- function(object,
 # Normalize predictSex() output for plotting ---------------------------
 #
 # Accepts predictSex()'s list or a results tibble. NULL thresholds and
-# pseudocount come from parameters when available, else the defaults given.
+# pseudocount come from parameters when available, else the defaults given,
+# else the default thresholds of the results' modality.
 
 .resolvePredictSexInput <- function(x,
                                     male_threshold,
                                     female_threshold,
-                                    default_male,
-                                    default_female,
+                                    default_male = NULL,
+                                    default_female = NULL,
                                     pseudocount = NULL,
                                     default_pseudocount = 1) {
   parameters <- NULL
@@ -595,12 +595,25 @@ plotMarkerGenes <- function(object,
   } else {
     results <- x
   }
+  # Fallback thresholds: those given, else the defaults of the modality
+  defaults <- .DEFAULT_THRESHOLDS[[.resultsModality(results, parameters)]]
+  if (is.null(default_male))     default_male     <- defaults[["male"]]
+  if (is.null(default_female))   default_female   <- defaults[["female"]]
   if (is.null(male_threshold))   male_threshold   <- default_male
   if (is.null(female_threshold)) female_threshold <- default_female
   if (is.null(pseudocount))      pseudocount      <- default_pseudocount
 
   list(results = results, male_threshold = male_threshold, female_threshold = female_threshold,
        pseudocount = pseudocount, parameters = parameters)
+}
+
+# The modality of a results table: from the predictSex() parameters, a
+# single-valued modality column or the "modality" attribute; "RNA" if none
+.resultsModality <- function(results, parameters = NULL) {
+  m <- parameters$modality
+  if (is.null(m) && "modality" %in% names(results)) m <- unique(stats::na.omit(as.character(results$modality)))
+  if (is.null(m) || length(m) != 1) m <- attr(results, "modality")
+  if (is.null(m) || length(m) != 1 || !m %in% names(.DEFAULT_THRESHOLDS)) "RNA" else m
 }
 
 # Shared pieces of plotSexRatio() and plotSexSignal() ---------------------------
@@ -671,7 +684,10 @@ plotMarkerGenes <- function(object,
 #'   `sample` column too, mismatches are listed and labeled.
 #' @param male_threshold,female_threshold the thresholds to draw. If `NULL`,
 #'   taken from `results$parameters` when `results` is the `predictSex()`
-#'   list, otherwise 1 and 0.1.
+#'   list. Otherwise the default thresholds of the modality the results come
+#'   from (a `modality` column, or the `"modality"` attribute that
+#'   `predictSex()` sets on its `results`): RNA 2 and 0.1, ATAC 0.5 and 0.1,
+#'   WGS 0.5 and 0.2; the RNA ones when the modality is not known.
 #' @param plot_type `"dotplot"` (default; one point per sample) or
 #'   `"histogram"` (for many samples). The dot plot spreads overlapping
 #'   points with the `ggbeeswarm` package and labels mismatches with
@@ -702,8 +718,7 @@ plotSexRatio <- function(results,
                           subtitle = NULL) {
   plot_type <- match.arg(plot_type)
   .requireGgplot2()
-  resolved <- .resolvePredictSexInput(results, male_threshold, female_threshold,
-                                      default_male = 2, default_female = 0.1)
+  resolved <- .resolvePredictSexInput(results, male_threshold, female_threshold)
   results <- resolved$results
   male_threshold <- resolved$male_threshold
   female_threshold <- resolved$female_threshold
@@ -800,7 +815,10 @@ plotSexRatio <- function(results,
 #'   mismatches are listed and labeled.
 #' @param male_threshold,female_threshold the thresholds to draw. If `NULL`,
 #'   taken from `results$parameters` when `results` is the `predictSex()`
-#'   list, otherwise 1 and 0.1.
+#'   list. Otherwise the default thresholds of the modality the results come
+#'   from (a `modality` column, or the `"modality"` attribute that
+#'   `predictSex()` sets on its `results`): RNA 2 and 0.1, ATAC 0.5 and 0.1,
+#'   WGS 0.5 and 0.2; the RNA ones when the modality is not known.
 #' @param pseudocount added to both signals on the log scale, so that the
 #'   axes show `log10(signal + pseudocount)`, match the ratio that was
 #'   classified and keep a zero signal on the plot. If `NULL`, taken from `results$parameters` when available,
@@ -831,7 +849,6 @@ plotSexSignal <- function(results,
                            subtitle = NULL) {
   .requireGgplot2()
   resolved <- .resolvePredictSexInput(results, male_threshold, female_threshold,
-                                      default_male = 2, default_female = 0.1,
                                       pseudocount = pseudocount)
   results <- resolved$results
   male_threshold <- resolved$male_threshold

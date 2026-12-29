@@ -305,7 +305,7 @@ test_that("predictSex marks sex_mismatch NA, not TRUE, when the call is insuffic
 
   expect_equal(results$predicted_sex[results$sample == "s1"], "insufficient_evidence")
   # insufficient_evidence is no call, so there is nothing to compare with
-  # the reported sex: NA, not TRUE (user decision 2026-12-07).
+  # the reported sex: NA, not TRUE.
   expect_true(is.na(results$sex_mismatch[results$sample == "s1"]))
   expect_false(is.na(results$sex_mismatch[results$sample == "s2"]))
 })
@@ -555,7 +555,7 @@ test_that(".addSexMismatch marks ambiguous/insufficient_evidence calls as mismat
 
   expect_equal(out2$reported_sex, c("M", "F", "M"))
   # ambiguous disagrees with the reported sex (TRUE); insufficient_evidence
-  # is no call, so NA (user decision 2026-12-07).
+  # is no call, so NA.
   expect_equal(out2$sex_mismatch, c(FALSE, TRUE, NA))
 })
 
@@ -908,7 +908,7 @@ test_that("predictSex does not warn about n_cores when actually in batch mode", 
 })
 
 # ---------------------------------------------------------------------------
-# predictSex()'s post-hoc sample_labels override (non-pooled ATAC/WGS)
+# sample_labels replaces the file-derived sample name (non-pooled ATAC/WGS)
 # ---------------------------------------------------------------------------
 #
 # extractATAC()/extractWGS() name the sample after the file;
@@ -966,7 +966,7 @@ test_that("predictSex overrides a non-pooled ATAC extractor's basename-derived s
 })
 
 # ---------------------------------------------------------------------------
-# predictSex()'s newly-explicit, modality-specific parameters
+# predictSex()'s modality-specific parameters
 # ---------------------------------------------------------------------------
 #
 # RNA-only (use_assay, use_layer) and ATAC-only
@@ -1130,7 +1130,7 @@ test_that("predictSex on a mixed-sex matrix without the female markers calls bot
 })
 
 test_that("one male marker and no female markers: classified on that gene, with a warning", {
-  # e.g. marmoset CellxGene data whose annotation has KDM5D as its only marker
+  # e.g. data whose gene annotation has only one of the male marker genes
   counts <- matrix(
     c(
       150, 0,   120, 1,   # geneY1 (the only marker present)

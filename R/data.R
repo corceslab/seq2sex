@@ -16,7 +16,7 @@
 #' \describe{
 #'   \item{counts}{raw counts (assay `"RNA"`, layer `"counts"`)}
 #'   \item{meta.data}{includes columns `sample` (`"S1"` to `"S12"`, one
-#'   per donor) and `reported_sex` (`"Male"` or `"Female"`)}
+#'   per donor) and `reported_sex` (`"M"` or `"F"`)}
 #' }
 #'
 #' @examples

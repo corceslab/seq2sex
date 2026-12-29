@@ -26,7 +26,10 @@ in a row labeled \code{"Unknown"}) and adds mismatch coloring; with a
 
 \item{male_threshold, female_threshold}{the thresholds to draw. If \code{NULL},
 taken from \code{results$parameters} when \code{results} is the \code{predictSex()}
-list, otherwise 1 and 0.1.}
+list. Otherwise the default thresholds of the modality the results come
+from (a \code{modality} column, or the \code{"modality"} attribute that
+\code{predictSex()} sets on its \code{results}): RNA 2 and 0.1, ATAC 0.5 and 0.1,
+WGS 0.5 and 0.2; the RNA ones when the modality is not known.}
 
 \item{plot_type}{\code{"dotplot"} (default; one point per sample) or
 \code{"histogram"} (for many samples). The dot plot spreads overlapping

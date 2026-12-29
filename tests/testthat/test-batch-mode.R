@@ -1,4 +1,4 @@
-# Batch mode, threshold routing and helper fixes in predictSex()
+# Batch mode, threshold routing and parameter checks in predictSex()
 
 # RNA count tables in a temporary folder: one column per sample, male samples
 # without female marker counts and female samples without male marker counts
@@ -18,13 +18,13 @@ write_count_table <- function(path, samples, male, seed = 1) {
 }
 
 count_dir <- function() {
-  d <- file.path(tempdir(), paste0("core_fixes_", sample.int(1e6, 1)))
+  d <- file.path(tempdir(), paste0("batch_mode_", sample.int(1e6, 1)))
   dir.create(d)
   d
 }
 
 # ---------------------------------------------------------------------------
-# B4: manual thresholds are checked before anything is read
+# manual thresholds are checked before anything is read
 # ---------------------------------------------------------------------------
 
 test_that("invalid manual thresholds stop before any file is read", {
@@ -38,7 +38,7 @@ test_that("invalid manual thresholds stop before any file is read", {
 })
 
 # ---------------------------------------------------------------------------
-# B3: sample names in batch mode
+# sample names in batch mode
 # ---------------------------------------------------------------------------
 
 test_that("batch mode stops before reading when files would share a sample name", {
@@ -56,7 +56,7 @@ test_that("batch error rows are named like the samples of files that were read",
 })
 
 # ---------------------------------------------------------------------------
-# A5: a parallel job that returns no table still gets a row
+# a parallel job that returns no table still gets a row
 # ---------------------------------------------------------------------------
 
 test_that("a parallel job that returns NULL or an error object gets an error row", {
@@ -76,7 +76,7 @@ test_that("a parallel job that returns NULL or an error object gets an error row
 })
 
 # ---------------------------------------------------------------------------
-# B2: reported_sex in batch mode
+# reported_sex in batch mode
 # ---------------------------------------------------------------------------
 
 test_that("batch mode takes a named reported_sex for files with several samples", {
@@ -106,7 +106,7 @@ test_that("batch mode matches an unnamed reported_sex by file, for files with on
 })
 
 # ---------------------------------------------------------------------------
-# A6: a file that gives several samples keeps their names
+# a file that gives several samples keeps their names
 # ---------------------------------------------------------------------------
 
 test_that("a length-1 sample_labels does not rename every sample of a matrix file", {
@@ -123,7 +123,7 @@ test_that("a length-1 sample_labels does not rename every sample of a matrix fil
 })
 
 # ---------------------------------------------------------------------------
-# A11: a single marker class in some samples only
+# a single marker class in some samples only
 # ---------------------------------------------------------------------------
 
 test_that("samples with and without a marker class cannot share thresholds", {
@@ -149,7 +149,7 @@ test_that("a failed batch row does not stop single-marker-class or chrX-only thr
 })
 
 # ---------------------------------------------------------------------------
-# B1: chrX-only batch with a failed file
+# chrX-only batch with a failed file
 # ---------------------------------------------------------------------------
 
 test_that("a chrX-only batch with a failed file is still called from chrX alone", {
@@ -166,7 +166,7 @@ test_that("a chrX-only batch with a failed file is still called from chrX alone"
 })
 
 # ---------------------------------------------------------------------------
-# C1: zero ratios (pseudocount 0) are used for calibration
+# zero ratios (pseudocount 0) are used for calibration
 # ---------------------------------------------------------------------------
 
 test_that("samples with a ratio of 0 are kept for calibration", {
@@ -182,7 +182,7 @@ test_that("samples with a ratio of 0 are kept for calibration", {
 })
 
 # ---------------------------------------------------------------------------
-# C2: disagreeing reported sex warns also when it named the groups
+# disagreeing reported sex warns also when it named the groups
 # ---------------------------------------------------------------------------
 
 test_that("the disagreeing reported sex warning is given when reported sex names the groups", {
@@ -197,7 +197,7 @@ test_that("the disagreeing reported sex warning is given when reported sex names
 })
 
 # ---------------------------------------------------------------------------
-# C3: the pseudocount actually used is recorded
+# the pseudocount actually used is recorded
 # ---------------------------------------------------------------------------
 
 test_that("parameters$pseudocount records the pseudocount used", {
@@ -216,7 +216,7 @@ test_that("parameters$pseudocount records the pseudocount used", {
 })
 
 # ---------------------------------------------------------------------------
-# C4 / C15: parameters that cannot be used
+# parameters that cannot be used
 # ---------------------------------------------------------------------------
 
 # Warnings given before the call stops (the fake objects below cannot be read)
@@ -244,7 +244,7 @@ test_that("use_layer warns unless the RNA input is a Seurat object", {
 })
 
 # ---------------------------------------------------------------------------
-# C9: own ATAC markers are compared by region
+# own ATAC markers are compared by region
 # ---------------------------------------------------------------------------
 
 test_that("own ATAC markers may share a chromosome, but not a region", {
@@ -257,7 +257,7 @@ test_that("own ATAC markers may share a chromosome, but not a region", {
 })
 
 # ---------------------------------------------------------------------------
-# C10: single input and batch mode end the same way
+# single input and batch mode end the same way
 # ---------------------------------------------------------------------------
 
 test_that("batch mode reports the thresholds before 'Done.'", {

@@ -1,11 +1,11 @@
 Package: seq2sex
 Title: Predict sex from sequencing data
-Version: 0.4.2
+Version: 0.4.3
 Authors@R: 
   c(person("Cathrine", "Sant", , "cathrine.sant@gladstone.ucsf.edu", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-5821-9828")))
 Description: seq2sex is an R package for predicting sex from sequencing data (RNA-seq,
-    ATAC-seq or WGS), intended as a check for sample swaps and labelling errors. It compares
+    ATAC-seq or WGS), intended as a check for sample swaps and labeling errors. It compares
     male- and female-associated marker signal and calls each sample M, F or ambiguous.
 License: MIT + file LICENSE
 URL: https://github.com/corceslab/seq2sex, https://www.corceslab.com/seq2sex/

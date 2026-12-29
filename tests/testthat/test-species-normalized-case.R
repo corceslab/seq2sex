@@ -1,15 +1,15 @@
 # ---------------------------------------------------------------------------
-# seq2sex 0.2.0: new species, mouse ATAC markers, counts_type, case hints
+# Non-human species, mouse ATAC markers, counts_type, case hints
 # ---------------------------------------------------------------------------
 
-test_that("macaque markers have no ZFY (0.2.2)", {
+test_that("macaque markers have no ZFY", {
   expect_false("ZFY" %in% getSexMarkers("macaque", "RNA")$gene)
 })
 
 test_that("mouse ATAC markers ship for mm39 and mm10, with the same regions apart from the chrX shifts", {
   mm39 <- getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm39")
   mm10 <- getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm10")
-  expect_equal(nrow(mm39), 7)  # Zfy1 / Zfy2 dropped in 0.2.3; 2 Firre regions added in 0.3.2
+  expect_equal(nrow(mm39), 7)  # Xist + 2 Firre regions, 4 Y-gene promoters
   expect_equal(mm39$class, c(rep("female", 3), rep("male", 4)))
   expect_equal(mm39$chrom, c(rep("chrX", 3), rep("chrY", 4)))
   expect_false(any(mm39$start %in% c(796408, 2169408)))
@@ -108,7 +108,7 @@ test_that("counts_type warns for ATAC/WGS input and min_marker_reads_per_sample 
                           counts_type = "log_normalized"))
 })
 
-test_that("uncalibrated has a palette colour and is not a mismatch in plots", {
+test_that("uncalibrated has a palette color and is not a mismatch in plots", {
   expect_true("uncalibrated" %in% names(seq2sexPalette()))
   expect_equal(.mismatchCategory("uncalibrated", "M"), "uncalibrated")
   expect_true(is.na(.isSexMismatch("uncalibrated", "F")))

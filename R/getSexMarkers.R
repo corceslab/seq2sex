@@ -1,10 +1,12 @@
 #' Get the shipped sex markers for a species, assay and genome build
 #'
-#' Reads the marker file for `species` and `assay` from
-#' `inst/extdata/markers/` (`<species>_RNA.tsv`,
-#' `<species>_RNA_<genome_build>.bed`, `<species>_ATAC_<genome_build>.bed`
-#' or `<species>_WGS.tsv`). Stops with the list of available files if there
-#' is no file for the combination.
+#' Reads the marker file for `species` and `assay` from the folder
+#' `system.file("extdata", "markers", package = "seq2sex")`
+#' (`<species>_RNA.tsv`, `<species>_RNA_<genome_build>.bed`,
+#' `<species>_ATAC_<genome_build>.bed` or `<species>_WGS.tsv`). Stops with
+#' the list of available files if there is no file for the combination. To
+#' use other genes, regions, species or genome builds, give both
+#' `female_markers` and `male_markers` to `predictSex()`.
 #'
 #' @param assay one of `"RNA"`, `"ATAC"`, `"WGS"`.
 #' @inheritParams predictSex
@@ -51,12 +53,11 @@ getSexMarkers <- function(species = c("human", "mouse", "chimp", "macaque",
   path <- file.path(marker_dir, fname)
 
   if (!file.exists(path)) {
-    available <- list.files(marker_dir)
+    available <- list.files(marker_dir, pattern = "\\.(tsv|bed)$")
     stop(
       "No marker reference found at '", path, "'.\n",
       "Available marker files: ", paste(available, collapse = ", "), "\n",
-      "To use other markers, give them to predictSex() with female_markers and ",
-      "male_markers.",
+      "To use other markers, give both female_markers and male_markers to predictSex().",
       call. = FALSE
     )
   }

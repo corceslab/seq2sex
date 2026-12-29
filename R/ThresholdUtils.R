@@ -5,7 +5,7 @@
 # One rule for every input, on log10(ratio) with males high. In order:
 #   auto_detected  the samples split into two clearly separate groups: the
 #                  thresholds sit in the middle of the gap between the two
-#                  groups' centres (medians), and the middle 30% of the gap
+#                  groups' centers (medians), and the middle 30% of the gap
 #                  is ambiguous.
 #   default        the built-in thresholds, for the built-in markers on raw
 #                  counts.
@@ -25,12 +25,13 @@
 .AUTO_MIN_SAMPLES_PER_GROUP <- 2  # samples needed in each group
 
 # Usual distance (log10) between where males and females sit with the
-# built-in markers on raw counts, from samples whose call agreed with the
-# reported sex: RNA 2,176 human samples (males ratio ~46, females ~0.014);
-# ATAC 292 (fragment files); WGS 8 (1000 Genomes donors); RNA with one
-# marker class absent, from the usual male Y-gene and female XIST levels;
-# ATAC without chrY, 545 human peak-matrix samples and a mouse kidney
-# dataset (females ~2,000, males ~70).
+# built-in markers on raw counts, measured on public datasets of known sex
+# (samples whose call agreed with the reported sex): RNA males around ratio
+# 46 and females around 0.014; ATAC from fragment files; WGS from
+# whole-genome samples; RNA with one marker class absent, from the usual
+# male Y-gene and female XIST levels; ATAC without chrY, from human and
+# mouse peak matrices (female_signal: human females about 20x males, mouse
+# about 30x).
 .USUAL_DISTANCE <- list(
   both = c(RNA = 3.5, ATAC = 3.8, WGS = 1.0),
   male_only = c(RNA = 1.9),
@@ -184,7 +185,7 @@
       female_ok <- markers_used == "male_only" ||
         log10(stats::median(fs[!high]) / stats::median(fs[high])) >= P$check_fold
       if (distance < P$min_distance || distance < P$min_spread_ratio * (g$spread_low + g$spread_high)) {
-        why <- paste0("the samples do not split into two clearly separate groups (centres at least 10x ",
+        why <- paste0("the samples do not split into two clearly separate groups (centers at least 10x ",
                       "apart and well separated relative to their spread)")
       } else if (!(male_ok && female_ok)) {
         why <- paste0("the two groups in the data do not differ as males and females do (at least 10x more ",
@@ -272,11 +273,31 @@
   } else "both"
   class_absent <- markers_used != "both"
   if (!auto_threshold) {
+    # With one marker class absent the ratio needs a pseudocount: reclassify
+    # with 1, as in automatic mode
+    if (class_absent && pseudocount <= 0) {
+      warning("A marker class is absent and pseudocount is 0, so the ratio is undefined; ",
+              "pseudocount 1 is used to classify on the ", setdiff(c("male", "female"), absent),
+              "-associated signal alone.", call. = FALSE)
+      pseudocount <- 1
+      if (any(!failed)) {
+        evidence_ok <- if ("evidence_ok" %in% names(results)) results$evidence_ok %in% TRUE else TRUE
+        cls <- classifySex(results$male_signal, results$female_signal, pseudocount = pseudocount,
+                           male_threshold = male_threshold, female_threshold = female_threshold,
+                           evidence_ok = evidence_ok)
+        results$ratio[!failed] <- cls$ratio[!failed]
+        results$predicted_sex[!failed] <- cls$predicted_sex[!failed]
+      }
+    }
     note <- paste0(.markersUsedNote(markers_used, modality, species), "Thresholds set by the user: ",
                    .describeThresholds(markers_used, male_threshold, female_threshold, pseudocount), ".")
     # A call that rests on the absence of one class's signal still needs depth
     if (class_absent && !chrX_only) {
       results$predicted_sex <- .singleMarkerClassDepthGate(results, results$predicted_sex, absent)
+    }
+    if (class_absent && "reported_sex" %in% names(results)) {
+      results$sex_mismatch[!failed] <- .isSexMismatch(results$predicted_sex[!failed],
+                                                      results$reported_sex[!failed])
     }
     return(list(results = results, male_threshold = NULL, female_threshold = NULL, method = "manual",
                 note = note, markers_used = markers_used, pseudocount = pseudocount))
@@ -426,17 +447,19 @@
 # mixed_signal is TRUE when the male signal and the female signal are both at
 # least a share of their usual level in males and in females, so the sample
 # carries both: e.g. a sample pooled from more than one donor, ambient
-# RNA or DNA from other samples, a tumour, or a sex-chromosome variant such
+# RNA or DNA from other samples, a tumor, or a sex-chromosome variant such
 # as XXY. The call is not changed. Only for the built-in markers on raw
-# counts with both marker classes. Usual levels (medians in samples whose
-# call agreed with the reported sex): RNA mean CPM of the marker genes
-# (human 2,000+ samples; mouse 53); ATAC counts per million reference
-# chromosome counts (human peak and tile matrices, 106 samples). Not given
-# when the called males or females of the input sit more than 10x above the
-# usual level (the levels cannot be compared). The share
-# is set above the other sex's background: RNA Y genes in females stay below
-# 5% of the male level (99th percentile), ATAC female regions in males below
-# 17% of the female level (95th percentile).
+# counts with both marker classes. Usual levels (medians in samples of known
+# sex whose call agreed with it, measured on public datasets): RNA mean CPM
+# of the marker genes (human and mouse); ATAC marker counts per million
+# counts on the reference chromosome (human chr21), which applies to any
+# ATAC input that measures autosomal_reference_counts (fragment files, BAM
+# files, ATAC objects and peak matrices). Not given when the called males or
+# females of the input sit more than 10x above the usual level (the levels
+# cannot be compared). The share is set above the other sex's background:
+# RNA Y genes in females stay below 5% of the male level (99th percentile),
+# ATAC female regions in males below 17% of the female level (95th
+# percentile).
 .MIXED_SIGNAL_SHARE <- c(RNA = 0.10, ATAC = 0.25)
 .MIXED_SIGNAL_USUAL_LEVELS <- list(
   RNA = list(human = c(male = 80, female = 91), mouse = c(male = 98, female = 596)),
@@ -476,14 +499,14 @@
   n <- sum(flag %in% TRUE)
   if (n > 0) {
     assessed <- sum(!is.na(flag))
-    share <- if (modality == "RNA") "10%" else "25%"
+    share <- paste0(100 * .MIXED_SIGNAL_SHARE[[modality]], "%")
     examples <- utils::head(results$sample[flag %in% TRUE], 5)
     cause <- if (n > 0.5 * assessed && assessed >= 4) {
       paste0("This affects most samples, which points to a cause shared by the whole dataset, such as ",
              "ambient RNA or DNA from other samples processed together. ")
     } else {
       paste0("Possible causes: a sample pooled from more than one donor, ambient RNA or DNA from other ",
-             "samples, a tumour, or a sex-chromosome variant such as XXY. ")
+             "samples, a tumor, or a sex-chromosome variant such as XXY. ")
     }
     warning(n, " of ", assessed, " sample(s) carry both male and female marker signal, each at least ", share,
             " of its usual level (see mixed_signal; e.g. ", paste(examples, collapse = ", "),

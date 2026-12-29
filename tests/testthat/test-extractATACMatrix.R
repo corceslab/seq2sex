@@ -102,7 +102,7 @@ write_formats <- function(pm, dir) {
   write.table(format(pm$feats, scientific = FALSE, trim = TRUE), file.path(tr, "counts_features.tsv"), sep = "\t", quote = FALSE, row.names = FALSE,
               col.names = FALSE)
   writeLines(colnames(m), file.path(tr, "counts_barcodes.tsv"))
-  # Dense table (UCSC Cell Browser style), gzipped
+  # Dense table (one row per feature, one column per cell), gzipped
   con <- gzfile(file.path(dir, "exprMatrix.tsv.gz"), "w")
   writeLines(paste(c("gene", colnames(m)), collapse = "\t"), con)
   dm <- as.matrix(m)

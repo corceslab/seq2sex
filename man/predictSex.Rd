@@ -56,11 +56,13 @@ and \code{female_signal}, such as the row-bound output of several
 \emph{Macaca}; the gene symbols are shared), \code{"marmoset"}, \code{"rat"}. Only
 human and mouse ship markers for every modality (RNA; ATAC for hg38,
 hg19, mm10 and mm39; WGS). The other species ship RNA markers only: human or
-mouse marker genes, checked on public data from each species (see
-\code{inst/extdata/markers/README.md} for the limits). Asking for ATAC or WGS
-with one of them stops in \code{getSexMarkers()} with an error that names the
-missing file. For another species, pick the closest listed species and
-give your own marker genes with \code{female_markers} and \code{male_markers}. Gene
+mouse marker genes, checked on public data from each species. The shipped
+files are in \code{system.file("extdata", "markers", package = "seq2sex")}.
+ATAC or WGS for one of the other species needs both \code{female_markers} and
+\code{male_markers}; without them it stops with an error that names the
+missing file. To use other genes, regions, species or genome builds,
+give both \code{female_markers} and \code{male_markers} (for a species not listed,
+pick the closest listed one; it only names the shipped markers). Gene
 symbols are matched exactly, so \code{"Xist"} (mouse, rat) does not match
 \code{"XIST"}. When a marker is missing but present with different letter
 case, the error or warning says so, because that usually means the wrong
@@ -69,7 +71,9 @@ species was chosen.}
 \item{genome_build}{required for \code{"ATAC"} (\code{"hg38"}, \code{"hg19"}, \code{"mm10"},
 \code{"mm39"}) and for RNA BAM files (e.g. \code{"hg38"}, \code{"hg19"}, \code{"mm10"},
 \code{"mm39"}, \code{"panTro6"}, \code{"rheMac10"}, \code{"calJac4"}, \code{"rn7"}, \code{"rn6"}; see
-\code{getSexMarkers()}); not used for other RNA input or \code{"WGS"}.}
+\code{getSexMarkers()}), unless both \code{female_markers} and \code{male_markers} are
+given (for RNA BAM files: as data frames); not used for other RNA input
+or \code{"WGS"}.}
 
 \item{female_markers, male_markers}{optional replacements for the shipped
 markers from \code{getSexMarkers()}. The form depends on \code{modality}:
@@ -81,8 +85,15 @@ columns (BED coordinates) and optionally \code{gene}.
 \item \code{"WGS"}: a character vector of chromosome names (e.g. \code{"chrX"}).
 \item \code{"ATAC"}: a data frame with \code{chrom}, \code{start} and \code{end} columns.
 }
-If only one of the two is given, the shipped markers are kept for the
-other class. A marker may not appear in both.}
+With both given, no shipped markers are needed, so they work for any
+species and genome build (except RNA BAM files with genes given by
+name, which take their coordinates from the shipped genes). If only one
+of the two is given, the shipped markers are kept for the other class,
+so that species and build must have shipped markers. A marker may not
+appear in both. With your own markers the default thresholds do not
+apply (see \code{male_threshold}), and for ATAC no
+\code{autosomal_reference_counts} is measured, so there is no call from chrX
+alone (see \code{extractATACMatrix()}).}
 
 \item{male_threshold, female_threshold}{the classification thresholds. Each
 sample gets
@@ -110,7 +121,7 @@ the usual distance is unknown, the groups must be at least 10x apart,
 well separated relative to their spread, and the high group must have
 at least 10x more male signal and the low group at least 10x more
 female signal. The thresholds then sit in the middle of the gap between
-the two groups' centres (medians), and the middle 30\% of the gap is
+the two groups' centers (medians), and the middle 30\% of the gap is
 \code{"ambiguous"}.
 \item \strong{Defaults} (\code{"default"}), for the built-in markers on raw
 counts: RNA male > 2, female <= 0.1; ATAC male > 0.5, female <= 0.1;
@@ -155,7 +166,7 @@ share thresholds: run them in separate calls.
 \item \code{"female_only"}, ATAC peak matrix without chrY (human and mouse;
 see \code{extractATACMatrix()}): sex is called from \code{female_signal}, the
 female-region count per million counts on the reference chromosome
-(human chr21, mouse chr19). Females score about 20x higher than males.
+(human chr21, mouse chr19). Females score about 20-30x higher than males.
 Default cutoffs: human \code{"M"} below 1,500 and \code{"F"} from 5,500, mouse
 \code{"M"} below 200 and \code{"F"} from 1,000. Thresholds cannot be set by hand
 here, and matrices with and without chrY cannot be run in one batch.
@@ -186,13 +197,17 @@ called directly defaults to 1.)}
 (it never sets the thresholds). Adds
 \code{reported_sex} and \code{sex_mismatch} columns to the results. Values are
 read by their first letter, ignoring case, so \code{"M"}/\code{"F"} and
-\code{"male"}/\code{"female"} both work. \code{"mixed"} (also \code{"both"}, \code{"M/F"},
-\code{"male and female"} and similar) marks a sample known to hold cells
-of both sexes, such as a pool of male and female donors: it is left
-out when the thresholds are set from the data, its expected call is
-\code{"ambiguous"}, and an
-\code{"M"} or \code{"F"} call on it is a mismatch. Any other value (e.g.
-\code{"unknown"}) is treated as missing. Default \code{NULL} skips the check.
+\code{"male"}/\code{"female"} both work. A \strong{mixed} value marks a sample known
+to hold cells of both sexes, such as a pool of male and female donors:
+\code{"mixed"}, \code{"mix"}, \code{"both"}, \code{"ambiguous"}, \code{"pooled mixed"},
+\code{"mixed sex"}, \code{"mixed sexes"}, \code{"M/F"}, \code{"F/M"}, \code{"M+F"}, \code{"F+M"},
+\code{"M&F"}, \code{"male and female"}, \code{"female and male"}, \code{"males and females"}, \code{"male/female"}, \code{"male + female"} and \code{"male & female"}
+(ignoring case, with or without spaces around \code{/}, \code{+} and \code{&}). Note
+that \code{"ambiguous"} counts as mixed, not as missing. A mixed sample is
+left out when the thresholds are set from the data, its expected call
+is \code{"ambiguous"}, and an \code{"M"} or \code{"F"} call on it is a mismatch. Any
+other value (e.g. \code{"unknown"}) is treated as missing. Default \code{NULL}
+skips the check.
 Accepted forms:
 \itemize{
 \item A \strong{named vector}, matched to the \code{sample} column by name.
@@ -294,7 +309,10 @@ SummarizedExperiment \code{input}: the assay to read counts from. Default
 \code{NULL} uses the active assay (Seurat) or \code{"counts"}. For a MarchR
 project (\code{"RNA"}): the RNA count matrix, default
 \code{"GeneExpressionMatrix"}. For \code{"ATAC"}: the Signac \code{ChromatinAssay}, or
-the MarchR fragments, to read.}
+the MarchR fragments, to read; for a peak or tile matrix, the assay of
+a Seurat object or \code{SummarizedExperiment}, or the layer of an \code{.h5ad}
+file (see \code{extractATACMatrix()}). Not used for fragment, BAM or CRAM
+files.}
 
 \item{use_layer}{\code{"RNA"} only, for a Seurat \code{input}: the layer (formerly
 "slot") to read counts from. Default \code{NULL} uses \code{"counts"}.}
@@ -339,7 +357,7 @@ no reported sex or the call is \code{"insufficient_evidence"} or
 both male and female marker signal, each at least a share of its usual
 level in males and in females (RNA 10\%, ATAC 25\%), so it holds signal
 of both sexes: e.g. a sample pooled from more than one donor,
-ambient RNA or DNA from other samples, a tumour, or a sex-chromosome
+ambient RNA or DNA from other samples, a tumor, or a sex-chromosome
 variant such as XXY. The call is not changed, and a warning names the
 flagged samples. It is given for human and mouse RNA and human ATAC
 (ATAC needs \code{autosomal_reference_counts}, see \code{extractATAC()}) with the built-in

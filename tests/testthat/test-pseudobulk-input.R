@@ -1,9 +1,9 @@
 # ---------------------------------------------------------------------------
-# seq2sex 0.2.0: pooled ATAC with per-cell vectors, n_cells for
+# Pooled ATAC with per-cell vectors, n_cells for
 # already-pseudobulked RNA input, and signal-table input
 # ---------------------------------------------------------------------------
 
-# Pooled ATAC with vectors (bug fix) ---------------------------
+# Pooled ATAC with per-cell vectors ---------------------------
 
 test_that("predictSex accepts per-cell barcode_labels/sample_labels vectors for one pooled ATAC file", {
   captured_args <- NULL

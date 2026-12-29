@@ -18,7 +18,7 @@ rna_cells <- function(n_rep = 8, per_rep = 30, seed = 1) {
 }
 
 tmp_dir <- function() {
-  d <- tempfile("rnafix")
+  d <- tempfile("rnainputs")
   dir.create(d)
   d
 }

@@ -31,11 +31,13 @@
 #'   *Macaca*; the gene symbols are shared), `"marmoset"`, `"rat"`. Only
 #'   human and mouse ship markers for every modality (RNA; ATAC for hg38,
 #'   hg19, mm10 and mm39; WGS). The other species ship RNA markers only: human or
-#'   mouse marker genes, checked on public data from each species (see
-#'   `inst/extdata/markers/README.md` for the limits). Asking for ATAC or WGS
-#'   with one of them stops in `getSexMarkers()` with an error that names the
-#'   missing file. For another species, pick the closest listed species and
-#'   give your own marker genes with `female_markers` and `male_markers`. Gene
+#'   mouse marker genes, checked on public data from each species. The shipped
+#'   files are in `system.file("extdata", "markers", package = "seq2sex")`.
+#'   ATAC or WGS for one of the other species needs both `female_markers` and
+#'   `male_markers`; without them it stops with an error that names the
+#'   missing file. To use other genes, regions, species or genome builds,
+#'   give both `female_markers` and `male_markers` (for a species not listed,
+#'   pick the closest listed one; it only names the shipped markers). Gene
 #'   symbols are matched exactly, so `"Xist"` (mouse, rat) does not match
 #'   `"XIST"`. When a marker is missing but present with different letter
 #'   case, the error or warning says so, because that usually means the wrong
@@ -58,7 +60,9 @@
 #' @param genome_build required for `"ATAC"` (`"hg38"`, `"hg19"`, `"mm10"`,
 #'   `"mm39"`) and for RNA BAM files (e.g. `"hg38"`, `"hg19"`, `"mm10"`,
 #'   `"mm39"`, `"panTro6"`, `"rheMac10"`, `"calJac4"`, `"rn7"`, `"rn6"`; see
-#'   `getSexMarkers()`); not used for other RNA input or `"WGS"`.
+#'   `getSexMarkers()`), unless both `female_markers` and `male_markers` are
+#'   given (for RNA BAM files: as data frames); not used for other RNA input
+#'   or `"WGS"`.
 #' @param female_markers,male_markers optional replacements for the shipped
 #'   markers from `getSexMarkers()`. The form depends on `modality`:
 #'   \itemize{
@@ -69,8 +73,15 @@
 #'     \item `"WGS"`: a character vector of chromosome names (e.g. `"chrX"`).
 #'     \item `"ATAC"`: a data frame with `chrom`, `start` and `end` columns.
 #'   }
-#'   If only one of the two is given, the shipped markers are kept for the
-#'   other class. A marker may not appear in both.
+#'   With both given, no shipped markers are needed, so they work for any
+#'   species and genome build (except RNA BAM files with genes given by
+#'   name, which take their coordinates from the shipped genes). If only one
+#'   of the two is given, the shipped markers are kept for the other class,
+#'   so that species and build must have shipped markers. A marker may not
+#'   appear in both. With your own markers the default thresholds do not
+#'   apply (see `male_threshold`), and for ATAC no
+#'   `autosomal_reference_counts` is measured, so there is no call from chrX
+#'   alone (see `extractATACMatrix()`).
 #' @param male_threshold,female_threshold the classification thresholds. Each
 #'   sample gets
 #'   `ratio = (male_signal + pseudocount) / (female_signal + pseudocount)`
@@ -97,7 +108,7 @@
 #'     well separated relative to their spread, and the high group must have
 #'     at least 10x more male signal and the low group at least 10x more
 #'     female signal. The thresholds then sit in the middle of the gap between
-#'     the two groups' centres (medians), and the middle 30% of the gap is
+#'     the two groups' centers (medians), and the middle 30% of the gap is
 #'     `"ambiguous"`.
 #'     \item **Defaults** (`"default"`), for the built-in markers on raw
 #'     counts: RNA male > 2, female <= 0.1; ATAC male > 0.5, female <= 0.1;
@@ -142,7 +153,7 @@
 #'     \item `"female_only"`, ATAC peak matrix without chrY (human and mouse;
 #'     see `extractATACMatrix()`): sex is called from `female_signal`, the
 #'     female-region count per million counts on the reference chromosome
-#'     (human chr21, mouse chr19). Females score about 20x higher than males.
+#'     (human chr21, mouse chr19). Females score about 20-30x higher than males.
 #'     Default cutoffs: human `"M"` below 1,500 and `"F"` from 5,500, mouse
 #'     `"M"` below 200 and `"F"` from 1,000. Thresholds cannot be set by hand
 #'     here, and matrices with and without chrY cannot be run in one batch.
@@ -171,13 +182,18 @@
 #'   (it never sets the thresholds). Adds
 #'   `reported_sex` and `sex_mismatch` columns to the results. Values are
 #'   read by their first letter, ignoring case, so `"M"`/`"F"` and
-#'   `"male"`/`"female"` both work. `"mixed"` (also `"both"`, `"M/F"`,
-#'   `"male and female"` and similar) marks a sample known to hold cells
-#'   of both sexes, such as a pool of male and female donors: it is left
-#'   out when the thresholds are set from the data, its expected call is
-#'   `"ambiguous"`, and an
-#'   `"M"` or `"F"` call on it is a mismatch. Any other value (e.g.
-#'   `"unknown"`) is treated as missing. Default `NULL` skips the check.
+#'   `"male"`/`"female"` both work. A **mixed** value marks a sample known
+#'   to hold cells of both sexes, such as a pool of male and female donors:
+#'   `"mixed"`, `"mix"`, `"both"`, `"ambiguous"`, `"pooled mixed"`,
+#'   `"mixed sex"`, `"mixed sexes"`, `"M/F"`, `"F/M"`, `"M+F"`, `"F+M"`,
+#'   `"M&F"`, `"male and female"`, `"female and male"`, `"males and
+#'   females"`, `"male/female"`, `"male + female"` and `"male & female"`
+#'   (ignoring case, with or without spaces around `/`, `+` and `&`). Note
+#'   that `"ambiguous"` counts as mixed, not as missing. A mixed sample is
+#'   left out when the thresholds are set from the data, its expected call
+#'   is `"ambiguous"`, and an `"M"` or `"F"` call on it is a mismatch. Any
+#'   other value (e.g. `"unknown"`) is treated as missing. Default `NULL`
+#'   skips the check.
 #'   Accepted forms:
 #'   \itemize{
 #'     \item A **named vector**, matched to the `sample` column by name.
@@ -273,7 +289,10 @@
 #'   `NULL` uses the active assay (Seurat) or `"counts"`. For a MarchR
 #'   project (`"RNA"`): the RNA count matrix, default
 #'   `"GeneExpressionMatrix"`. For `"ATAC"`: the Signac `ChromatinAssay`, or
-#'   the MarchR fragments, to read.
+#'   the MarchR fragments, to read; for a peak or tile matrix, the assay of
+#'   a Seurat object or `SummarizedExperiment`, or the layer of an `.h5ad`
+#'   file (see `extractATACMatrix()`). Not used for fragment, BAM or CRAM
+#'   files.
 #' @param use_layer `"RNA"` only, for a Seurat `input`: the layer (formerly
 #'   "slot") to read counts from. Default `NULL` uses `"counts"`.
 #' @param n_cores batch mode only (a vector of files): number of cores for
@@ -322,7 +341,7 @@
 #'     both male and female marker signal, each at least a share of its usual
 #'     level in males and in females (RNA 10%, ATAC 25%), so it holds signal
 #'     of both sexes: e.g. a sample pooled from more than one donor,
-#'     ambient RNA or DNA from other samples, a tumour, or a sex-chromosome
+#'     ambient RNA or DNA from other samples, a tumor, or a sex-chromosome
 #'     variant such as XXY. The call is not changed, and a warning names the
 #'     flagged samples. It is given for human and mouse RNA and human ATAC
 #'     (ATAC needs `autosomal_reference_counts`, see `extractATAC()`) with the built-in
@@ -492,8 +511,11 @@ predictSex <- function(input,
     .warnIfUnused(cell_metadata, "cell_metadata", where)
     barcode_labels <- cell_metadata <- NULL
   }
-  if (modality != "RNA" && !atac_object) {
-    .warnIfUnused(use_assay, "use_assay", "outside modality = 'RNA' (or a Signac object or MarchR project for 'ATAC')")
+  if (modality != "RNA" && !atac_object && !atac_matrix) {
+    .warnIfUnused(use_assay, "use_assay", paste0(
+      "outside modality = 'RNA' (for 'ATAC': a Signac object, a MarchR project or a peak or tile ",
+      "matrix; not fragment, BAM or CRAM files)"))
+    use_assay <- NULL
   }
   if (modality == "RNA" && !is_signal_table && !rna_files) {
     if (!methods::is(input, "Seurat")) {
@@ -537,32 +559,17 @@ predictSex <- function(input,
     }
   }
   
-  # Markers
-  defaults <- list(
-    RNA  = list(male = 2,   female = 0.1),
-    ATAC = list(male = 0.5, female = 0.1),
-    WGS  = list(male = 0.5, female = 0.2)
-  )
-  # In auto mode the defaults are placeholders for the first classification;
-  # .applyAutoThresholds() recalibrates and reclassifies afterwards.
-  resolved_male_threshold   <- if (auto_threshold) defaults[[modality]]$male   else male_threshold
-  resolved_female_threshold <- if (auto_threshold) defaults[[modality]]$female else female_threshold
+  # Default thresholds of the modality. In auto mode they are placeholders for
+  # the first classification; .applyAutoThresholds() recalibrates and
+  # reclassifies afterwards.
+  default_thresholds <- .DEFAULT_THRESHOLDS[[modality]]
+  resolved_male_threshold   <- if (auto_threshold) default_thresholds[["male"]]   else male_threshold
+  resolved_female_threshold <- if (auto_threshold) default_thresholds[["female"]] else female_threshold
   
-  # A signal table is already extracted: no marker file is read
+  # Markers. A signal table is already extracted: no marker file is read.
   markers <- NULL
   if (!is_signal_table) {
-    own_regions <- rna_bam && is.data.frame(female_markers) && is.data.frame(male_markers)
-    if (rna_bam && is.null(genome_build) && !own_regions) {
-      stop("genome_build is required for RNA BAM files (e.g. 'hg38', 'mm10'), so that the marker ",
-           "genes can be found in the file. See getSexMarkers() for the shipped builds.", call. = FALSE)
-    }
-    markers <- if (own_regions) NULL else getSexMarkers(
-      species = species, assay = modality,
-      genome_build = if (modality == "RNA" && !rna_bam) NULL else genome_build)
-    if (!is.null(female_markers) || !is.null(male_markers)) {
-      markers <- .overrideMarkers(markers, modality, female_markers, male_markers, rna_bam = rna_bam,
-                                  genome_build = genome_build)
-    }
+    markers <- .resolveMarkers(modality, species, genome_build, female_markers, male_markers, rna_bam)
   }
   if (verbose) message(format(Sys.time(), "%Y-%m-%d %X"), " : (Step 1/3) Checked inputs",
                         if (!is_signal_table) paste0(" and resolved ", species, " ", modality, " sex markers"), ".")
@@ -586,7 +593,7 @@ predictSex <- function(input,
     if (verbose) message(format(time_classify, "%Y-%m-%d %X"), " : (Step 3/3) Choosing thresholds and classifying.")
     out <- .finishPrediction(results, parameters = parameters, auto_threshold = auto_threshold,
                       male_threshold = male_threshold, female_threshold = female_threshold,
-                      default_male = defaults[[modality]]$male, default_female = defaults[[modality]]$female,
+                      default_male = default_thresholds[["male"]], default_female = default_thresholds[["female"]],
                       counts_type = counts_type, species = species, atac_matrix = atac_matrix,
                       own_markers = !is.null(female_markers) || !is.null(male_markers),
                       donor_labels = donor_labels, input = input, sample_labels = sample_labels,
@@ -793,6 +800,9 @@ predictSex <- function(input,
     out$results <- d$results
     out$donors <- d$donors
   }
+  # So that the plotting functions can draw the right default thresholds
+  # when given the results table alone
+  attr(out$results, "modality") <- parameters$modality
   out
 }
 
@@ -816,11 +826,13 @@ predictSex <- function(input,
   } else if (atac_pooled) {
     extractATAC(input, markers, cell_metadata = cell_metadata,
                 sample_labels = sample_labels, reported_sex = reported_sex,
-                barcode_labels = barcode_labels, min_marker_reads_per_sample = min_marker_reads_per_sample)
+                barcode_labels = barcode_labels, min_marker_reads_per_sample = min_marker_reads_per_sample,
+                use_assay = if (.isATACMatrixPath(input)) use_assay)
   } else {
     switch(modality,
            ATAC = extractATAC(input, markers,
-                              min_marker_reads_per_sample = min_marker_reads_per_sample),
+                              min_marker_reads_per_sample = min_marker_reads_per_sample,
+                              use_assay = if (.isATACMatrixPath(input)) use_assay),
            WGS  = extractWGS(input, markers, min_marker_reads_per_sample = min_marker_reads_per_sample),
            RNA  = if (is.character(input) && .isBamPath(input)) {
              extractRNABam(input, markers,
@@ -1005,8 +1017,54 @@ predictSex <- function(input,
   invisible(NULL)
 }
 
+# The markers for predictSex(): the shipped markers from getSexMarkers(),
+# with female_markers and/or male_markers in place of the shipped ones. With
+# both given, no shipped file is needed (so any species or genome build
+# works, and ATAC needs no genome_build), except for RNA BAM files with
+# marker genes given by name, whose coordinates come from the shipped file.
+.resolveMarkers <- function(modality, species, genome_build, female_markers, male_markers, rna_bam) {
+  n_given <- (!is.null(female_markers)) + (!is.null(male_markers))
+  by_name <- function(x) !is.null(x) && !is.data.frame(x)
+  by_name_on_bam <- rna_bam && (by_name(female_markers) || by_name(male_markers))
+  need_shipped <- n_given < 2 || by_name_on_bam
+  if (!need_shipped) {
+    return(.overrideMarkers(NULL, modality, female_markers, male_markers, rna_bam = rna_bam,
+                            genome_build = genome_build))
+  }
+  build <- if (modality == "RNA" && !rna_bam) NULL else genome_build
+  if (is.null(build) && (rna_bam || modality == "ATAC")) {
+    stop("genome_build is required for ", if (rna_bam) "RNA BAM files" else "modality = 'ATAC'",
+         " (e.g. 'hg38', 'mm10'), so that the shipped markers for that build can be used. See ",
+         "getSexMarkers() for the shipped builds. To use your own ",
+         if (rna_bam) "marker genes" else "marker regions", " instead, give both female_markers and ",
+         "male_markers", if (rna_bam) " as data frames with chrom, start and end columns", ".", call. = FALSE)
+  }
+  markers <- tryCatch(
+    getSexMarkers(species = species, assay = modality, genome_build = build),
+    error = function(e) {
+      if (n_given == 0) stop(e)
+      given <- if (!is.null(female_markers)) "female_markers" else "male_markers"
+      if (n_given == 2) {
+        stop("The marker genes were given by name, so their coordinates are taken from the shipped ",
+             species, " ", build, " genes, but there are none. Give female_markers and male_markers as ",
+             "data frames with chrom, start and end columns instead.", call. = FALSE)
+      }
+      stop("Only ", given, " was given, so the shipped markers are needed for the other class, but seq2sex ",
+           "ships no ", species, " ", modality, " markers", if (!is.null(build)) paste0(" for ", build),
+           ". Give both female_markers and male_markers.", call. = FALSE)
+    })
+  if (n_given > 0) {
+    markers <- .overrideMarkers(markers, modality, female_markers, male_markers, rna_bam = rna_bam,
+                                genome_build = genome_build)
+  }
+  markers
+}
+
 # Replaces the female and/or male rows of a getSexMarkers() tibble with
-# user-supplied markers; a class not supplied keeps its shipped rows.
+# user-supplied markers; a class not supplied keeps its shipped rows. The
+# result has no "species" attribute, so the reference chromosome used with the
+# shipped human and mouse ATAC markers (autosomal_reference_counts, calls from
+# chrX alone) is not added to user-supplied markers.
 .overrideMarkers <- function(markers, modality, female_markers, male_markers,
                              rna_bam = FALSE, genome_build = NULL) {
   build_rows <- function(x, cls) {
@@ -1074,7 +1132,9 @@ predictSex <- function(input,
          paste(overlap, collapse = ", "), call. = FALSE)
   }
   
-  tibble::as_tibble(dplyr::bind_rows(female_rows, male_rows))
+  out <- tibble::as_tibble(dplyr::bind_rows(female_rows, male_rows))
+  attr(out, "species") <- NULL
+  out
 }
 
 # Peak or tile count matrices measure the marker regions on another scale

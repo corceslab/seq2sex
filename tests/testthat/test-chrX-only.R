@@ -81,7 +81,7 @@ test_that("chrX-only calls are refused where they are not supported", {
   expect_error(extractATACMatrix(x$counts, mm, sample_labels = x$donor), "no features on chrY")
 })
 
-test_that("a matrix with chrY is called as before and reports the chr21 counts", {
+test_that("a matrix with chrY is called from both classes and reports the chr21 counts", {
   x <- chrx_matrix(rep(c("F", "M"), each = 4))
   y <- x$counts
   rownames(y)[nrow(y)] <- sprintf("chrY-%d-%d", atac_markers$start[atac_markers$class == "male"][1],

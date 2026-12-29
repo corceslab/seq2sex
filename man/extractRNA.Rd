@@ -99,7 +99,7 @@ message). This is the case for a matrix whose columns are pseudobulks
 built outside seq2sex (e.g. streamed from a file too large to load), given
 with \code{sample_labels = colnames(object)}; it may hold only the marker
 genes plus one row with the rest of each column's counts (e.g.
-\code{"__other__"}), which keeps the CPM exact.
+\code{"other-genes"}), which keeps the CPM exact.
 
 \strong{Single marker class.} If \emph{no} marker of one class is a feature of
 \code{object} (e.g. no Y-linked genes in an all-female dataset), that class's

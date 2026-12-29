@@ -251,13 +251,31 @@ extractATACObject <- function(object,
     stop("Package 'ArchR' is required to read an ArchR project (https://www.archrproject.com).", call. = FALSE)
   }
   get_frags <- getExportedValue(archr, "getFragmentsFromProject")
-  regions <- GenomicRanges::GRanges(markers$chrom, IRanges::IRanges(markers$start + 1, markers$end))
+  # The marker chromosomes in the project's naming ("chrX" or "X")
+  chrom <- .archrChromNames(object, markers$chrom)
+  ok <- !is.na(chrom)
+  if (!any(ok)) {
+    stop("None of the marker chromosomes (", paste(unique(markers$chrom), collapse = ", "),
+         ") were found in the ArchR project. Check that genome_build matches the genome the data were ",
+         "aligned to.", call. = FALSE)
+  }
+  regions <- GenomicRanges::GRanges(chrom[ok], IRanges::IRanges(markers$start[ok] + 1, markers$end[ok]))
   frags <- get_frags(ArchRProj = object, subsetBy = regions, cellNames = keep_cells)
   frags <- frags[vapply(frags, length, integer(1)) > 0]
   if (length(frags) == 0) {
     return(data.frame(cell = character(0), region = integer(0)))
   }
   .hitsFromFragments(unlist(methods::as(frags, "GRangesList"), use.names = FALSE), markers)
+}
+
+# Chromosome names as written in an ArchR project ("chrX" or "X"), NA for
+# chromosomes not in it. The project's chromosomes come from its genome
+# annotation; if they cannot be read, the names are used as given.
+.archrChromNames <- function(object, chrom) {
+  sizes <- tryCatch(getExportedValue("ArchR", "getChromSizes")(object), error = function(e) NULL)
+  project_chroms <- if (methods::is(sizes, "GRanges")) as.character(GenomicRanges::seqnames(sizes)) else NULL
+  if (!length(project_chroms)) return(chrom)
+  .matchChromNames(chrom, unique(project_chroms))
 }
 
 # Fragment GRanges (cell name in the RG column) x marker regions -> one row
@@ -341,6 +359,8 @@ extractATACObject <- function(object,
 # on the chromosome at all is taken to mean the chromosome is missing (NA).
 .archrReferenceCounts <- function(object, ref_chrom, keep_cells) {
   get_frags <- getExportedValue("ArchR", "getFragmentsFromProject")
+  ref_chrom <- .archrChromNames(object, ref_chrom)
+  if (is.na(ref_chrom)) return(stats::setNames(rep(NA_real_, length(keep_cells)), keep_cells))
   read_window <- function(gr) {
     frags <- get_frags(ArchRProj = object, subsetBy = gr, cellNames = keep_cells)
     frags <- frags[vapply(frags, length, integer(1)) > 0]

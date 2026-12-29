@@ -11,7 +11,8 @@ extractATAC(
   barcode_labels = NULL,
   sample_labels = NULL,
   reported_sex = NULL,
-  min_marker_reads_per_sample = 50
+  min_marker_reads_per_sample = 50,
+  use_assay = NULL
 )
 }
 \arguments{
@@ -56,6 +57,10 @@ is one. Ignored, with a warning, for a single-donor file: give it to
 sample is \code{"insufficient_evidence"}. Default 50: with fewer
 fragments, chance alone can make a female look ambiguous or a single
 chrY fragment give a male call.}
+
+\item{use_assay}{for an \code{.h5ad} matrix file only: the layer to read (see
+\code{extractATACMatrix()}). Default \code{NULL} reads \code{X}. Ignored, with a
+warning, for fragment, BAM and CRAM files.}
 }
 \value{
 a tibble with one row per sample and columns \code{sample},
@@ -75,14 +80,15 @@ Counts fragments in the male and female marker regions of an ATAC
 fragment file. A fragment counts for a region when it overlaps it by at
 least one base, and once per region. With a tabix index (\code{.tbi}) only the
 marker regions are read; without one the file is streamed. Chromosome
-names are matched with or without the \code{"chr"} prefix. Needs \code{bedtools} and
-\code{tabix} on \code{PATH} (see \code{checkDependencies()}). For a pooled, multi-donor
+names are matched with or without the \code{"chr"} prefix. Needs \code{bedtools} on
+\code{PATH}, and \code{tabix} too for an indexed file (see \code{checkDependencies()}).
+For a pooled, multi-donor
 file, give \code{cell_metadata} or \code{barcode_labels}/\code{sample_labels} to get
 one pseudobulk row per sample.
 }
 \details{
 An indexed BAM or CRAM file of aligned ATAC reads can be given instead of
-a fragment file; it needs \code{samtools} instead of \code{bedtools} and \code{tabix}.
+a fragment file; it needs only \code{samtools}, not \code{bedtools} or \code{tabix}.
 A properly paired read pair is one fragment, spanning both mates, and
 counts for a region when that span overlaps it (fragments up to 1,000 bp
 are found); a single-end read, or a read whose mate is not properly
@@ -96,4 +102,16 @@ file, an \code{.mtx} file, an \code{.h5ad} file, or a table with one region per 
 can also be given; it is read by \code{extractATACMatrix()}, with
 \code{cell_metadata}, \code{barcode_labels}, \code{sample_labels} and \code{reported_sex}
 used as for a pooled fragment file (matched to the matrix column names).
+}
+\examples{
+# A pooled fragment file split into one pseudobulk per donor (needs
+# bedtools and tabix)
+if (nzchar(Sys.which("bedtools")) && nzchar(Sys.which("tabix"))) {
+  atac_dir <- system.file("extdata", "sample_data", "ATAC", package = "seq2sex")
+  cell_metadata <- read.delim(file.path(atac_dir, "ATAC_cell_metadata.tsv"))
+  markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+  extractATAC(file.path(atac_dir, "ATAC.fragments.tsv.bgz"), markers,
+              cell_metadata = cell_metadata)
+}
+
 }

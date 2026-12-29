@@ -10,7 +10,7 @@ and \code{other-genes}) and 600 cells (12 samples of 50 cells):
 \describe{
 \item{counts}{raw counts (assay \code{"RNA"}, layer \code{"counts"})}
 \item{meta.data}{includes columns \code{sample} (\code{"S1"} to \code{"S12"}, one
-per donor) and \code{reported_sex} (\code{"Male"} or \code{"Female"})}
+per donor) and \code{reported_sex} (\code{"M"} or \code{"F"})}
 }
 }
 \usage{

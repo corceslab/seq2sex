@@ -40,7 +40,7 @@ extractWGS <- function(bam_file,
                        markers,
                        min_marker_reads_per_sample = 500) {
   .checkMinMarkerReads(min_marker_reads_per_sample)
-  checkDependencies("WGS")
+  .requireTools("samtools", "to read a WGS BAM or CRAM file")
   idx <- .samtoolsIdxstats(bam_file)
   .summariseWGS(idx, markers, .sampleNameFromPath(bam_file), bam_file, min_marker_reads_per_sample = min_marker_reads_per_sample)
 }

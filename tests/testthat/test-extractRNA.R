@@ -425,7 +425,7 @@ test_that("shipped rat markers match Ensembl IDs of unnamed chrY genes", {
   m <- getSexMarkers("rat", "RNA")
   ids <- c("ENSRNOG00000057231", "ENSRNOG00000060496", "ENSRNOG00000060617", "ENSRNOG00000060048")
   rows <- seq2sex:::.resolveMarkerRows(m$gene, m$aliases, ids)
-  # Ddx3y (57231) and Uty (60617) were dropped in 0.2.2: their IDs no longer match a marker
+  # Ddx3y (57231) and Uty (60617) are not rat markers: their IDs match nothing
   expect_setequal(names(rows), c("Kdm5d", "Eif2s3y"))
   expect_false(any(c("Ddx3y", "Uty") %in% m$gene))
 })
@@ -437,7 +437,7 @@ test_that("naming a shipped marker in male_markers keeps its alias", {
   expect_true(is.na(o$aliases[o$gene == "geneNew"]))
 })
 
-test_that("every shipped RNA marker file has an aliases column with Ensembl IDs (0.2.2)", {
+test_that("every shipped RNA marker file has an aliases column with Ensembl IDs", {
   for (sp in c("human", "mouse", "rat", "chimp", "macaque", "marmoset")) {
     m <- getSexMarkers(sp, "RNA")
     expect_true("aliases" %in% names(m), info = sp)

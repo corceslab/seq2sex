@@ -5,7 +5,7 @@
 # ATAC signal summary ---------------------------
 #
 # Every ATAC route builds a marker region x sample count matrix (rows in
-# the order of markers) and summarises it here. A region is detected when its
+# the order of markers) and summarizes it here. A region is detected when its
 # count is above zero.
 
 .summariseATACCounts <- function(pb,
@@ -80,7 +80,7 @@
                           markers,
                           sample_name,
                           bam_file = sample_name,
-                          min_marker_reads_per_sample = 500) {
+                          min_marker_reads_per_sample = .DEFAULT_MIN_MARKER_READS_PER_SAMPLE[["WGS"]]) {
   # "chrX" in the markers also matches "X" in the file, and the other way round
   markers <- as.data.frame(markers)
   markers$chrom <- .matchChromNames(markers$chrom, idx$chrom)
@@ -119,7 +119,7 @@
                           library_size, 
                           markers, 
                           n_cells_vec,
-                          min_marker_reads_per_sample = 20,
+                          min_marker_reads_per_sample = .DEFAULT_MIN_MARKER_READS_PER_SAMPLE[["RNA"]],
                           case_matches = character(0)) {
   hint <- .caseHint(case_matches)
   cpm_mat <- sweep(pb_counts, 2, library_size, "/") * 1e6
@@ -513,14 +513,14 @@
 
 # Retrieve matrix from object ---------------------------
 #
-# extractRNA()'s work: pseudobulk any RNA input, then summarise it
+# extractRNA()'s work: pseudobulk any RNA input, then summarize it
 
 .getMatrix <- function(object, 
                        markers, 
                        sample_labels = NULL, 
                        use_assay = NULL,
                        use_layer = NULL, 
-                       min_marker_reads_per_sample = 20) {
+                       min_marker_reads_per_sample = .DEFAULT_MIN_MARKER_READS_PER_SAMPLE[["RNA"]]) {
   pb <- .rnaPseudobulk(object, markers, sample_labels, use_assay, use_layer)
   .summariseRNA(pb$counts, pb$library_size, pb$markers, n_cells_vec = pb$n_cells,
                 min_marker_reads_per_sample = min_marker_reads_per_sample,

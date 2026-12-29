@@ -77,7 +77,7 @@
 # Takes the first value in each sample, in the order of sample_order.
 # For reported sex: a sample whose cells are reported as more than one
 # sex (M, F or mixed, see .standardizeReportedSex()) is "mixed", with one
-# warning. Values that are not a recognised sex are never compared.
+# warning. Values that are not a recognized sex are never compared.
 
 .collapsePerCellToSample <- function(per_cell_values, per_cell_reps, sample_order) {
   reps <- factor(per_cell_reps)
@@ -98,7 +98,7 @@
 # Read by first letter, ignoring case. Anything else ("unknown", blank, NA)
 # becomes NA, so it counts as missing rather than as a different sex.
 #
-# "mixed" (0.3.0): a sample known to hold cells of both sexes, e.g. a pool
+# "mixed": a sample known to hold cells of both sexes, e.g. a pool
 # of male and female donors (also "mix", "both", "ambiguous", "pooled mixed",
 # "mixed sex", "M/F", "M+F", "male and female", ...). The pattern is applied
 # after the first-letter rule and overrides it, so "mixed" is not read as "M".
@@ -131,12 +131,23 @@
 # Evidence for a call: reads in the sex markers ---------------------------
 #
 # A sample is called only with at least this many reads (fragments for
-# ATAC) in the sex markers, male and female together. Defaults from the test
-# set: the fewest reads at which calls from downsampled samples stop
+# ATAC) in the sex markers, male and female together. Defaults chosen by
+# downsampling samples of known sex: the fewest reads at which calls stop
 # becoming ambiguous by chance (ATAC needs more than RNA because its
 # pseudocount is one fragment; WGS more because ~3% of a female's chrX+chrY
-# reads map to chrY).
+# reads map to chrY). The extractor functions show these values as literal
+# defaults in their signatures, so that the help pages stay readable; a test
+# checks that the two agree.
 .DEFAULT_MIN_MARKER_READS_PER_SAMPLE <- c(RNA = 20, ATAC = 50, WGS = 500)
+
+# Default ratio thresholds for the built-in markers on raw counts: a sample
+# is "M" if ratio > male, "F" if ratio <= female (see predictSex()). Used by
+# predictSex(), classifySex() and the plotting functions.
+.DEFAULT_THRESHOLDS <- list(
+  RNA  = c(male = 2,   female = 0.1),
+  ATAC = c(male = 0.5, female = 0.1),
+  WGS  = c(male = 0.5, female = 0.2)
+)
 
 # Mapping quality below which a read is not counted (BAM files)
 .MIN_BAM_MAPPING_QUALITY <- 10

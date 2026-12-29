@@ -1,4 +1,4 @@
-test_that("reported sex 'mixed' is recognised, not read as 'M' (0.3.0)", {
+test_that("reported sex 'mixed' is recognized, not read as 'M'", {
   std <- seq2sex:::.standardizeReportedSex(c("mixed", "Mixed", "both", "M/F", "male and female", "pooled mixed",
                                              "male", "M", "Female", "f", "unknown", NA, "", "Mouse"))
   expect_equal(std, c(rep("mixed", 6), "M", "M", "F", "F", NA, NA, NA, "M"))

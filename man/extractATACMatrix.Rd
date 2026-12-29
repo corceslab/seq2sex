@@ -75,9 +75,11 @@ barcodes, or a vector with one barcode per row of \code{cell_metadata},
 matched to the matrix column names. Default: the \code{"barcode"} column, or
 the row names of \code{cell_metadata} if there is no such column.}
 
-\item{use_assay}{for a Seurat object or \code{SummarizedExperiment}: the assay
-to read (default: the active assay, or \code{"counts"}, or the first one). For
-an \code{.h5ad} file: a layer name (default: \code{X}).}
+\item{use_assay}{for a Seurat object: the assay to read (default: the
+active assay if it is a Signac \code{ChromatinAssay}, otherwise the first
+\code{ChromatinAssay}, or the active assay if there is none). For a
+\code{SummarizedExperiment}: the assay to read (default: \code{"counts"}, or the
+first one). For an \code{.h5ad} file: a layer name (default: \code{X}).}
 
 \item{min_marker_reads_per_sample}{as in \code{extractATAC()}: counts in the marker
 regions needed for a call (default 50). Not used for a call from chrX
@@ -129,7 +131,8 @@ such counts) as having too little evidence, while the reference count
 measures the depth of every sample alike. \code{predictSex()} then uses its
 own cutoffs (see \code{male_threshold} there). This is not done for tile
 matrices, where the female regions do not separate the sexes well, for
-other species, or with your own markers.
+other species, or with your own markers (\code{female_markers} or
+\code{male_markers} in \code{predictSex()}).
 
 \strong{Checks.} It stops when the features are not genomic regions (e.g. a
 gene activity matrix; in a multiome file only the peaks are counted), when the matrix has no features on the chromosome

@@ -46,8 +46,7 @@ seq2sexTheme(
 a \code{ggplot2} theme.
 }
 \description{
-The ggplot2 theme used by the seq2sex plotting functions, adapted from
-\code{permuteDEtheme()} in the permuteDE package.
+The ggplot2 theme used by the seq2sex plotting functions.
 }
 \examples{
 if (requireNamespace("ggplot2", quietly = TRUE)) {

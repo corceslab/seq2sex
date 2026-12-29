@@ -78,7 +78,7 @@
 #' built outside seq2sex (e.g. streamed from a file too large to load), given
 #' with `sample_labels = colnames(object)`; it may hold only the marker
 #' genes plus one row with the rest of each column's counts (e.g.
-#' `"__other__"`), which keeps the CPM exact.
+#' `"other-genes"`), which keeps the CPM exact.
 #'
 #' **Single marker class.** If *no* marker of one class is a feature of
 #' `object` (e.g. no Y-linked genes in an all-female dataset), that class's
