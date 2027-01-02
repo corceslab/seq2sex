@@ -3,7 +3,7 @@
 # BPCells.
 
 atac_dir <- system.file("extdata", "sample_data", "ATAC", package = "seq2sex")
-atac_markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+atac_markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 
 # Cells x features counts of the sample fragments in a set of features
 # (the marker regions, plus filler features elsewhere so most rows are not

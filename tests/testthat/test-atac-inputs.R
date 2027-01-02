@@ -2,7 +2,7 @@
 # cell metadata for matrix files, sample names, Seurat v5 layers, BAM
 # fragments.
 
-atac_markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+atac_markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 
 tool_works <- function(tool) {
   isTRUE(tryCatch(suppressWarnings(system2(tool, "--version", stdout = FALSE, stderr = FALSE)) == 0,

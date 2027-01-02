@@ -67,7 +67,8 @@ the shipped genes for \code{genome_build}. Give other genes as a data frame
 with \code{chrom}, \code{start} and \code{end} (BED coordinates) and optionally
 \code{gene}.
 \item \code{"WGS"}: chromosome names, such as \code{"chrX"}.
-\item \code{"ATAC"}: a data frame with \code{chrom}, \code{start} and \code{end}.
+\item \code{"ATAC"}: a data frame with \code{chrom}, \code{start}, \code{end} and
+optionally \code{name} (a label for \code{\link[=plotMarkers]{plotMarkers()}}).
 }
 With both given, any species and build works (except RNA BAM with genes
 by name). With one given, the other class uses the shipped markers. A
@@ -100,7 +101,9 @@ MarchR, ATAC \code{cell_metadata}, Signac, ArchR or MarchR.
 \item One value per cell, reduced to one per sample with
 \code{sample_labels}: RNA objects, ATAC with \code{cell_metadata} or
 \code{barcode_labels}, Signac, ArchR or BPCells fragments.
-}}
+}
+For an RNA object, an unnamed vector is read as one value per cell; give
+one value per sample as a vector named by sample.}
 
 \item{sample_labels}{how samples are named or grouped:
 \itemize{
@@ -123,7 +126,8 @@ dataset (MarchR), or all cells together (BPCells).
 \item{donor_labels}{optional donor of each sample (each sample from one
 donor). Adds a \code{donor} column and a \code{donors} table, and warns when one
 donor's samples are called both \code{"M"} and \code{"F"}. Give a vector named by
-sample; a column name or per-cell vector for a signal table,
+sample, or one value per sample in the order the samples first appear; a
+column name or per-cell vector for a signal table,
 \code{cell_metadata}, or a Seurat or SingleCellExperiment \code{input} (with
 \code{sample_labels} given the same way); or one donor per file in ATAC/WGS
 batch mode. Default \code{NULL}.}
@@ -165,8 +169,8 @@ Ignored with a warning for ATAC, WGS and BAM input.}
 Warnings are always shown. Default \code{TRUE}.}
 }
 \value{
-a list with \code{results}, \code{parameters}, \code{time} and, with
-\code{donor_labels}, \code{donors}:
+a list with \code{results}, \code{parameters}, \code{time}, \code{marker_counts}
+and, with \code{donor_labels}, \code{donors}:
 \describe{
 \item{results}{a tibble with one row per sample: the extractor's
 columns (see \code{extractATAC()}, \code{extractRNA()}, \code{extractWGS()}), plus
@@ -204,6 +208,15 @@ calls agree, \code{NA} otherwise).}
 \item{time}{a one-row data frame of seconds (\code{difftime}): \code{total},
 \code{step1_setup}, \code{step2_extraction} (0 for a signal table) and
 \code{step3_classification}.}
+\item{marker_counts}{the counts behind the signal: one row per sample
+and marker, with \code{sample}, \code{feature} (the gene, region or
+chromosome), \code{class} and \code{count} (reads; fragments for ATAC files;
+summed counts of the overlapping peaks or tiles for an ATAC matrix),
+and what the count is compared with: \code{library_size} (RNA),
+\code{autosomal_reference_counts} (ATAC with the built-in human or mouse
+markers; \code{NA} if the file lacks that chromosome) or \code{length} (WGS, the
+chromosome length in bases). In batch mode, \code{file} names the input
+file. Drawn by \code{\link[=plotMarkers]{plotMarkers()}}. Not returned for a signal table.}
 }
 }
 \description{
@@ -261,7 +274,9 @@ data (see \code{extractRNA()}). Default cutoffs: without female markers,
 markers, \code{"F"} if \code{female_signal} >= 20 CPM and \code{"M"} if < 2 CPM. A call
 based on missing signal (\code{"F"} without female markers, \code{"M"} without
 male markers) needs the measured markers to expect at least 10 reads at
-the cutoff, or the sample is \code{"insufficient_evidence"}. Samples with and
+the cutoff, or the sample is \code{"insufficient_evidence"}. On normalized
+input (\code{counts_type = "normalized"}) the depth of such a call cannot be
+checked, so it is always \code{"insufficient_evidence"}. Samples with and
 without a marker class must be run in separate calls.
 \item ATAC, \code{"female_only"}: a human or mouse peak matrix without chrY
 (see \code{extractATACMatrix()}). \code{female_signal} is about 20-30x higher in
@@ -278,9 +293,10 @@ stay consistent.
 
 \code{reported_sex} never sets the thresholds. It is compared with the calls,
 with a warning when fewer than 75\% of samples with a reported sex fall in
-the matching group. Values are read by first letter, ignoring case, so
-\code{"M"}, \code{"male"}, \code{"F"} and \code{"female"} all work. Other values, such as
-\code{"unknown"}, count as missing.
+the matching group. Whole values are read, ignoring case: \code{"M"}, \code{"male"},
+\code{"males"}, \code{"man"}, \code{"men"}, \code{"boy"} give male; \code{"F"}, \code{"female"},
+\code{"females"}, \code{"woman"}, \code{"women"}, \code{"girl"} give female. Other values, such
+as \code{"unknown"} or \code{"missing"}, count as missing.
 
 A mixed value marks a sample known to hold cells of both sexes, such as a
 pool of donors. Accepted, ignoring case: \code{"mixed"}, \code{"mix"}, \code{"both"},
@@ -288,8 +304,12 @@ pool of donors. Accepted, ignoring case: \code{"mixed"}, \code{"mix"}, \code{"bo
 joined by \code{/}, \code{+}, \code{&} or \code{and} (with or without spaces), such as
 \code{"M/F"}, \code{"F+M"}, \code{"male & female"} or \code{"males and females"}. Mixed
 samples are left out when setting thresholds. Their expected call is
-\code{"ambiguous"}, so an \code{"M"} or \code{"F"} call is a mismatch. A sample whose
-cells have different reported sexes becomes mixed, with a warning.
+\code{"ambiguous"}, so an \code{"M"} or \code{"F"} call is a mismatch.
+
+Given per cell, a sample takes the reported sex of its cells. A sample
+whose cells have different reported sexes becomes mixed; one whose cells
+give a sex for some cells and none for others takes that sex. Both give a
+warning.
 }
 
 \section{Signal-table input}{

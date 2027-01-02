@@ -48,8 +48,9 @@ test_that("batch mode stops before reading when files would share a sample name"
                           verbose = FALSE), "same sample name")
 })
 
-test_that("batch error rows are named like the samples of files that were read", {
-  r <- predictSex(c("/no/S1/outs/S1.tsv.gz", "/no/S2.bam"), modality = "WGS", verbose = FALSE)
+test_that("batch error rows are named like the samples of files that were read, with a warning", {
+  expect_warning(r <- predictSex(c("/no/S1/outs/S1.tsv.gz", "/no/S2.bam"), modality = "WGS", verbose = FALSE),
+                 "All 2 files failed")
   expect_equal(r$results$sample, c(seq2sex:::.sampleNameFromPath("/no/S1/outs/S1.tsv.gz"), "S2"))
   expect_true(all(!is.na(r$results$error)))
   expect_equal(names(r$results)[ncol(r$results)], "error")
@@ -295,7 +296,7 @@ test_that("min_marker_reads_per_sample must be a single number, 0 or more", {
 })
 
 test_that("RNA samples need min_marker_reads_per_sample counts on the marker genes, whatever their cell count", {
-  hs <- getSexMarkers(species = "human", assay = "RNA")
+  hs <- getSexMarkers(species = "human", modality = "RNA")
   genes <- c("XIST", "RPS4Y1", "DDX3Y", "OTHER")
   # three samples of 2 cells: 40, 10 and 0 marker counts
   m <- matrix(c(20, 0, 0, 500,  20, 0, 0, 500,
@@ -327,7 +328,7 @@ test_that("the single-marker-class depth check needs 10 expected reads", {
 test_that("a WGS sample needs min_marker_reads_per_sample reads on chrX and chrY", {
   idx <- data.frame(chrom = c("chrX", "chrY"), length = c(156040895, 57227415), n_mapped = c(300, 20),
                     n_unmapped = 0)
-  wgs <- getSexMarkers(species = "human", assay = "WGS")
+  wgs <- getSexMarkers(species = "human", modality = "WGS")
   out <- seq2sex:::.summariseWGS(idx, wgs, "s1")
   expect_equal(out$marker_reads, 320)
   expect_false(out$evidence_ok)

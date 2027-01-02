@@ -36,6 +36,13 @@ classifySex <- function(male_signal,
   if (length(female_signal) != n) {
     stop("male_signal and female_signal must be the same length", call. = FALSE)
   }
+  one_number <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x)
+  if (!one_number(male_threshold) || !one_number(female_threshold) || female_threshold < 0) {
+    stop("male_threshold and female_threshold must each be a single number of at least 0.", call. = FALSE)
+  }
+  if (!one_number(pseudocount) || pseudocount < 0) {
+    stop("pseudocount must be a single number of at least 0.", call. = FALSE)
+  }
   if (female_threshold >= male_threshold) {
     stop("female_threshold must be strictly less than male_threshold", call. = FALSE)
   }

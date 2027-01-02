@@ -2,11 +2,11 @@
 % Please edit documentation in R/getSexMarkers.R
 \name{getSexMarkers}
 \alias{getSexMarkers}
-\title{Get the shipped sex markers for a species, assay and genome build}
+\title{Get the shipped sex markers for a species, modality and genome build}
 \usage{
 getSexMarkers(
   species = c("human", "mouse", "chimp", "macaque", "marmoset", "rat"),
-  assay = c("RNA", "ATAC", "WGS"),
+  modality = c("RNA", "ATAC", "WGS"),
   genome_build = NULL
 )
 }
@@ -19,7 +19,7 @@ unlisted species, pick the closest one). Gene symbols match exactly
 (\code{"Xist"} is not \code{"XIST"}). A marker found only in another letter case
 usually means the wrong species, and the message says so.}
 
-\item{assay}{one of \code{"RNA"}, \code{"ATAC"}, \code{"WGS"}.}
+\item{modality}{one of \code{"RNA"}, \code{"ATAC"}, \code{"WGS"}.}
 
 \item{genome_build}{needed for \code{"ATAC"} (\code{"hg38"}, \code{"hg19"}, \code{"mm10"},
 \code{"mm39"}) and for RNA BAM files (builds listed in \code{getSexMarkers()}),
@@ -27,7 +27,7 @@ unless both \code{female_markers} and \code{male_markers} are given (as data
 frames for RNA BAM files). Not used for other RNA input or \code{"WGS"}.}
 }
 \value{
-a tibble of markers. The columns depend on \code{assay}:
+a tibble of markers. The columns depend on \code{modality}:
 \itemize{
 \item \code{RNA} without \code{genome_build}: \code{gene}, \code{class} (\code{"female"} or \code{"male"})
 and \code{aliases}, other names of the gene separated by \code{";"} (Ensembl IDs,
@@ -39,20 +39,23 @@ reported under the marker name.
 \code{class} and \code{gene}, one row per gene locus. Builds: human hg38, hg19;
 mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4;
 rat rn7, rn6.
-\item \code{ATAC}: \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"}).
+\item \code{ATAC}: \code{chrom}, \code{start}, \code{end}, \code{class} (\code{"female"} or \code{"male"})
+and \code{name}, a short label for the region (the promoter's gene, such as
+\code{"DDX3Y"}, or \code{"FIRRE_3"}), used by \code{\link[=plotMarkers]{plotMarkers()}}. Your own regions without a name are labeled
+by their coordinates (\code{chrX:73850473-73852983}).
 \item \code{WGS}: \code{chrom}, \code{class} (\code{"female"} or \code{"male"}).
 }
 }
 \description{
-Reads the marker file for \code{species} and \code{assay} from
+Reads the marker file for \code{species} and \code{modality} from
 \code{system.file("extdata", "markers", package = "seq2sex")}. Stops, listing
 the available files, if there is none for the combination. For other
 genes, regions, species or builds, give both \code{female_markers} and
 \code{male_markers} to \code{\link[=predictSex]{predictSex()}}.
 }
 \examples{
-getSexMarkers(species = "human", assay = "RNA")
-getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm39")
-getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
+getSexMarkers(species = "human", modality = "RNA")
+getSexMarkers(species = "mouse", modality = "ATAC", genome_build = "mm39")
+getSexMarkers(species = "human", modality = "RNA", genome_build = "hg38")
 
 }

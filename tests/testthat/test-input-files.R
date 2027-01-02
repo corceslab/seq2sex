@@ -6,7 +6,7 @@ tmp_dir <- function() {
   dir.create(d)
   d
 }
-hs <- getSexMarkers(species = "human", assay = "RNA")
+hs <- getSexMarkers(species = "human", modality = "RNA")
 ens <- c(XIST = "ENSG00000229807", DDX3Y = "ENSG00000067048", KDM5D = "ENSG00000012817",
          RPS4Y1 = "ENSG00000129824", OTHER = "ENSG00000000001")
 female <- c(XIST = 500, DDX3Y = 0, KDM5D = 0, RPS4Y1 = 0, OTHER = 1e6)
@@ -160,20 +160,20 @@ test_that("SummarizedExperiment and DESeqDataSet objects work, one sample per co
     assays = list(counts = counts),
     colData = S4Vectors::DataFrame(sex = c("female", "male", "male"), row.names = colnames(counts)))
   res <- run(se, reported_sex = "sex")
-  expect_equal(res$results$sample, c("f1", "f2", "m1"))
-  expect_equal(calls(res), c("F", "F", "M"))
-  expect_equal(res$results$sex_mismatch, c(FALSE, TRUE, FALSE))
+  expect_equal(res$results$sample, c("f1", "m1", "f2"))
+  expect_equal(calls(res), c("F", "M", "F"))
+  expect_equal(res$results$sex_mismatch, c(FALSE, FALSE, TRUE))
 
   skip_if_not_installed("DESeq2")
   dds <- suppressMessages(suppressWarnings(DESeq2::DESeqDataSetFromMatrix(
     round(counts), colData = data.frame(sex = c("F", "M", "F"), row.names = colnames(counts)), design = ~ 1)))
-  expect_equal(calls(run(dds)), c("F", "F", "M"))
+  expect_equal(calls(run(dds)), c("F", "M", "F"))
 })
 
 test_that("ATAC BAM files count each read pair once", {
   skip_if(Sys.which("samtools") == "", "samtools not found")
   d <- tmp_dir()
-  atac <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+  atac <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
   make_atac_bam <- function(name, n_female, n_male) {
     rd <- character(0)
     k <- 0

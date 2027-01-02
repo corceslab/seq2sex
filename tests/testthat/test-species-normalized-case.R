@@ -7,8 +7,8 @@ test_that("macaque markers have no ZFY", {
 })
 
 test_that("mouse ATAC markers ship for mm39 and mm10, with the same regions apart from the chrX shifts", {
-  mm39 <- getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm39")
-  mm10 <- getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm10")
+  mm39 <- getSexMarkers(species = "mouse", modality = "ATAC", genome_build = "mm39")
+  mm10 <- getSexMarkers(species = "mouse", modality = "ATAC", genome_build = "mm10")
   expect_equal(nrow(mm39), 7)  # Xist + 2 Firre regions, 4 Y-gene promoters
   expect_equal(mm39$class, c(rep("female", 3), rep("male", 4)))
   expect_equal(mm39$chrom, c(rep("chrX", 3), rep("chrY", 4)))
@@ -20,7 +20,7 @@ test_that("mouse ATAC markers ship for mm39 and mm10, with the same regions apar
 })
 
 test_that("ATAC markers for a species/build that has none still fail clearly", {
-  expect_error(getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm9"), "No marker reference")
+  expect_error(getSexMarkers(species = "mouse", modality = "ATAC", genome_build = "mm9"), "No marker reference")
 })
 
 # counts_type ---------------------------

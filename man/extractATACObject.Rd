@@ -18,7 +18,7 @@ extractATACObject(
 fragment files, an \code{ArchRProject}, a \code{MarchRProject}, or a BPCells
 \code{IterableFragments} object.}
 
-\item{markers}{markers from \code{getSexMarkers(assay = "ATAC", ...)}.}
+\item{markers}{markers from \code{getSexMarkers(modality = "ATAC", ...)}.}
 
 \item{sample_labels}{which sample each cell belongs to: a cell metadata
 column name (required form for MarchR), or a vector with one value per
@@ -36,6 +36,8 @@ default assay if it is one, else the first). MarchR: the fragments name
 }
 \value{
 a tibble with the columns of \code{\link[=extractATAC]{extractATAC()}}.
+The counts behind the signal, one row per sample and marker, are
+attached as the attribute \code{marker_counts} (see \code{\link[=predictSex]{predictSex()}}).
 }
 \description{
 Counts fragments in the marker regions for the cells of an object, with
@@ -51,7 +53,7 @@ need BPCells (and MarchR).
 }
 \examples{
 \dontrun{
-markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 extractATACObject(signac_object, markers, sample_labels = "donor")
 extractATACObject(archr_project, markers)
 extractATACObject(marchr_project, markers, sample_labels = "donor")

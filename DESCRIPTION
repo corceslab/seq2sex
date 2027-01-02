@@ -1,6 +1,6 @@
 Package: seq2sex
 Title: Predict sex from sequencing data
-Version: 1.0.0
+Version: 1.1.0
 Authors@R: 
   c(person("Cathrine", "Sant", , "cathrine.sant@gladstone.ucsf.edu", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-5821-9828")))

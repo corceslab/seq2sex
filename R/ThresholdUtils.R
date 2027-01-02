@@ -165,6 +165,8 @@
     distance <- g$centre_high - g$centre_low
     if (min(g$n_low, g$n_high) < .AUTO_MIN_SAMPLES_PER_GROUP) {
       why <- sprintf("the samples do not split into two groups of at least %d", .AUTO_MIN_SAMPLES_PER_GROUP)
+    } else if (defaults_apply && is.na(usual_distance)) {
+      why <- "no usual separation of the sexes is known for this kind of input"
     } else if (defaults_apply) {
       need <- .AUTO_MIN_SEPARATION * usual_distance
       default_mid <- mean(log10(defaults))
@@ -235,7 +237,7 @@
 # for a call that rests on a single marker class is applied.
 .applyAutoThresholds <- function(results, auto_threshold, pseudocount, default_male, default_female,
                                  modality = "RNA", species = NULL, defaults_apply = TRUE, no_defaults_why = NULL,
-                                 male_threshold = NULL, female_threshold = NULL) {
+                                 male_threshold = NULL, female_threshold = NULL, normalized = FALSE) {
   # Rows that failed extraction (batch mode's error column) are left out of
   # calibration and keep their NA ratio and call
   failed <- if ("error" %in% names(results)) !is.na(results$error) else rep(FALSE, nrow(results))
@@ -293,7 +295,9 @@
                    .describeThresholds(markers_used, male_threshold, female_threshold, pseudocount), ".")
     # A call that rests on the absence of one class's signal still needs depth
     if (class_absent && !chrX_only) {
-      results$predicted_sex <- .singleMarkerClassDepthGate(results, results$predicted_sex, absent)
+      gated <- .singleMarkerClassDepthGate(results, results$predicted_sex, absent, normalized = normalized)
+      note <- paste0(note, .normalizedAbsenceNote(gated))
+      results$predicted_sex <- as.vector(gated)
     }
     if (class_absent && "reported_sex" %in% names(results)) {
       results$sex_mismatch[!failed] <- .isSexMismatch(results$predicted_sex[!failed],
@@ -343,7 +347,9 @@
     new_ratio[!failed] <- cls$ratio
     new_predicted[!failed] <- cls$predicted_sex
     if (class_absent && !chrX_only && !uncalibrated) {
-      new_predicted <- .singleMarkerClassDepthGate(results, new_predicted, absent)
+      gated <- .singleMarkerClassDepthGate(results, new_predicted, absent, normalized = normalized)
+      calibrated$note <- paste0(calibrated$note, .normalizedAbsenceNote(gated))
+      new_predicted <- as.vector(gated)
     }
     if (markers_used == "both" && modality == "RNA" && defaults_apply && !uncalibrated) {
       zf <- .noFemaleSignalMaleGate(results[!failed, , drop = FALSE], new_predicted[!failed])
@@ -416,19 +422,37 @@
 # 20 CPM female per gene), the measured marker genes together must expect
 # >= 10 reads. Shallower samples become insufficient_evidence. Skipped
 # when library_size or the measured-gene count is missing (e.g. a signal
-# table without them).
+# table without them). On normalized input library_size is not a read depth
+# (each cell sums to a fixed total), so the depth of such a call cannot be
+# checked and every such call becomes insufficient_evidence.
 .SINGLE_MARKER_CLASS_MIN_EXPECTED_READS <- 10
 
-.singleMarkerClassDepthGate <- function(results, predicted, absent, min_expected_reads = .SINGLE_MARKER_CLASS_MIN_EXPECTED_READS) {
+.singleMarkerClassDepthGate <- function(results, predicted, absent, min_expected_reads = .SINGLE_MARKER_CLASS_MIN_EXPECTED_READS,
+                                        normalized = FALSE) {
+  absence_call <- if (absent == "female") "F" else "M"
+  if (normalized) {
+    hit <- !is.na(predicted) & predicted == absence_call
+    predicted[hit] <- "insufficient_evidence"
+    attr(predicted, "n_normalized_absence") <- sum(hit)
+    return(predicted)
+  }
   present <- setdiff(c("male", "female"), absent)
   n_col <- paste0("n_", present, "_genes_measured")
   if (!all(c("library_size", n_col) %in% names(results))) return(predicted)
-  absence_call <- if (absent == "female") "F" else "M"
   expected <- results$library_size / 1e6 * .SINGLE_MARKER_CLASS_CUTOFFS_CPM[[present]][["present"]] * results[[n_col]]
   shallow <- !is.na(predicted) & predicted == absence_call & !is.na(expected) &
     expected < min_expected_reads
   predicted[shallow] <- "insufficient_evidence"
   predicted
+}
+
+# Note for the threshold_note when calls were set to insufficient_evidence by
+# the gate above on normalized input ("" otherwise)
+.normalizedAbsenceNote <- function(predicted) {
+  n <- attr(predicted, "n_normalized_absence")
+  if (is.null(n) || n == 0) return("")
+  sprintf(paste0(" %d call(s) that rest on the absent marker class were set to insufficient_evidence: on ",
+                 "normalized input their depth cannot be checked."), n)
 }
 
 # No female signal although the female markers are measured ---------------------------

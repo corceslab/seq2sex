@@ -1,7 +1,7 @@
 # Dense tables (one feature per row, one column per cell) give the same
 # signal as the same counts given as a matrix in memory.
 
-dense_markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+dense_markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 
 # Features x cells counts: marker regions, chr21 peaks, other peaks.
 dense_counts <- function(n_cells, chrY = TRUE, seed = 1) {
@@ -38,7 +38,7 @@ test_that("wide and narrow dense tables match the in-memory matrix", {
       a <- extractATACMatrix(write_dense(m), dense_markers)
       b <- extractATACMatrix(Matrix::Matrix(m, sparse = TRUE), dense_markers, sample_labels = rep("s", n_cells))
       a$sample <- b$sample
-      expect_equal(a, b)
+      expect_equal(a, b, ignore_attr = "marker_counts")
     }
   }
 })
@@ -47,8 +47,8 @@ test_that("CSV, quotes, Windows line ends and a missing final line end are read 
   m <- dense_counts(2500, chrY = FALSE, seed = 2)
   signal <- function(f) extractATACMatrix(f, dense_markers)[, -1]
   ref <- signal(write_dense(m))
-  expect_equal(signal(write_dense(m, ".csv.gz", eol = "\r\n", quote = TRUE)), ref)
-  expect_equal(signal(write_dense(m, ".tsv", final_eol = FALSE)), ref)
+  expect_equal(signal(write_dense(m, ".csv.gz", eol = "\r\n", quote = TRUE)), ref, ignore_attr = "marker_counts")
+  expect_equal(signal(write_dense(m, ".tsv", final_eol = FALSE)), ref, ignore_attr = "marker_counts")
 })
 
 test_that("lines split across read blocks are put back together", {

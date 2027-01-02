@@ -2,6 +2,78 @@
 # Helper functions
 # ---------------------------------------------------------------------------
 
+# Marker counts per feature and sample ---------------------------
+#
+# Every extractor attaches the counts behind male_signal and female_signal to
+# its result as the attribute "marker_counts": one row per sample and marker
+# feature (gene, region or chromosome) with columns sample, feature, class and
+# count (WGS also length, the chromosome length). predictSex() adds the depth
+# the counts are compared with and returns the table as `marker_counts`.
+
+.markerCountsTable <- function(mat, feature, class, samples, ...) {
+  mat <- as.matrix(mat)
+  n_f <- nrow(mat)
+  n_s <- length(samples)
+  out <- tibble::tibble(sample = rep(as.character(samples), each = n_f),
+                        feature = rep(as.character(feature), times = n_s),
+                        class = rep(as.character(class), times = n_s),
+                        count = as.numeric(mat))
+  extra <- list(...)
+  for (nm in names(extra)) out[[nm]] <- rep(extra[[nm]], times = n_s)
+  out
+}
+
+# Labels of ATAC marker regions: the name column of the shipped markers, else
+# the 1-based coordinates (chrX:73850473-73852983). A name given to more than
+# one region gets its coordinates added, so each region keeps its own label.
+.atacFeatureNames <- function(markers) {
+  coords <- sprintf("%s:%.0f-%.0f", markers$chrom, as.numeric(markers$start) + 1, as.numeric(markers$end))
+  if (!"name" %in% names(markers)) return(coords)
+  nm <- trimws(as.character(markers$name))
+  blank <- is.na(nm) | !nzchar(nm) | nm == "."
+  out <- ifelse(blank, coords, nm)
+  rep_name <- !blank & (duplicated(nm) | duplicated(nm, fromLast = TRUE))
+  out[rep_name] <- paste0(nm[rep_name], " (", coords[rep_name], ")")
+  out
+}
+
+# reported_sex of a file that is one sample: one value (checked before the
+# file is read), added as a column
+.checkOneReportedSex <- function(reported_sex) {
+  if (!is.null(reported_sex) && length(reported_sex) != 1) {
+    stop("reported_sex must be one value for a file that is one sample (", length(reported_sex), " given).",
+         call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+.withOneReportedSex <- function(result, reported_sex) {
+  if (is.null(reported_sex)) return(result)
+  .checkOneReportedSex(reported_sex)
+  .keepMarkerCounts(dplyr::mutate(result, reported_sex = as.character(reported_sex)), result)
+}
+
+.setMarkerCounts <- function(result, marker_counts) {
+  attr(result, "marker_counts") <- marker_counts
+  result
+}
+
+# Copies the marker counts of one result onto another (after steps that may
+# drop attributes, such as tibble::add_column())
+.keepMarkerCounts <- function(new, old) .setMarkerCounts(new, attr(old, "marker_counts"))
+
+# The marker counts with the depth of each sample from the signal table:
+# library_size (RNA) or autosomal_reference_counts (ATAC, when measured)
+.markerCountsWithDepth <- function(marker_counts, signal) {
+  if (is.null(marker_counts) || nrow(marker_counts) == 0) return(marker_counts)
+  for (col in c("library_size", "autosomal_reference_counts")) {
+    if (col %in% names(signal) && !col %in% names(marker_counts)) {
+      marker_counts[[col]] <- signal[[col]][match(marker_counts$sample, signal$sample)]
+    }
+  }
+  marker_counts
+}
+
 # ATAC signal summary ---------------------------
 #
 # Every ATAC route builds a marker region x sample count matrix (rows in
@@ -24,7 +96,7 @@
   n_male_regions_detected <- as.integer(colSums(pb[male, , drop = FALSE] > 0))
   n_total_regions_detected <- n_female_regions_detected + n_male_regions_detected
 
-  tibble::tibble(
+  result <- tibble::tibble(
     sample = as.character(sample_names),
     male_signal = unname(male_signal),
     female_signal = unname(female_signal),
@@ -34,13 +106,9 @@
     n_total_regions_detected = n_total_regions_detected,
     evidence_ok = unname(marker_reads >= min_marker_reads_per_sample & marker_reads > 0)
   )
-}
-
-# One sample from a per-region table (chrom, start, end, class, n_frags)
-.summariseATAC <- function(counts,
-                           sample_name,
-                           min_marker_reads_per_sample) {
-  .summariseATACCounts(matrix(as.numeric(counts$n_frags), ncol = 1), counts, sample_name, min_marker_reads_per_sample)
+  is_marker <- !is.na(cls) & cls %in% c("male", "female")
+  .setMarkerCounts(result, .markerCountsTable(pb[is_marker, , drop = FALSE], .atacFeatureNames(markers[is_marker, , drop = FALSE]),
+                                              cls[is_marker], sample_names))
 }
 
 # Region x cell counts -> region x sample counts. reps: the sample of
@@ -83,6 +151,7 @@
                           min_marker_reads_per_sample = .DEFAULT_MIN_MARKER_READS_PER_SAMPLE[["WGS"]]) {
   # "chrX" in the markers also matches "X" in the file, and the other way round
   markers <- as.data.frame(markers)
+  markers$marker <- markers$chrom
   markers$chrom <- .matchChromNames(markers$chrom, idx$chrom)
   merged <- merge(markers[!is.na(markers$chrom), , drop = FALSE], idx, by = "chrom")
   if (nrow(merged) == 0) {
@@ -91,6 +160,14 @@
          "chromosomes included.", call. = FALSE)
   }
   merged$rate <- merged$n_mapped / merged$length
+  # No male contig in the header (chrY removed, or a female-only reference): the male signal would read as
+  # zero and the file would be called F, so it is not called
+  no_male <- !any(merged$class == "male")
+  if (no_male) {
+    warning("None of the male marker chromosomes (", paste(unique(markers$marker[markers$class == "male"]), collapse = ", "),
+            ") are in the header of ", bam_file, ", so its sex is not called (insufficient_evidence). ",
+            "Check that the file was aligned to a reference with chrY.", call. = FALSE)
+  }
 
   agg <- stats::aggregate(rate ~ class, data = merged, FUN = mean)
   get_class <- function(cls) {
@@ -101,13 +178,16 @@
   male_signal <- get_class("male")
   female_signal <- get_class("female")
 
-  tibble::tibble(
+  result <- tibble::tibble(
     sample = sample_name,
     male_signal = male_signal,
     female_signal = female_signal,
     marker_reads = sum(merged$n_mapped),
-    evidence_ok = female_signal > 0 & sum(merged$n_mapped) >= min_marker_reads_per_sample
+    evidence_ok = female_signal > 0 & !no_male & sum(merged$n_mapped) >= min_marker_reads_per_sample
   )
+  merged <- merged[order(merged$class != "female", match(merged$chrom, markers$chrom)), , drop = FALSE]
+  .setMarkerCounts(result, .markerCountsTable(matrix(merged$n_mapped, ncol = 1), merged$marker, merged$class,
+                                              sample_name, length = as.numeric(merged$length)))
 }
 
 # RNA-seq signal summary + per-object-type matrix builders ---------------------------
@@ -229,7 +309,7 @@
   evidence_ok <- if (male_absent || female_absent) rep(TRUE, ncol(cpm_mat))
                  else marker_reads >= min_marker_reads_per_sample & marker_reads > 0
   
-  tibble::tibble(
+  result <- tibble::tibble(
     sample = colnames(cpm_mat),
     male_signal = unname(male_signal),
     female_signal = unname(female_signal),
@@ -244,6 +324,10 @@
     evidence_ok = unname(evidence_ok),
     absent_marker_class = absent_class
   )
+  genes <- c(female_genes, male_genes)
+  .setMarkerCounts(result, .markerCountsTable(pb_counts[genes, , drop = FALSE], genes,
+                                              rep(c("female", "male"), c(length(female_genes), length(male_genes))),
+                                              colnames(cpm_mat)))
 }
 
 # Marker symbols present only with different letter case ---------------------------
@@ -328,7 +412,8 @@
     if (!is.null(n_cells)) n_cells <- n_cells[keep]
   }
   
-  reps <- factor(sample_labels)
+  # samples in the order they first appear, as for ATAC and WGS
+  reps <- factor(sample_labels, levels = unique(as.character(sample_labels)))
   rep_levels <- levels(reps)
   
   indicator <- Matrix::sparseMatrix(
@@ -373,7 +458,7 @@
 
 # RNA input -> pseudobulk ---------------------------
 #
-# The step shared by extractRNA(), getMarkerCPM() and plotMarkerGenes(): any
+# The step shared by extractRNA(), getMarkerCPM() and plotMarkers(): any
 # supported RNA input (a path, Seurat, SingleCellExperiment,
 # SummarizedExperiment, MarchR project or matrix) becomes a marker x
 # sample pseudobulk. Returns the .pseudobulkMatrix() list plus
@@ -520,11 +605,16 @@
                        sample_labels = NULL, 
                        use_assay = NULL,
                        use_layer = NULL, 
-                       min_marker_reads_per_sample = .DEFAULT_MIN_MARKER_READS_PER_SAMPLE[["RNA"]]) {
+                       min_marker_reads_per_sample = .DEFAULT_MIN_MARKER_READS_PER_SAMPLE[["RNA"]],
+                       reported_sex = NULL) {
   pb <- .rnaPseudobulk(object, markers, sample_labels, use_assay, use_layer)
-  .summariseRNA(pb$counts, pb$library_size, pb$markers, n_cells_vec = pb$n_cells,
-                min_marker_reads_per_sample = min_marker_reads_per_sample,
-                case_matches = pb$case_matches)
+  result <- .summariseRNA(pb$counts, pb$library_size, pb$markers, n_cells_vec = pb$n_cells,
+                          min_marker_reads_per_sample = min_marker_reads_per_sample,
+                          case_matches = pb$case_matches)
+  if (is.null(reported_sex)) return(result)
+  rs <- .sampleReportedSex(reported_sex, object, pb, sample_labels, use_assay)
+  rs <- unname(.perSample(rs, result$sample, "reported_sex")[result$sample])
+  .keepMarkerCounts(dplyr::mutate(result, reported_sex = as.character(rs)), result)
 }
 
 # MarchR project: the RNA counts of each dataset (BPCells matrices, genes x

@@ -6,7 +6,7 @@ These files are in `system.file("extdata", "markers", package = "seq2sex")`. `ge
 |---|---|
 | `<species>_RNA.tsv` | tab-separated with header: `gene`, `class`, optional `aliases` (`;`-separated other feature names, such as Ensembl or NCBI `LOC` IDs) |
 | `<species>_RNA_<genome_build>.bed` | gene coordinates for BAM input, no header: chrom, start, end, class, gene. One row per gene, or per locus for a gene annotated at two places |
-| `<species>_ATAC_<genome_build>.bed` | no header: chrom, start, end, class |
+| `<species>_ATAC_<genome_build>.bed` | no header: chrom, start, end, class, name (a short label: the promoter's gene, or `FIRRE_1`... in human, `Firre_1`, `Firre_2` in mouse) |
 | `<species>_WGS.tsv` | tab-separated with header: `chrom`, `class`. No build in the name, because `chr`-prefixed chromosome names are the same in every build |
 
 `class` is `"female"` or `"male"`, the sex the marker indicates. It is read from the file, so a marker need not be on chrX or chrY. BED files are 0-based, half-open, with `chr`-prefixed chromosome names. For other markers, species or builds, pass `female_markers` and `male_markers` to `predictSex()`.

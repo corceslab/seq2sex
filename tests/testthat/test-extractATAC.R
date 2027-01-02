@@ -260,14 +260,11 @@ test_that("extractATAC errors when sample_labels is supplied alone, without cell
   )
 })
 
-test_that("extractATAC warns when reported_sex is supplied without cell_metadata", {
+test_that("extractATAC takes one reported_sex for a one-sample file, and stops on several", {
   markers <- data.frame(chrom = "chrX", start = 1, end = 100, class = "female")
 
-  expect_warning(
-    tryCatch(extractATAC("nonexistent.frag.tsv.gz", markers, reported_sex = c("M", "F")),
-             error = function(e) NULL),
-    "reported_sex"
-  )
+  expect_error(extractATAC("nonexistent.frag.tsv.gz", markers, reported_sex = c("M", "F")),
+               "reported_sex must be one value")
 })
 
 # ---------------------------------------------------------------------------

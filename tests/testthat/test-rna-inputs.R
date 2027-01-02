@@ -1,6 +1,6 @@
 # RNA input, WGS and sample naming.
 
-hs <- getSexMarkers(species = "human", assay = "RNA")
+hs <- getSexMarkers(species = "human", modality = "RNA")
 
 # Cells x genes with the human markers plus 50 other genes; D1-D2 female-like
 # (XIST high, Y genes zero), the rest male-like
@@ -53,10 +53,10 @@ test_that("standard aligner and Cell Ranger file names take the folder name", {
 test_that("WGS markers match idxstats chromosome names without 'chr'", {
   idx <- data.frame(chrom = c("1", "X", "Y"), length = c(2e8, 1e6, 5e5),
                     n_mapped = c(1e6, 1000, 50), n_unmapped = 0)
-  out <- seq2sex:::.summariseWGS(idx, getSexMarkers(species = "human", assay = "WGS"), "s1")
+  out <- seq2sex:::.summariseWGS(idx, getSexMarkers(species = "human", modality = "WGS"), "s1")
   expect_equal(out$female_signal, 1000 / 1e6)
   expect_equal(out$male_signal, 50 / 5e5)
-  expect_error(seq2sex:::.summariseWGS(idx[1, ], getSexMarkers(species = "human", assay = "WGS"), "s1"),
+  expect_error(seq2sex:::.summariseWGS(idx[1, ], getSexMarkers(species = "human", modality = "WGS"), "s1"),
                "aligned to a genome of the species")
 })
 
@@ -64,10 +64,10 @@ test_that("extractWGS reads the shipped sample file and refuses a missing file",
   skip_if(Sys.which("samtools") == "", "samtools not found")
   bam <- system.file("extdata", "sample_data", "WGS", "HG00096.chrXY.subset.bam", package = "seq2sex")
   skip_if(bam == "")
-  out <- extractWGS(bam, getSexMarkers(species = "human", assay = "WGS"))
+  out <- extractWGS(bam, getSexMarkers(species = "human", modality = "WGS"))
   expect_equal(out$sample, "HG00096.chrXY.subset")
   expect_true(out$female_signal > 0)
-  expect_error(extractWGS(file.path(tempdir(), "missing.bam"), getSexMarkers(species = "human", assay = "WGS")),
+  expect_error(extractWGS(file.path(tempdir(), "missing.bam"), getSexMarkers(species = "human", modality = "WGS")),
                "File not found")
 })
 
@@ -190,7 +190,7 @@ test_that("count files have no cell count", {
   expect_true(all(is.na(out$n_cells)))
 })
 
-test_that("getMarkerCPM and plotMarkerGenes accept a bulk SummarizedExperiment", {
+test_that("getMarkerCPM and plotMarkers accept a bulk SummarizedExperiment", {
   skip_if_not_installed("SummarizedExperiment")
   skip_if_not_installed("ggplot2")
   skip_if_not_installed("tidyr")
@@ -201,12 +201,12 @@ test_that("getMarkerCPM and plotMarkerGenes accept a bulk SummarizedExperiment",
   expect_setequal(unique(cpm$sample), colnames(se))
   xist <- cpm$cpm[cpm$gene == "XIST" & cpm$sample == "c1"]
   expect_equal(xist, x$counts["XIST", 1] / sum(x$counts[, 1]) * 1e6)
-  p <- plotMarkerGenes(se, hs, reported_sex = "sex", verbose = FALSE)
+  p <- plotMarkers(se, markers = hs, reported_sex = "sex", verbose = FALSE)
   rs <- unique(p$data[, c("sample", "reported_sex")])
   expect_equal(rs$reported_sex[match(c("c1", "c2", "c3", "c4"), rs$sample)], c("F", "F", "M", "M"))
 })
 
-test_that("plotMarkerGenes reduces reported_sex given as a column name or per cell to one value per sample", {
+test_that("plotMarkers reduces reported_sex given as a column name or per cell to one value per sample", {
   skip_if_not_installed("SeuratObject")
   skip_if_not_installed("ggplot2")
   skip_if_not_installed("tidyr")
@@ -220,9 +220,9 @@ test_that("plotMarkerGenes reduces reported_sex given as a column name or per ce
     expect_equal(nrow(rs), 8)
     expect_equal(rs$reported_sex[match(names(expected), rs$sample)], unname(expected))
   }
-  check(plotMarkerGenes(so, hs, sample_labels = "rep", reported_sex = "sex", verbose = FALSE))
-  check(plotMarkerGenes(so, hs, sample_labels = "rep", reported_sex = x$sex, verbose = FALSE))
-  check(plotMarkerGenes(so, hs, sample_labels = "rep", reported_sex = expected, verbose = FALSE))
+  check(plotMarkers(so, markers = hs, sample_labels = "rep", reported_sex = "sex", verbose = FALSE))
+  check(plotMarkers(so, markers = hs, sample_labels = "rep", reported_sex = x$sex, verbose = FALSE))
+  check(plotMarkers(so, markers = hs, sample_labels = "rep", reported_sex = expected, verbose = FALSE))
 })
 
 # --- Seurat -------------------------------------------------------------

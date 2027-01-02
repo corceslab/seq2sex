@@ -5,46 +5,51 @@
 \title{Extract ATAC signal}
 \usage{
 extractATAC(
-  frag_file,
+  input,
   markers,
-  cell_metadata = NULL,
-  barcode_labels = NULL,
   sample_labels = NULL,
   reported_sex = NULL,
-  min_marker_reads_per_sample = 50,
-  use_assay = NULL
+  cell_metadata = NULL,
+  barcode_labels = NULL,
+  use_assay = NULL,
+  min_marker_reads_per_sample = 50
 )
 }
 \arguments{
-\item{frag_file}{path to a fragment file (\verb{*.tsv.gz}, gzipped or plain),
+\item{input}{path to a fragment file (\verb{*.tsv.gz}, gzipped or plain),
 an indexed BAM or CRAM file, or a count matrix. Without
 \code{cell_metadata}, the sample is named after the file
 (\code{sample1.fragments.tsv.gz} gives \code{sample1}), or its folder if the name
 is generic (\code{sample1/outs/fragments.tsv.gz} gives \code{sample1}).}
 
-\item{markers}{markers from \code{getSexMarkers(assay = "ATAC", ...)}, with
-columns \code{chrom}, \code{start}, \code{end}, \code{class}.}
+\item{markers}{markers from \code{getSexMarkers(modality = "ATAC", ...)}, with
+columns \code{chrom}, \code{start}, \code{end}, \code{class} and optionally \code{name}.}
+
+\item{sample_labels}{the sample of each cell: a column of
+\code{cell_metadata} (default: the \code{"sample"} column), or a vector with one
+value per cell. Without \code{cell_metadata}, give it and \code{barcode_labels} as
+vectors.}
+
+\item{reported_sex}{optional reported sex. For a pooled file, one value
+per cell, given like \code{sample_labels} (default: a \code{"reported_sex"}
+column of \code{cell_metadata}; see \code{\link[=predictSex]{predictSex()}} for how cells are
+combined). For a file that is one sample, one value. Added as a
+\code{reported_sex} column.}
 
 \item{cell_metadata}{optional data frame with one row per cell, to split
 a pooled file by sample. Barcodes not in it, and cells with no sample,
 are dropped. Stops if no barcode matches, and warns if under 10\% of the
 marker-region fragments match.}
 
-\item{barcode_labels, sample_labels}{each a column of \code{cell_metadata}, or
-a vector with one value per cell. Default: the \code{"barcode"} column (or
-row names) and the \code{"sample"} column. Without \code{cell_metadata}, give
-both as vectors. Barcodes must be unique.}
-
-\item{reported_sex}{optional reported sex per cell, given like
-\code{sample_labels} (default: a \code{"reported_sex"} column of \code{cell_metadata}).
-A sample whose cells disagree gets \code{"mixed"}, with a warning. For a
-single-donor file, give it to \code{\link[=predictSex]{predictSex()}} instead.}
-
-\item{min_marker_reads_per_sample}{minimum marker-region fragments for a
-sample to be called (default 50). See \code{\link[=predictSex]{predictSex()}}.}
+\item{barcode_labels}{the barcode of each cell: a column of
+\code{cell_metadata} (default: the \code{"barcode"} column, or the row names), or a
+vector with one value per cell. Barcodes must be unique.}
 
 \item{use_assay}{for an \code{.h5ad} file only: the layer to read (default
 \code{X}).}
+
+\item{min_marker_reads_per_sample}{minimum marker-region fragments for a
+sample to be called (default 50). See \code{\link[=predictSex]{predictSex()}}.}
 }
 \value{
 a tibble with one row per sample and columns \code{sample},
@@ -55,6 +60,8 @@ a tibble with one row per sample and columns \code{sample},
 \code{reported_sex}. \code{autosomal_reference_counts} is the fragment count on
 human chr21 or mouse chr19, a measure of depth (built-in markers only;
 \code{NA} if the chromosome is missing).
+The counts behind the signal, one row per sample and marker, are
+attached as the attribute \code{marker_counts} (see \code{\link[=predictSex]{predictSex()}}).
 }
 \description{
 Counts fragments in the male and female marker regions of an ATAC
@@ -63,7 +70,7 @@ sample. Most users call this through \code{\link[=predictSex]{predictSex()}}.
 }
 \details{
 \strong{Fragment files} need \code{bedtools}, and \code{tabix} if indexed (see
-\code{checkDependencies()}). A \code{.tbi} index makes reading faster. A fragment
+\code{checkDependencies()}). A tabix index (\code{.tbi} or \code{.csi}) makes reading faster. A fragment
 counts once per region it overlaps. Chromosome names match with or
 without the \code{chr} prefix. For a pooled, multi-donor file, give
 \code{cell_metadata} (or \code{barcode_labels} and \code{sample_labels}) to get one row
@@ -84,7 +91,7 @@ or a table with one region per row) are passed to \code{\link[=extractATACMatrix
 if (nzchar(Sys.which("bedtools")) && nzchar(Sys.which("tabix"))) {
   atac_dir <- system.file("extdata", "sample_data", "ATAC", package = "seq2sex")
   cell_metadata <- read.delim(file.path(atac_dir, "ATAC_cell_metadata.tsv"))
-  markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+  markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
   extractATAC(file.path(atac_dir, "ATAC.fragments.tsv.bgz"), markers,
               cell_metadata = cell_metadata)
 }

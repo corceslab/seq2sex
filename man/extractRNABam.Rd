@@ -4,15 +4,23 @@
 \alias{extractRNABam}
 \title{Extract RNA signal from a BAM file}
 \usage{
-extractRNABam(bam_file, markers, min_marker_reads_per_sample = 20)
+extractRNABam(
+  bam_file,
+  markers,
+  reported_sex = NULL,
+  min_marker_reads_per_sample = 20
+)
 }
 \arguments{
 \item{bam_file}{path to an indexed (\code{.bai}/\code{.crai}) BAM or CRAM file of
 RNA-seq reads from one sample (bulk or single-cell).}
 
 \item{markers}{a markers tibble from
-\code{getSexMarkers(assay = "RNA", genome_build = ...)}, with columns
+\code{getSexMarkers(modality = "RNA", genome_build = ...)}, with columns
 \code{chrom}, \code{start}, \code{end}, \code{class} and \code{gene}.}
+
+\item{reported_sex}{optional: the file's reported sex (one value), added
+as a \code{reported_sex} column.}
 
 \item{min_marker_reads_per_sample}{minimum reads on the marker genes (both
 classes together) for \code{evidence_ok = TRUE}. Default 20. Not applied
@@ -23,6 +31,8 @@ a one-row tibble with the columns of \code{\link[=extractRNA]{extractRNA()}} exc
 \code{n_cells}. \code{sample} is the file name, or the folder name for a standard
 aligner name such as \code{possorted_genome_bam.bam}. \code{library_size} counts
 the reads that pass the filters below.
+The counts behind the signal, one row per sample and marker, are
+attached as the attribute \code{marker_counts} (see \code{\link[=predictSex]{predictSex()}}).
 }
 \description{
 Counts reads on each marker gene in an indexed RNA-seq BAM or CRAM file
@@ -53,7 +63,7 @@ matrix.
 \examples{
 \dontrun{
 # needs samtools and an indexed BAM file of RNA-seq reads
-markers <- getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
+markers <- getSexMarkers(species = "human", modality = "RNA", genome_build = "hg38")
 extractRNABam("sample1.bam", markers)
 }
 

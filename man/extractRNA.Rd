@@ -8,6 +8,7 @@ extractRNA(
   object,
   markers,
   sample_labels = NULL,
+  reported_sex = NULL,
   use_assay = NULL,
   use_layer = NULL,
   min_marker_reads_per_sample = 20
@@ -27,7 +28,7 @@ kallisto, or a gene x sample count table (e.g. nf-core/rnaseq
 \code{salmon.merged.gene_counts.tsv}).
 }}
 
-\item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
+\item{markers}{a markers tibble from \code{getSexMarkers(modality = "RNA", ...)}.}
 
 \item{sample_labels}{which sample each column belongs to: a metadata
 column name, or a vector of length \code{ncol(object)}. Columns labeled \code{NA}
@@ -37,6 +38,11 @@ dataset for a MarchR project, and the file or folder name (or the
 column names of a multi-sample table) for a path. For a path, one value
 renames the sample, and for Cell Ranger output one value per barcode
 splits it into samples.}
+
+\item{reported_sex}{optional reported sex: a metadata column name or one
+value per cell (combined per sample as in \code{\link[=predictSex]{predictSex()}}), or one value
+per sample (named by sample, or in the order the samples first appear).
+Added as a \code{reported_sex} column.}
 
 \item{use_assay}{the assay to read. Default \code{NULL}: the active assay
 (Seurat), \code{"GeneExpressionMatrix"} (MarchR) or \code{"counts"}. If there is no
@@ -60,6 +66,8 @@ counts), \code{marker_reads} (counts on all marker genes),
 \code{n_male_genes_measured}, \code{n_female_genes_measured} (marker genes in the
 data), \code{evidence_ok} and \code{absent_marker_class} (\code{NA}, \code{"male"} or
 \code{"female"}).
+The counts behind the signal, one row per sample and marker, are
+attached as the attribute \code{marker_counts} (see \code{\link[=predictSex]{predictSex()}}).
 }
 \description{
 Pseudobulks RNA-seq counts by sample and returns the male- and
@@ -96,7 +104,7 @@ used. Salmon and kallisto transcript names must carry the gene symbol
 }
 \examples{
 data(sample_data)
-markers <- getSexMarkers(species = "human", assay = "RNA")
+markers <- getSexMarkers(species = "human", modality = "RNA")
 extractRNA(sample_data, markers, sample_labels = "sample")
 
 }

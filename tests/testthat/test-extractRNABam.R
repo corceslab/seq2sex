@@ -1,13 +1,13 @@
 # extractRNABam() and RNA BAM input to predictSex(). The summary step is
 # tested directly; the rest builds small BAM files with samtools.
 
-hg38 <- getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
+hg38 <- getSexMarkers(species = "human", modality = "RNA", genome_build = "hg38")
 
 test_that("shipped RNA gene coordinates exist for every listed build", {
   builds <- list(human = c("hg38", "hg19"), mouse = c("mm10", "mm39"), chimp = "panTro6",
                  macaque = "rheMac10", marmoset = "calJac4", rat = c("rn7", "rn6"))
   for (sp in names(builds)) for (b in builds[[sp]]) {
-    m <- getSexMarkers(species = sp, assay = "RNA", genome_build = b)
+    m <- getSexMarkers(species = sp, modality = "RNA", genome_build = b)
     expect_true(all(c("chrom", "start", "end", "class", "gene") %in% names(m)))
     expect_true(all(c("female", "male") %in% m$class))
     expect_true(all(m$end > m$start))

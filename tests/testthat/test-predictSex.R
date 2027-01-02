@@ -44,7 +44,7 @@ test_that("predictSex returns a list with results and parameters elements", {
     male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")
   )
 
-  expect_named(output, c("results", "parameters", "time"))
+  expect_named(output, c("results", "parameters", "time", "marker_counts"))
   expect_s3_class(output$results, "tbl_df")
   expect_type(output$parameters, "list")
 })
@@ -459,13 +459,16 @@ test_that(".collapsePerCellToSample marks a sample whose cells report more than 
   expect_equal(result, c("mixed", "F", "male"))
 })
 
-test_that(".collapsePerCellToSample takes the first value for values that are not a sex", {
-  expect_no_warning(result <- seq2sex:::.collapsePerCellToSample(
+test_that(".collapsePerCellToSample takes the first recognized value and warns when cells differ", {
+  expect_warning(result <- seq2sex:::.collapsePerCellToSample(
     per_cell_values = c("unknown", "M", NA, "F"),
     per_cell_reps = c("rep1", "rep1", "rep2", "rep2"),
     sample_order = c("rep1", "rep2")
-  ))
-  expect_equal(result, c("unknown", NA))
+  ), "2 sample\\(s\\) have cells with a reported sex and cells without one")
+  expect_equal(result, c("M", "F"))
+  expect_no_warning(result <- seq2sex:::.collapsePerCellToSample(c("unknown", NA, "M", "M"),
+                                                                 c("a", "a", "b", "b"), c("a", "b")))
+  expect_equal(result, c("unknown", "M"))
 })
 
 test_that(".collapsePerCellToSample re-orders to match sample_order, not tapply()'s alphabetical default", {
@@ -595,7 +598,7 @@ test_that("predictSex reports how many samples had an unrecognized reported_sex"
               sample_labels = colnames(counts),
               reported_sex = c("M", "unknown", "F", "F"),
               male_markers = c("geneY1", "geneY2"), female_markers = c("geneX1")),
-    "Reported sex was not recognized as male or female for 1 of 4 sample\\(s\\)"
+    "Reported sex is missing or not recognized as male or female for 1 of 4 sample\\(s\\)"
   )
 })
 
@@ -898,13 +901,15 @@ test_that("predictSex warns when n_cores > 1 is supplied outside batch mode", {
 })
 
 test_that("predictSex does not warn about n_cores when actually in batch mode", {
-  expect_warning(
-    predictSex(verbose = FALSE, 
+  warned <- character(0)
+  withCallingHandlers(
+    predictSex(verbose = FALSE,
       input = c("nonexistent_a.bam", "nonexistent_b.bam"), modality = "WGS",
       species = "human", n_cores = 1
     ),
-    regexp = NA
+    warning = function(w) { warned <<- c(warned, conditionMessage(w)); invokeRestart("muffleWarning") }
   )
+  expect_false(any(grepl("n_cores", warned)))
 })
 
 # ---------------------------------------------------------------------------

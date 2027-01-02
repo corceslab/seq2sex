@@ -14,8 +14,9 @@
 #'   }
 #'   Feature names must be regions (`chr1-1000-1500`, `chr1:1000-1500` or
 #'   `chr1_1000_1500`), except for a `SummarizedExperiment` with row ranges.
-#' @param markers markers from `getSexMarkers(assay = "ATAC", ...)`, for the
-#'   genome build the matrix uses.
+#' @param markers markers from `getSexMarkers(modality = "ATAC", ...)`, for the
+#'   genome build the matrix uses (columns `chrom`, `start`, `end`, `class`
+#'   and optionally `name`).
 #' @param sample_labels which sample each column belongs to: a metadata
 #'   column name, or a vector with one value per column (per row of
 #'   `cell_metadata`, if given). Columns with no sample are dropped. If
@@ -38,6 +39,8 @@
 #'
 #' @return a tibble with the columns of [extractATAC()]. Matrices without
 #'   chrY have extra columns (see Details).
+#'   The counts behind the signal, one row per sample and marker, are
+#'   attached as the attribute `marker_counts` (see [predictSex()]).
 #'
 #' @details
 #' **Signal scale.** A wide peak or tile also picks up signal next to a
@@ -69,7 +72,7 @@
 #'
 #' @examples
 #' \dontrun{
-#' markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+#' markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 #' extractATACMatrix("sample1/outs/filtered_peak_bc_matrix.h5", markers)
 #' extractATACMatrix(peak_matrix_se, markers, sample_labels = "donor")
 #' }
@@ -144,7 +147,8 @@ extractATACMatrix <- function(object,
                             reference_found = any(is_ref) && .plainChrom(read_markers$chrom[is_ref][1]) %in% rd$chroms)
   }
   if ("reported_sex" %in% names(cells)) {
-    result$reported_sex <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
+    rs <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
+    result <- .keepMarkerCounts(dplyr::mutate(result, reported_sex = rs), result)
   }
   result
 }
@@ -303,7 +307,7 @@ extractATACMatrix <- function(object,
   out
 }
 
-# One row per sample, in the form of .summariseATAC(), with the male
+# One row per sample, in the form of .summariseATACCounts(), with the male
 # class marked absent and female_signal scaled to the reference chromosome
 .summariseChrXOnly <- function(mat, markers, reps) {
   min_reference_counts <- .CHRX_ONLY[[.chrXOnlySpecies(markers)]]$min_reference_counts
@@ -313,7 +317,7 @@ extractATACMatrix <- function(object,
   female_counts <- colSums(pb[fem, , drop = FALSE])
   autosomal_reference_counts <- pb[which(markers$class == "reference")[1], ]
   n_female <- as.integer(colSums(pb[fem, , drop = FALSE] > 0))
-  tibble::tibble(
+  result <- tibble::tibble(
     sample = levels,
     male_signal = 0,
     female_signal = ifelse(autosomal_reference_counts > 0, 1e6 * female_counts / autosomal_reference_counts, NA_real_),
@@ -326,6 +330,8 @@ extractATACMatrix <- function(object,
     evidence_ok = autosomal_reference_counts >= min_reference_counts,
     absent_marker_class = "male"
   )
+  .setMarkerCounts(result, .markerCountsTable(pb[fem, , drop = FALSE], .atacFeatureNames(markers[fem, , drop = FALSE]),
+                                              markers$class[fem], levels))
 }
 
 # Genome tiles: features laid on a grid, so the gaps between consecutive

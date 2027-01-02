@@ -17,7 +17,7 @@ the missing tools, the input each is for, and how to install them.
 Checks the command-line tools needed for a modality's file input:
 \itemize{
 \item \code{"ATAC"}: \code{bedtools} for fragment files, \code{tabix} for indexed
-(\code{.tbi}) fragment files, \code{samtools} for BAM or CRAM files. Matrices and
+(\code{.tbi} or \code{.csi}) fragment files, \code{samtools} for BAM or CRAM files. Matrices and
 ATAC objects need none.
 \item \code{"WGS"} and \code{"RNA"}: \code{samtools} for BAM or CRAM files. Other RNA
 input needs none.

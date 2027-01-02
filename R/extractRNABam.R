@@ -8,8 +8,10 @@
 #' @param bam_file path to an indexed (`.bai`/`.crai`) BAM or CRAM file of
 #'   RNA-seq reads from one sample (bulk or single-cell).
 #' @param markers a markers tibble from
-#'   `getSexMarkers(assay = "RNA", genome_build = ...)`, with columns
+#'   `getSexMarkers(modality = "RNA", genome_build = ...)`, with columns
 #'   `chrom`, `start`, `end`, `class` and `gene`.
+#' @param reported_sex optional: the file's reported sex (one value), added
+#'   as a `reported_sex` column.
 #' @param min_marker_reads_per_sample minimum reads on the marker genes (both
 #'   classes together) for `evidence_ok = TRUE`. Default 20. Not applied
 #'   when the file has none of one class's chromosomes.
@@ -18,6 +20,8 @@
 #'   `n_cells`. `sample` is the file name, or the folder name for a standard
 #'   aligner name such as `possorted_genome_bam.bam`. `library_size` counts
 #'   the reads that pass the filters below.
+#'   The counts behind the signal, one row per sample and marker, are
+#'   attached as the attribute `marker_counts` (see [predictSex()]).
 #'
 #' @details
 #' **Counting.** A read counts for a gene if it overlaps the gene's span
@@ -42,19 +46,21 @@
 #' @examples
 #' \dontrun{
 #' # needs samtools and an indexed BAM file of RNA-seq reads
-#' markers <- getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
+#' markers <- getSexMarkers(species = "human", modality = "RNA", genome_build = "hg38")
 #' extractRNABam("sample1.bam", markers)
 #' }
 #'
 #' @export
 extractRNABam <- function(bam_file,
                           markers,
+                          reported_sex = NULL,
                           min_marker_reads_per_sample = 20) {
   .checkMinMarkerReads(min_marker_reads_per_sample)
+  .checkOneReportedSex(reported_sex)
   .requireTools("samtools", "to read an RNA BAM or CRAM file")
   if (!all(c("chrom", "start", "end", "class") %in% names(markers))) {
     stop("For a BAM file, the markers need gene coordinates (chrom, start and end columns). ",
-         "Use getSexMarkers(assay = \"RNA\", genome_build = ...) or give female_markers and ",
+         "Use getSexMarkers(modality = \"RNA\", genome_build = ...) or give female_markers and ",
          "male_markers as data frames with chrom, start and end.", call. = FALSE)
   }
   sample_name <- .sampleNameFromPath(bam_file)
@@ -77,8 +83,8 @@ extractRNABam <- function(bam_file,
   # A gene annotated at several places counts all of them
   gene_reads <- tapply(reads, measured$gene, sum)
 
-  .summariseRNABam(gene_reads, library_size, markers, sample_name, bam_file,
-                   min_marker_reads_per_sample = min_marker_reads_per_sample)
+  .withOneReportedSex(.summariseRNABam(gene_reads, library_size, markers, sample_name, bam_file,
+                                      min_marker_reads_per_sample = min_marker_reads_per_sample), reported_sex)
 }
 
 # Mapped reads per chromosome from the file's index
@@ -170,7 +176,7 @@ extractRNABam <- function(bam_file,
   marker_reads <- sum(gene_reads[c(male_genes, female_genes)])
   reads_ok <- if (male_absent || female_absent) TRUE else marker_reads >= min_marker_reads_per_sample && marker_reads > 0
 
-  tibble::tibble(
+  result <- tibble::tibble(
     sample = sample_name,
     male_signal = if (male_absent) 0 else mean(cpm[male_genes]),
     female_signal = if (female_absent) 0 else mean(cpm[female_genes]),
@@ -184,4 +190,8 @@ extractRNABam <- function(bam_file,
     evidence_ok = reads_ok && library_size > 0,
     absent_marker_class = absent_class
   )
+  genes <- c(female_genes, male_genes)
+  .setMarkerCounts(result, .markerCountsTable(matrix(as.numeric(gene_reads[genes]), ncol = 1), genes,
+                                              rep(c("female", "male"), c(length(female_genes), length(male_genes))),
+                                              sample_name))
 }

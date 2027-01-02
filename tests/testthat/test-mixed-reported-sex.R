@@ -1,7 +1,10 @@
 test_that("reported sex 'mixed' is recognized, not read as 'M'", {
   std <- seq2sex:::.standardizeReportedSex(c("mixed", "Mixed", "both", "M/F", "male and female", "pooled mixed",
                                              "male", "M", "Female", "f", "unknown", NA, "", "Mouse"))
-  expect_equal(std, c(rep("mixed", 6), "M", "M", "F", "F", NA, NA, NA, "M"))
+  expect_equal(std, c(rep("mixed", 6), "M", "M", "F", "F", NA, NA, NA, NA))
+  # whole values only: words that merely start with m or f are not a sex
+  expect_equal(seq2sex:::.standardizeReportedSex(c("missing", "multiple", "man", "Women", "girls", " male ")),
+               c(NA, NA, "M", "F", "F", "M"))
 })
 
 test_that("a confident call on a mixed sample is a mismatch; ambiguous is not", {

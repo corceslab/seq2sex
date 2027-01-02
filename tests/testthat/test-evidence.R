@@ -1,3 +1,9 @@
+# One sample from a per-region table (chrom, start, end, class, n_frags)
+summarise_one <- function(counts, sample_name, min_marker_reads_per_sample) {
+  seq2sex:::.summariseATACCounts(matrix(as.numeric(counts$n_frags), ncol = 1), counts, sample_name,
+                                 min_marker_reads_per_sample)
+}
+
 # ---------------------------------------------------------------------------
 # Tests for evidence gates
 # ---------------------------------------------------------------------------
@@ -9,7 +15,7 @@ test_that("ATAC evidence gating: too few marker reads fails the depth gate", {
     n_frags = c(2, 0, 1),
     class = c("female", "female", "male")
   )
-  out <- seq2sex:::.summariseATAC(
+  out <- summarise_one(
     counts, "sample1", min_marker_reads_per_sample = 100
   )
   expect_false(out$evidence_ok)
@@ -25,7 +31,7 @@ test_that("ATAC evidence gating: no fragments in any marker region is never enou
     n_frags = c(0, 0, 0),  # no signal on either side at all
     class = c("female", "female", "male")
   )
-  out <- seq2sex:::.summariseATAC(
+  out <- summarise_one(
     counts, "sample1", min_marker_reads_per_sample = 0
   )
   expect_false(out$evidence_ok)
@@ -41,7 +47,7 @@ test_that("ATAC evidence gating: passes when depth and region coverage are both 
     n_frags = c(50, 40, 30),
     class = c("female", "female", "male")
   )
-  out <- seq2sex:::.summariseATAC(
+  out <- summarise_one(
     counts, "sample1", min_marker_reads_per_sample = 10
   )
   expect_true(out$evidence_ok)
@@ -50,12 +56,12 @@ test_that("ATAC evidence gating: passes when depth and region coverage are both 
 test_that("ATAC depth gate defaults to 50 fragments: one male fragment is not a call", {
   counts <- data.frame(chrom = c("chrX", "chrY"), start = c(1L, 1L), end = c(100L, 100L),
                        class = c("female", "male"), n_frags = c(0L, 1L))
-  out <- seq2sex:::.summariseATAC(counts, "s1", min_marker_reads_per_sample = 50)
+  out <- summarise_one(counts, "s1", min_marker_reads_per_sample = 50)
   expect_false(out$evidence_ok)
   counts$n_frags <- c(49L, 0L)
-  out <- seq2sex:::.summariseATAC(counts, "s2", min_marker_reads_per_sample = 50)
+  out <- summarise_one(counts, "s2", min_marker_reads_per_sample = 50)
   expect_false(out$evidence_ok)
   counts$n_frags <- c(50L, 0L)
-  out <- seq2sex:::.summariseATAC(counts, "s3", min_marker_reads_per_sample = 50)
+  out <- summarise_one(counts, "s3", min_marker_reads_per_sample = 50)
   expect_true(out$evidence_ok)
 })

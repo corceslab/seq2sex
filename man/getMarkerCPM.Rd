@@ -26,7 +26,7 @@ kallisto, or a gene x sample count table (e.g. nf-core/rnaseq
 \code{salmon.merged.gene_counts.tsv}).
 }}
 
-\item{markers}{a markers tibble from \code{getSexMarkers(assay = "RNA", ...)}.}
+\item{markers}{a markers tibble from \code{getSexMarkers(modality = "RNA", ...)}.}
 
 \item{sample_labels}{which sample each column belongs to: a metadata
 column name, or a vector of length \code{ncol(object)}. Columns labeled \code{NA}
@@ -56,7 +56,7 @@ present: the per-gene values that \code{\link[=extractRNA]{extractRNA()}} averag
 }
 \examples{
 data(sample_data)
-markers <- getSexMarkers(species = "human", assay = "RNA")
+markers <- getSexMarkers(species = "human", modality = "RNA")
 head(getMarkerCPM(sample_data, markers, sample_labels = "sample"))
 
 }

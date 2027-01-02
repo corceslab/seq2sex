@@ -45,7 +45,8 @@
 #'     with `chrom`, `start` and `end` (BED coordinates) and optionally
 #'     `gene`.
 #'     \item `"WGS"`: chromosome names, such as `"chrX"`.
-#'     \item `"ATAC"`: a data frame with `chrom`, `start` and `end`.
+#'     \item `"ATAC"`: a data frame with `chrom`, `start`, `end` and
+#'     optionally `name` (a label for [plotMarkers()]).
 #'   }
 #'   With both given, any species and build works (except RNA BAM with genes
 #'   by name). With one given, the other class uses the shipped markers. A
@@ -76,6 +77,8 @@
 #'     `sample_labels`: RNA objects, ATAC with `cell_metadata` or
 #'     `barcode_labels`, Signac, ArchR or BPCells fragments.
 #'   }
+#'   For an RNA object, an unnamed vector is read as one value per cell; give
+#'   one value per sample as a vector named by sample.
 #' @param sample_labels how samples are named or grouped:
 #'   \itemize{
 #'     \item RNA object: a metadata column name, or one sample per column
@@ -96,7 +99,8 @@
 #' @param donor_labels optional donor of each sample (each sample from one
 #'   donor). Adds a `donor` column and a `donors` table, and warns when one
 #'   donor's samples are called both `"M"` and `"F"`. Give a vector named by
-#'   sample; a column name or per-cell vector for a signal table,
+#'   sample, or one value per sample in the order the samples first appear; a
+#'   column name or per-cell vector for a signal table,
 #'   `cell_metadata`, or a Seurat or SingleCellExperiment `input` (with
 #'   `sample_labels` given the same way); or one donor per file in ATAC/WGS
 #'   batch mode. Default `NULL`.
@@ -170,7 +174,9 @@
 #'   markers, `"F"` if `female_signal` >= 20 CPM and `"M"` if < 2 CPM. A call
 #'   based on missing signal (`"F"` without female markers, `"M"` without
 #'   male markers) needs the measured markers to expect at least 10 reads at
-#'   the cutoff, or the sample is `"insufficient_evidence"`. Samples with and
+#'   the cutoff, or the sample is `"insufficient_evidence"`. On normalized
+#'   input (`counts_type = "normalized"`) the depth of such a call cannot be
+#'   checked, so it is always `"insufficient_evidence"`. Samples with and
 #'   without a marker class must be run in separate calls.
 #'   \item ATAC, `"female_only"`: a human or mouse peak matrix without chrY
 #'   (see `extractATACMatrix()`). `female_signal` is about 20-30x higher in
@@ -185,9 +191,10 @@
 #' @section Reported sex:
 #' `reported_sex` never sets the thresholds. It is compared with the calls,
 #' with a warning when fewer than 75% of samples with a reported sex fall in
-#' the matching group. Values are read by first letter, ignoring case, so
-#' `"M"`, `"male"`, `"F"` and `"female"` all work. Other values, such as
-#' `"unknown"`, count as missing.
+#' the matching group. Whole values are read, ignoring case: `"M"`, `"male"`,
+#' `"males"`, `"man"`, `"men"`, `"boy"` give male; `"F"`, `"female"`,
+#' `"females"`, `"woman"`, `"women"`, `"girl"` give female. Other values, such
+#' as `"unknown"` or `"missing"`, count as missing.
 #'
 #' A mixed value marks a sample known to hold cells of both sexes, such as a
 #' pool of donors. Accepted, ignoring case: `"mixed"`, `"mix"`, `"both"`,
@@ -195,8 +202,12 @@
 #' joined by `/`, `+`, `&` or `and` (with or without spaces), such as
 #' `"M/F"`, `"F+M"`, `"male & female"` or `"males and females"`. Mixed
 #' samples are left out when setting thresholds. Their expected call is
-#' `"ambiguous"`, so an `"M"` or `"F"` call is a mismatch. A sample whose
-#' cells have different reported sexes becomes mixed, with a warning.
+#' `"ambiguous"`, so an `"M"` or `"F"` call is a mismatch.
+#'
+#' Given per cell, a sample takes the reported sex of its cells. A sample
+#' whose cells have different reported sexes becomes mixed; one whose cells
+#' give a sex for some cells and none for others takes that sex. Both give a
+#' warning.
 #'
 #' @section Signal-table input:
 #' A data frame `input` with columns `sample` (unique), `male_signal` and
@@ -215,8 +226,8 @@
 #' `sample_labels`, `barcode_labels`, `cell_metadata`, `use_assay`,
 #' `use_layer`, `min_marker_reads_per_sample`) are ignored with a warning.
 #'
-#' @return a list with `results`, `parameters`, `time` and, with
-#'   `donor_labels`, `donors`:
+#' @return a list with `results`, `parameters`, `time`, `marker_counts`
+#'   and, with `donor_labels`, `donors`:
 #'   \describe{
 #'     \item{results}{a tibble with one row per sample: the extractor's
 #'     columns (see `extractATAC()`, `extractRNA()`, `extractWGS()`), plus
@@ -254,6 +265,15 @@
 #'     \item{time}{a one-row data frame of seconds (`difftime`): `total`,
 #'     `step1_setup`, `step2_extraction` (0 for a signal table) and
 #'     `step3_classification`.}
+#'     \item{marker_counts}{the counts behind the signal: one row per sample
+#'     and marker, with `sample`, `feature` (the gene, region or
+#'     chromosome), `class` and `count` (reads; fragments for ATAC files;
+#'     summed counts of the overlapping peaks or tiles for an ATAC matrix),
+#'     and what the count is compared with: `library_size` (RNA),
+#'     `autosomal_reference_counts` (ATAC with the built-in human or mouse
+#'     markers; `NA` if the file lacks that chromosome) or `length` (WGS, the
+#'     chromosome length in bases). In batch mode, `file` names the input
+#'     file. Drawn by [plotMarkers()]. Not returned for a signal table.}
 #'   }
 #'
 #' @examples
@@ -333,6 +353,15 @@ predictSex <- function(input,
   }
   
   is_signal_table <- .isSignalTable(input)
+  # A count matrix given as a data frame (numbers only) is read as a matrix
+  if (is.data.frame(input) && !is_signal_table) {
+    if (!all(vapply(input, is.numeric, logical(1)))) {
+      stop("input is a data frame, but not a signal table (sample, male_signal, female_signal) and not all of its ",
+           "columns are numbers. For a count matrix, give a matrix with features as rows and cells or samples as ",
+           "columns (row names: gene symbols or region coordinates).", call. = FALSE)
+    }
+    input <- as.matrix(input)
+  }
   # RNA from files: aligned reads (BAM/CRAM, one sample per file), Cell
   # Ranger output or count files (see extractRNA())
   rna_files <- !is_signal_table && modality == "RNA" && is.character(input)
@@ -467,7 +496,7 @@ predictSex <- function(input,
   # Time of each step, in seconds: setup (until extraction starts), extraction
   # and classification; time_extract is set where extraction starts
   time_extract <- NULL
-  finish <- function(results, n_files = NULL) {
+  finish <- function(results, n_files = NULL, marker_counts = NULL) {
     time_classify <- Sys.time()
     if (verbose) message(format(time_classify, "%Y-%m-%d %X"), " : (Step 3/3) Choosing thresholds and classifying.")
     out <- .finishPrediction(results, parameters = parameters, auto_threshold = auto_threshold,
@@ -485,6 +514,8 @@ predictSex <- function(input,
                            step3_classification = secs(time_classify, time_end))
     if (verbose) message(format(time_end, "%Y-%m-%d %X"), " : Done in ",
                          format(round(as.numeric(out$time$total), 1), nsmall = 1), " s.")
+    attr(out$results, "marker_counts") <- NULL
+    if (!is_signal_table && !is.null(marker_counts) && nrow(marker_counts) > 0) out$marker_counts <- marker_counts
     out
   }
 
@@ -515,7 +546,7 @@ predictSex <- function(input,
         use_assay = use_assay, use_layer = use_layer, atac_pooled = atac_pooled
       ))
     }
-    return(finish(results))
+    return(finish(results, marker_counts = attr(results, "marker_counts")))
   }
   
   # --- Batch mode: input is a vector of files ---
@@ -606,18 +637,34 @@ predictSex <- function(input,
     }
   }
   
+  # each file's counts, with the file they came from (sample names can repeat across files)
+  marker_counts <- dplyr::bind_rows(lapply(seq_len(n), function(i) {
+    mc <- attr(results_list[[i]], "marker_counts")
+    if (!is.null(mc) && nrow(mc) > 0) mc$file <- as.character(input[[i]])
+    mc
+  }))
   combined <- dplyr::bind_rows(results_list)
   if (per_file_reported) {
     combined <- .addBatchReportedSex(combined, reported_sex, vapply(results_list, nrow, integer(1)))
   }
-  if ("error" %in% names(combined)) combined <- dplyr::relocate(combined, "error", .after = dplyr::last_col())
+  if ("error" %in% names(combined)) {
+    combined <- dplyr::relocate(combined, "error", .after = dplyr::last_col())
+    failed <- !is.na(combined$error)
+    if (all(failed)) {
+      warning("All ", n, " files failed, so no sample has a call. The first error (", combined$sample[1], "): ",
+              combined$error[1], call. = FALSE)
+    } else if (any(failed)) {
+      warning(sum(failed), " of ", n, " files failed and have no call (e.g. ", combined$sample[which(failed)[1]], ": ",
+              combined$error[which(failed)[1]], "). See the error column of the results.", call. = FALSE)
+    }
+  }
   dup <- unique(combined$sample[duplicated(combined$sample)])
   if (length(dup) > 0) {
     warning("Sample names are not unique across files (", paste0("'", utils::head(dup, 5), "'", collapse = ", "),
             if (length(dup) > 5) ", ...", "), so reported_sex and donor_labels given by name cannot tell them ",
             "apart. Give each file's samples unique names with sample_labels.", call. = FALSE)
   }
-  finish(combined, n_files = if (atac_pooled) NULL else n)
+  finish(combined, n_files = if (atac_pooled) NULL else n, marker_counts = marker_counts)
 }
 
 # Batch mode: adds reported_sex and sex_mismatch once all files are read. A
@@ -655,7 +702,8 @@ predictSex <- function(input,
   calibration <- .applyAutoThresholds(results, auto_threshold, parameters$pseudocount, default_male,
                                       default_female, modality = parameters$modality, species = species,
                                       defaults_apply = is.null(no_defaults_why), no_defaults_why = no_defaults_why,
-                                      male_threshold = male_threshold, female_threshold = female_threshold)
+                                      male_threshold = male_threshold, female_threshold = female_threshold,
+                                      normalized = normalized)
   if (atac_matrix) .warnDefaultsWithMatrix(calibration)
   .reportThresholds(calibration, verbose)
   parameters$pseudocount <- calibration$pseudocount
@@ -679,9 +727,12 @@ predictSex <- function(input,
     out$results <- d$results
     out$donors <- d$donors
   }
-  # So that the plotting functions can draw the right default thresholds
+  # So that the plotting functions draw the thresholds and pseudocount used
   # when given the results table alone
   attr(out$results, "modality") <- parameters$modality
+  attr(out$results, "pseudocount") <- parameters$pseudocount
+  attr(out$results, "male_threshold") <- parameters$male_threshold
+  attr(out$results, "female_threshold") <- parameters$female_threshold
   out
 }
 
@@ -725,10 +776,12 @@ predictSex <- function(input,
   # extractATAC()/extractWGS() name the sample after the file;
   # sample_labels, if given, replaces that name. A file that gave several
   # samples (a count matrix) keeps their names.
+  marker_counts <- attr(signal, "marker_counts")
   if (!atac_pooled && !atac_object && (modality %in% c("ATAC", "WGS") || (is.character(input) && .isBamPath(input))) &&
       !is.null(sample_labels)) {
     if (nrow(signal) == 1) {
       signal$sample <- sample_labels
+      if (!is.null(marker_counts)) marker_counts$sample <- rep(as.character(sample_labels), nrow(marker_counts))
     } else {
       .warnIfUnused(sample_labels, "sample_labels",
                     paste0("for ", basename(input), ", which gave ", nrow(signal), " samples (they keep their own names)"))
@@ -762,7 +815,7 @@ predictSex <- function(input,
     output <- .addSexMismatch(output, input, modality, reported_sex, sample_labels)
   }
   
-  output
+  .setMarkerCounts(output, .markerCountsWithDepth(marker_counts, signal))
 }
 
 # Is input a signal table (already-extracted signal, one row per sample)?
@@ -847,6 +900,15 @@ predictSex <- function(input,
       output$sample
     )
   } else if (is_named) {
+    found <- output$sample %in% names(reported_sex)
+    if (!any(found)) {
+      warning("None of the ", nrow(output), " sample names (e.g. '", output$sample[1], "') are among the names of ",
+              "reported_sex (e.g. '", names(reported_sex)[1], "'), so no sample has a reported sex. Name ",
+              "reported_sex by the sample names in the results.", call. = FALSE)
+    } else if (!all(found)) {
+      warning(sum(!found), " of ", nrow(output), " samples have no entry in reported_sex (e.g. '",
+              output$sample[which(!found)[1]], "'); their reported sex is NA.", call. = FALSE)
+    }
     unname(reported_sex[output$sample])
   } else if (modality == "RNA" && !is.character(input)) {
     # Unnamed RNA vector: one value per cell, reduced to one per sample
@@ -889,7 +951,7 @@ predictSex <- function(input,
   if (!verbose || is.null(reported_sex)) return(invisible(NULL))
   n_unrecognized <- sum(is.na(.standardizeReportedSex(reported_sex)))
   if (n_unrecognized > 0) {
-    message(format(Sys.time(), "%Y-%m-%d %X"), " : Reported sex was not recognized as male or ",
+    message(format(Sys.time(), "%Y-%m-%d %X"), " : Reported sex is missing or not recognized as male or ",
             "female for ", n_unrecognized, " of ", length(reported_sex),
             " sample(s), treated as missing.")
   }
@@ -919,7 +981,7 @@ predictSex <- function(input,
          "male_markers", if (rna_bam) " as data frames with chrom, start and end columns", ".", call. = FALSE)
   }
   markers <- tryCatch(
-    getSexMarkers(species = species, assay = modality, genome_build = build),
+    getSexMarkers(species = species, modality = modality, genome_build = build),
     error = function(e) {
       if (n_given == 0) stop(e)
       given <- if (!is.null(female_markers)) "female_markers" else "male_markers"
@@ -978,7 +1040,8 @@ predictSex <- function(input,
         stop("For modality = 'ATAC', female_markers/male_markers must be data ",
              "frames with chrom/start/end columns.", call. = FALSE)
       }
-      x <- x[, c("chrom", "start", "end")]
+      x <- x[, intersect(c("chrom", "start", "end", "name"), names(x))]
+      if ("name" %in% names(x)) x$name <- as.character(x$name)
       x$class <- cls
       x
     } else if (modality == "WGS") {

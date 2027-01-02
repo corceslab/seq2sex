@@ -4,13 +4,21 @@
 \alias{extractWGS}
 \title{Extract WGS signal}
 \usage{
-extractWGS(bam_file, markers, min_marker_reads_per_sample = 500)
+extractWGS(
+  bam_file,
+  markers,
+  reported_sex = NULL,
+  min_marker_reads_per_sample = 500
+)
 }
 \arguments{
 \item{bam_file}{path to an indexed BAM or CRAM file.}
 
-\item{markers}{a markers tibble from \code{getSexMarkers(assay = "WGS", ...)},
+\item{markers}{a markers tibble from \code{getSexMarkers(modality = "WGS", ...)},
 with columns \code{chrom} and \code{class} (\code{"female"} or \code{"male"}).}
+
+\item{reported_sex}{optional: the file's reported sex (one value), added
+as a \code{reported_sex} column.}
 
 \item{min_marker_reads_per_sample}{minimum mapped reads on the marker
 chromosomes (chrX and chrY together) for the sample to be called.
@@ -26,9 +34,12 @@ over the class's chromosomes (so chromosome length does not bias the
 ratio);
 \item \code{marker_reads}: mapped reads on the marker chromosomes;
 \item \code{evidence_ok}: \code{FALSE} if \code{female_signal} is 0 (chrX should
-never be empty) or \code{marker_reads} is below
+never be empty), if chrY is not in the file's header (with a
+warning), or if \code{marker_reads} is below
 \code{min_marker_reads_per_sample}.
 }
+The counts behind the signal, one row per sample and marker, are
+attached as the attribute \code{marker_counts} (see \code{\link[=predictSex]{predictSex()}}).
 }
 \description{
 Reads mapped-read counts per chromosome from a BAM/CRAM index with
@@ -45,7 +56,7 @@ round.
 if (nzchar(Sys.which("samtools"))) {
   bam <- system.file("extdata", "sample_data", "WGS", "HG00096.chrXY.subset.bam",
                      package = "seq2sex")
-  extractWGS(bam, getSexMarkers(species = "human", assay = "WGS"))
+  extractWGS(bam, getSexMarkers(species = "human", modality = "WGS"))
 }
 
 }

@@ -28,8 +28,9 @@ extractATACMatrix(
 Feature names must be regions (\code{chr1-1000-1500}, \code{chr1:1000-1500} or
 \code{chr1_1000_1500}), except for a \code{SummarizedExperiment} with row ranges.}
 
-\item{markers}{markers from \code{getSexMarkers(assay = "ATAC", ...)}, for the
-genome build the matrix uses.}
+\item{markers}{markers from \code{getSexMarkers(modality = "ATAC", ...)}, for the
+genome build the matrix uses (columns \code{chrom}, \code{start}, \code{end}, \code{class}
+and optionally \code{name}).}
 
 \item{sample_labels}{which sample each column belongs to: a metadata
 column name, or a vector with one value per column (per row of
@@ -59,6 +60,8 @@ Not used for matrices without chrY.}
 \value{
 a tibble with the columns of \code{\link[=extractATAC]{extractATAC()}}. Matrices without
 chrY have extra columns (see Details).
+The counts behind the signal, one row per sample and marker, are
+attached as the attribute \code{marker_counts} (see \code{\link[=predictSex]{predictSex()}}).
 }
 \description{
 Sums the counts of features (peaks or tiles) that overlap the marker
@@ -94,7 +97,7 @@ possible.
 }
 \examples{
 \dontrun{
-markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 extractATACMatrix("sample1/outs/filtered_peak_bc_matrix.h5", markers)
 extractATACMatrix(peak_matrix_se, markers, sample_labels = "donor")
 }

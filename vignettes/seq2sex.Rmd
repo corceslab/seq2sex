@@ -111,7 +111,7 @@ RNA_results <- predictSex(
 RNA_results$results
 ```
 
-`predictSex()` returns a list with `results` (the table above), `parameters` (thresholds and other settings) and `time` (seconds per step). The plotting functions take the whole list.
+`predictSex()` returns a list with `results` (the table above), `parameters` (thresholds and other settings), `time` (seconds per step) and `marker_counts` (the count of each marker in each sample, with the library size it is compared with; see `?predictSex`). With `donor_labels` it also holds `donors`. The plotting functions take the whole list.
 
 The input type is detected automatically. A plain count matrix works the same way:
 
@@ -142,13 +142,15 @@ plotSexRatio(RNA_results, plot_type = "histogram")
 plotSexSignal(RNA_results)
 ```
 
-`plotMarkerGenes()` shows the CPM of each marker gene per sample, so you can see which genes drove a call. It reads the RNA object again, so give it the same `sample_labels` as `predictSex()`. Markers missing from the data are listed below the plot.
+`plotMarkers()` shows the CPM of each marker gene per sample, so you can see which genes drove a call. It works from the results alone, for RNA, ATAC and WGS. Markers missing from the data are listed below the plot.
 
 ```{r, fig.height = 6, fig.width = 8, eval = requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("tidyr", quietly = TRUE)}
-plotMarkerGenes(sample_data, results = RNA_results, sample_labels = "sample")
+plotMarkers(RNA_results)
 ```
 
-`plot_type = "histogram"` draws a histogram per gene. `ggbeeswarm` and `ggrepel`, if installed, improve point and label placement.
+To look at other genes than those used for the calls, give the RNA object and your own markers: `plotMarkers(RNA_results, object = sample_data, sample_labels = "sample", markers = my_markers)`, with the same `sample_labels` as in `predictSex()`. `plot_type = "histogram"` draws a histogram per marker. `ggbeeswarm` and `ggrepel`, if installed, improve point and label placement.
+
+Which plot to use: `plotSexRatio()` for the call of each sample against the thresholds, `plotSexSignal()` for male against female signal, and `plotMarkers()` for the markers behind each call.
 
 ------
 
@@ -301,7 +303,7 @@ plotSexSignal(WGS_results)
 
 ## Combining signal and plotting
 
-* **Signal-table input**: `input` can be a data frame with `sample`, `male_signal` and `female_signal` (optional `evidence_ok` and `reported_sex`). Use it to classify several `extractATAC()` runs together under one set of thresholds.
+* **Signal-table input**: `input` can be a data frame with `sample`, `male_signal` and `female_signal` (optional `evidence_ok` and `reported_sex`). Use it to classify several `extractATAC()` runs together under one set of thresholds. The result then has no `marker_counts`, so `plotMarkers()` cannot draw it; giving `predictSex()` the files as a vector keeps them.
 * **Plot styling**: `seq2sexTheme()` and `seq2sexPalette()` style your own plots to match.
 
 ## How the thresholds are set

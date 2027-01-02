@@ -7,7 +7,7 @@
 #' @param object a Seurat object with a Signac `ChromatinAssay` and attached
 #'   fragment files, an `ArchRProject`, a `MarchRProject`, or a BPCells
 #'   `IterableFragments` object.
-#' @param markers markers from `getSexMarkers(assay = "ATAC", ...)`.
+#' @param markers markers from `getSexMarkers(modality = "ATAC", ...)`.
 #' @param sample_labels which sample each cell belongs to: a cell metadata
 #'   column name (required form for MarchR), or a vector with one value per
 #'   cell (required for BPCells, in the order of `BPCells::cellNames()`). If
@@ -20,6 +20,8 @@
 #' @param min_marker_reads_per_sample as in [extractATAC()] (default 50).
 #'
 #' @return a tibble with the columns of [extractATAC()].
+#'   The counts behind the signal, one row per sample and marker, are
+#'   attached as the attribute `marker_counts` (see [predictSex()]).
 #'
 #' @details
 #' Only the object's cells are counted. Fragment files (Signac) or Arrow
@@ -30,7 +32,7 @@
 #'
 #' @examples
 #' \dontrun{
-#' markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+#' markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 #' extractATACObject(signac_object, markers, sample_labels = "donor")
 #' extractATACObject(archr_project, markers)
 #' extractATACObject(marchr_project, markers, sample_labels = "donor")
@@ -80,10 +82,11 @@ extractATACObject <- function(object,
   result <- .summariseATACCounts(pb, markers, sample_levels, min_marker_reads_per_sample)
   if (!is.null(ref_chrom)) {
     ref <- .sumBySample(cell_ref[cells$cell], cells$sample, sample_levels)
-    result <- tibble::add_column(result, autosomal_reference_counts = ref, .before = "evidence_ok")
+    result <- .keepMarkerCounts(tibble::add_column(result, autosomal_reference_counts = ref, .before = "evidence_ok"), result)
   }
   if ("reported_sex" %in% names(cells)) {
-    result$reported_sex <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
+    rs <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
+    result <- .keepMarkerCounts(dplyr::mutate(result, reported_sex = rs), result)
   }
   result
 }
@@ -189,10 +192,7 @@ extractATACObject <- function(object,
     file_chroms <- Rsamtools::seqnamesTabix(tbx)
     chrom <- .matchChromNames(markers$chrom, file_chroms)
     ok <- !is.na(chrom)
-    if (!any(ok)) {
-      stop("None of the marker chromosomes were found in ", s$path,
-           ". Check that genome_build matches the genome the data were aligned to.", call. = FALSE)
-    }
+    .checkFragmentChroms(chrom, markers, s$path)
     gr <- GenomicRanges::GRanges(chrom[ok], IRanges::IRanges(markers$start[ok] + 1, markers$end[ok]))
     lines <- Rsamtools::scanTabix(tbx, param = gr)
     cell_of_barcode <- stats::setNames(names(s$cells), unname(s$cells))
@@ -227,11 +227,7 @@ extractATACObject <- function(object,
   # The marker chromosomes in the project's naming ("chrX" or "X")
   chrom <- .archrChromNames(object, markers$chrom)
   ok <- !is.na(chrom)
-  if (!any(ok)) {
-    stop("None of the marker chromosomes (", paste(unique(markers$chrom), collapse = ", "),
-         ") were found in the ArchR project. Check that genome_build matches the genome the data were ",
-         "aligned to.", call. = FALSE)
-  }
+  .checkFragmentChroms(chrom, markers, "the ArchR project")
   regions <- GenomicRanges::GRanges(chrom[ok], IRanges::IRanges(markers$start[ok] + 1, markers$end[ok]))
   frags <- get_frags(ArchRProj = object, subsetBy = regions, cellNames = keep_cells)
   frags <- frags[vapply(frags, length, integer(1)) > 0]
@@ -442,7 +438,8 @@ extractATACObject <- function(object,
   result <- .summariseWithReference(.pseudobulkRegions(do.call(cbind, counts), reps, levels), read_markers,
                                     levels, min_marker_reads_per_sample, reference_found = ref_found)
   if ("reported_sex" %in% names(cells)) {
-    result$reported_sex <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
+    rs <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
+    result <- .keepMarkerCounts(dplyr::mutate(result, reported_sex = rs), result)
   }
   result
 }
@@ -450,11 +447,8 @@ extractATACObject <- function(object,
 # Marker region x cell fragment counts (sparse), rows in markers order
 .regionCountsBPCells <- function(frags, markers) {
   chrom <- .matchChromNames(markers$chrom, BPCells::chrNames(frags))
+  .checkFragmentChroms(chrom, markers, "the fragments")
   ok <- which(!is.na(chrom))
-  if (length(ok) == 0) {
-    stop("None of the marker chromosomes were found in the fragments. Check that genome_build matches ",
-         "the genome the data were aligned to.", call. = FALSE)
-  }
   ranges <- data.frame(chr = chrom[ok], start = markers$start[ok], end = markers$end[ok])
   ord <- order(match(ranges$chr, BPCells::chrNames(frags)), ranges$start, ranges$end)
   pm <- BPCells::peak_matrix(frags, ranges[ord, ], mode = "overlaps", zero_based_coords = TRUE)

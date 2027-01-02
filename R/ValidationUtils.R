@@ -74,44 +74,65 @@
 
 # Collapse a per-cell vector to one value per sample ---------------------------
 #
-# Takes the first value in each sample, in the order of sample_order.
-# For reported sex: a sample whose cells are reported as more than one
-# sex (M, F or mixed, see .standardizeReportedSex()) is "mixed", with one
-# warning. Values that are not a recognized sex are never compared.
+# For reported sex. Each sample takes the first recognized value among its
+# cells (M, F or mixed, see .standardizeReportedSex()), in the order of
+# sample_order; a sample with no recognized value keeps its first value (so
+# it counts as missing). A sample whose cells are reported as more than one
+# sex is "mixed". Either way, a warning names the samples whose cells do not
+# all give the same value: cells of both sexes, or cells with and cells
+# without a recognized sex.
 
 .collapsePerCellToSample <- function(per_cell_values, per_cell_reps, sample_order) {
   reps <- factor(per_cell_reps)
-  per_sample <- tapply(per_cell_values, reps, function(x) x[1])
+  values <- as.character(per_cell_values)
+  std <- .standardizeReportedSex(values)
+  per_sample <- tapply(seq_along(values), reps, function(i) {
+    ok <- i[!is.na(std[i])]
+    values[if (length(ok)) ok[1] else i[1]]
+  })
   per_sample <- stats::setNames(as.character(per_sample), names(per_sample))
-  n_sexes <- tapply(.standardizeReportedSex(per_cell_values), reps, function(x) length(unique(x[!is.na(x)])))
+  n_sexes <- tapply(std, reps, function(x) length(unique(x[!is.na(x)])))
+  n_missing <- tapply(std, reps, function(x) sum(is.na(x)))
+  n_cells <- tapply(std, reps, length)
   several <- names(n_sexes)[!is.na(n_sexes) & n_sexes > 1]
+  partial <- names(n_sexes)[!is.na(n_sexes) & n_sexes == 1 & n_missing > 0]
   if (length(several) > 0) {
     per_sample[several] <- "mixed"
     warning(length(several), " sample(s) have cells reported as more than one sex (e.g. '", several[1],
             "'); their reported sex is set to 'mixed'.", call. = FALSE)
+  }
+  if (length(partial) > 0) {
+    warning(length(partial), " sample(s) have cells with a reported sex and cells without one (e.g. '", partial[1],
+            "': ", n_missing[[partial[1]]], " of ", n_cells[[partial[1]]], " cells without); the reported sex of ",
+            "the other cells is used.", call. = FALSE)
   }
   unname(per_sample[sample_order])
 }
 
 # Standardize a reported_sex vector to "M"/"F"/"mixed"/NA ---------------------------
 #
-# Read by first letter, ignoring case. Anything else ("unknown", blank, NA)
-# becomes NA, so it counts as missing rather than as a different sex.
+# Whole values are matched, ignoring case and surrounding spaces: "m",
+# "male", "males", "man", "men", "boy", "boys" give M; "f", "female",
+# "females", "woman", "women", "girl", "girls" give F. Anything else
+# ("unknown", "missing", "multiple", blank, NA) becomes NA, so it counts as
+# missing rather than as a different sex.
 #
 # "mixed": a sample known to hold cells of both sexes, e.g. a pool
 # of male and female donors (also "mix", "both", "ambiguous", "pooled mixed",
-# "mixed sex", "M/F", "M+F", "male and female", ...). The pattern is applied
-# after the first-letter rule and overrides it, so "mixed" is not read as "M".
+# "mixed sex", "M/F", "M+F", "male and female", ...).
 # "mixed" is never used for calibration; its expected call is "ambiguous".
 
 .MIXED_REPORTED_SEX <- paste0("^(mixed|mix|both|ambiguous|pooled[ _-]?mixed|mixed[ _-]?sex(es)?|",
                               "m ?[/+&] ?f|f ?[/+&] ?m|",
                               "males? ?(and|&|[+]|/) ?females?|females? ?(and|&|[+]|/) ?males?)$")
+.MALE_REPORTED_SEX <- c("m", "male", "males", "man", "men", "boy", "boys")
+.FEMALE_REPORTED_SEX <- c("f", "female", "females", "woman", "women", "girl", "girls")
 
 .standardizeReportedSex <- function(reported_sex) {
   x <- tolower(trimws(as.character(reported_sex)))
-  std <- toupper(substr(x, 1, 1))
-  std[!std %in% c("M", "F")] <- NA_character_
+  std <- rep(NA_character_, length(x))
+  std[x %in% .MALE_REPORTED_SEX] <- "M"
+  std[x %in% .FEMALE_REPORTED_SEX] <- "F"
   std[!is.na(x) & grepl(.MIXED_REPORTED_SEX, x)] <- "mixed"
   std
 }

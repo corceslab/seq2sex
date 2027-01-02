@@ -149,7 +149,7 @@ test_that("an uncalibrated call on a reported mixed sample is not colored as a m
 # 5. Own markers drop the chrX-only reference ---------------------------
 
 test_that("overriding one marker class drops the reference used for calls from chrX alone", {
-  shipped <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+  shipped <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
   expect_true("reference" %in% seq2sex:::.withChrXOnlyReference(shipped)$class)
   own <- seq2sex:::.overrideMarkers(shipped, "ATAC", NULL, edge_regions("chrY", 5000, 6000))
   expect_null(attr(own, "species"))
@@ -230,7 +230,7 @@ test_that("use_assay is still flagged as unused for an ATAC fragment file", {
 # 12. getSexMarkers() lists only marker files ---------------------------
 
 test_that("the missing-marker error lists only marker files", {
-  err <- tryCatch(getSexMarkers(species = "rat", assay = "WGS"), error = conditionMessage)
+  err <- tryCatch(getSexMarkers(species = "rat", modality = "WGS"), error = conditionMessage)
   expect_match(err, "Available marker files")
   expect_no_match(err, "README")
 })

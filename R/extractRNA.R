@@ -16,7 +16,7 @@
 #'     kallisto, or a gene x sample count table (e.g. nf-core/rnaseq
 #'     `salmon.merged.gene_counts.tsv`).
 #'   }
-#' @param markers a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
+#' @param markers a markers tibble from `getSexMarkers(modality = "RNA", ...)`.
 #' @param sample_labels which sample each column belongs to: a metadata
 #'   column name, or a vector of length `ncol(object)`. Columns labeled `NA`
 #'   are dropped, with a message. Required for cell-level data. Defaults:
@@ -25,6 +25,10 @@
 #'   column names of a multi-sample table) for a path. For a path, one value
 #'   renames the sample, and for Cell Ranger output one value per barcode
 #'   splits it into samples.
+#' @param reported_sex optional reported sex: a metadata column name or one
+#'   value per cell (combined per sample as in [predictSex()]), or one value
+#'   per sample (named by sample, or in the order the samples first appear).
+#'   Added as a `reported_sex` column.
 #' @param use_assay the assay to read. Default `NULL`: the active assay
 #'   (Seurat), `"GeneExpressionMatrix"` (MarchR) or `"counts"`. If there is no
 #'   `"counts"` assay it stops and lists the assays, so normalized values are
@@ -44,6 +48,8 @@
 #'   `n_male_genes_measured`, `n_female_genes_measured` (marker genes in the
 #'   data), `evidence_ok` and `absent_marker_class` (`NA`, `"male"` or
 #'   `"female"`).
+#'   The counts behind the signal, one row per sample and marker, are
+#'   attached as the attribute `marker_counts` (see [predictSex()]).
 #'
 #' @details
 #' **Bulk and single-cell input.** For a bulk matrix, use
@@ -75,18 +81,19 @@
 #'
 #' @examples
 #' data(sample_data)
-#' markers <- getSexMarkers(species = "human", assay = "RNA")
+#' markers <- getSexMarkers(species = "human", modality = "RNA")
 #' extractRNA(sample_data, markers, sample_labels = "sample")
 #'
 #' @export
 extractRNA <- function(object,
                        markers,
                        sample_labels = NULL,
+                       reported_sex = NULL,
                        use_assay = NULL,
                        use_layer = NULL,
                        min_marker_reads_per_sample = 20) {
   .checkMinMarkerReads(min_marker_reads_per_sample)
   .getMatrix(object, markers = markers, sample_labels = sample_labels,
              use_assay = use_assay, use_layer = use_layer,
-             min_marker_reads_per_sample = min_marker_reads_per_sample)
+             min_marker_reads_per_sample = min_marker_reads_per_sample, reported_sex = reported_sex)
 }

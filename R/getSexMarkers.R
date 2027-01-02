@@ -1,15 +1,15 @@
-#' Get the shipped sex markers for a species, assay and genome build
+#' Get the shipped sex markers for a species, modality and genome build
 #'
-#' Reads the marker file for `species` and `assay` from
+#' Reads the marker file for `species` and `modality` from
 #' `system.file("extdata", "markers", package = "seq2sex")`. Stops, listing
 #' the available files, if there is none for the combination. For other
 #' genes, regions, species or builds, give both `female_markers` and
 #' `male_markers` to [predictSex()].
 #'
-#' @param assay one of `"RNA"`, `"ATAC"`, `"WGS"`.
+#' @param modality one of `"RNA"`, `"ATAC"`, `"WGS"`.
 #' @inheritParams predictSex
 #'
-#' @return a tibble of markers. The columns depend on `assay`:
+#' @return a tibble of markers. The columns depend on `modality`:
 #'   - `RNA` without `genome_build`: `gene`, `class` (`"female"` or `"male"`)
 #'     and `aliases`, other names of the gene separated by `";"` (Ensembl IDs,
 #'     and NCBI `LOC` IDs where a gene has no symbol). A marker missing from
@@ -20,24 +20,28 @@
 #'     `class` and `gene`, one row per gene locus. Builds: human hg38, hg19;
 #'     mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4;
 #'     rat rn7, rn6.
-#'   - `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`).
+#'   - `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`)
+#'     and `name`, a short label for the region (the promoter's gene, such as
+#'     `"DDX3Y"`, or `"FIRRE_3"`), used by [plotMarkers()]. Your own regions without a name are labeled
+#'     by their coordinates (`chrX:73850473-73852983`).
 #'   - `WGS`: `chrom`, `class` (`"female"` or `"male"`).
 #'
 #' @examples
-#' getSexMarkers(species = "human", assay = "RNA")
-#' getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm39")
-#' getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
+#' getSexMarkers(species = "human", modality = "RNA")
+#' getSexMarkers(species = "mouse", modality = "ATAC", genome_build = "mm39")
+#' getSexMarkers(species = "human", modality = "RNA", genome_build = "hg38")
 #'
 #' @export
 getSexMarkers <- function(species = c("human", "mouse", "chimp", "macaque",
                                        "marmoset", "rat"),
-                             assay = c("RNA", "ATAC", "WGS"),
-                             genome_build = NULL) {
+                          modality = c("RNA", "ATAC", "WGS"),
+                          genome_build = NULL) {
   species <- match.arg(species)
-  assay <- match.arg(assay)
+  modality <- match.arg(modality)
+  assay <- modality
 
   if (assay == "ATAC" && is.null(genome_build)) {
-    stop("genome_build is required for assay = 'ATAC' (e.g. 'hg38', 'hg19', 'mm10', 'mm39')",
+    stop("genome_build is required for modality = 'ATAC' (e.g. 'hg38', 'hg19', 'mm10', 'mm39')",
          call. = FALSE)
   }
 
@@ -66,10 +70,10 @@ getSexMarkers <- function(species = c("human", "mouse", "chimp", "macaque",
                              colClasses = c("character", "numeric", "numeric", "character", "character"))
     tibble::as_tibble(bed)
   } else if (assay == "ATAC") {
-    bed <- utils::read.delim(path, header = FALSE,
-                              col.names = c("chrom", "start", "end", "class"),
-                              colClasses = c("character", "integer", "integer", "character"))
-    out <- tibble::as_tibble(bed)
+    bed <- utils::read.delim(path, header = FALSE, colClasses = "character")
+    out <- tibble::tibble(chrom = bed[[1]], start = as.integer(bed[[2]]), end = as.integer(bed[[3]]),
+                          class = bed[[4]])
+    if (ncol(bed) >= 5) out$name <- bed[[5]]
     # Read by extractATACMatrix() for a call from chrX alone (matrices without chrY)
     attr(out, "species") <- species
     out

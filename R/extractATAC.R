@@ -6,7 +6,7 @@
 #'
 #' @details
 #' **Fragment files** need `bedtools`, and `tabix` if indexed (see
-#' `checkDependencies()`). A `.tbi` index makes reading faster. A fragment
+#' `checkDependencies()`). A tabix index (`.tbi` or `.csi`) makes reading faster. A fragment
 #' counts once per region it overlaps. Chromosome names match with or
 #' without the `chr` prefix. For a pooled, multi-donor file, give
 #' `cell_metadata` (or `barcode_labels` and `sample_labels`) to get one row
@@ -21,29 +21,33 @@
 #' **Count matrices** (a Cell Ranger matrix folder or `.h5`, `.mtx`, `.h5ad`,
 #' or a table with one region per row) are passed to [extractATACMatrix()].
 #'
-#' @param frag_file path to a fragment file (`*.tsv.gz`, gzipped or plain),
+#' @param input path to a fragment file (`*.tsv.gz`, gzipped or plain),
 #'   an indexed BAM or CRAM file, or a count matrix. Without
 #'   `cell_metadata`, the sample is named after the file
 #'   (`sample1.fragments.tsv.gz` gives `sample1`), or its folder if the name
 #'   is generic (`sample1/outs/fragments.tsv.gz` gives `sample1`).
-#' @param markers markers from `getSexMarkers(assay = "ATAC", ...)`, with
-#'   columns `chrom`, `start`, `end`, `class`.
+#' @param markers markers from `getSexMarkers(modality = "ATAC", ...)`, with
+#'   columns `chrom`, `start`, `end`, `class` and optionally `name`.
+#' @param sample_labels the sample of each cell: a column of
+#'   `cell_metadata` (default: the `"sample"` column), or a vector with one
+#'   value per cell. Without `cell_metadata`, give it and `barcode_labels` as
+#'   vectors.
+#' @param reported_sex optional reported sex. For a pooled file, one value
+#'   per cell, given like `sample_labels` (default: a `"reported_sex"`
+#'   column of `cell_metadata`; see [predictSex()] for how cells are
+#'   combined). For a file that is one sample, one value. Added as a
+#'   `reported_sex` column.
 #' @param cell_metadata optional data frame with one row per cell, to split
 #'   a pooled file by sample. Barcodes not in it, and cells with no sample,
 #'   are dropped. Stops if no barcode matches, and warns if under 10% of the
 #'   marker-region fragments match.
-#' @param barcode_labels,sample_labels each a column of `cell_metadata`, or
-#'   a vector with one value per cell. Default: the `"barcode"` column (or
-#'   row names) and the `"sample"` column. Without `cell_metadata`, give
-#'   both as vectors. Barcodes must be unique.
-#' @param reported_sex optional reported sex per cell, given like
-#'   `sample_labels` (default: a `"reported_sex"` column of `cell_metadata`).
-#'   A sample whose cells disagree gets `"mixed"`, with a warning. For a
-#'   single-donor file, give it to [predictSex()] instead.
-#' @param min_marker_reads_per_sample minimum marker-region fragments for a
-#'   sample to be called (default 50). See [predictSex()].
+#' @param barcode_labels the barcode of each cell: a column of
+#'   `cell_metadata` (default: the `"barcode"` column, or the row names), or a
+#'   vector with one value per cell. Barcodes must be unique.
 #' @param use_assay for an `.h5ad` file only: the layer to read (default
 #'   `X`).
+#' @param min_marker_reads_per_sample minimum marker-region fragments for a
+#'   sample to be called (default 50). See [predictSex()].
 #'
 #' @return a tibble with one row per sample and columns `sample`,
 #'   `male_signal` and `female_signal` (fragment counts), `marker_reads`
@@ -53,6 +57,8 @@
 #'   `reported_sex`. `autosomal_reference_counts` is the fragment count on
 #'   human chr21 or mouse chr19, a measure of depth (built-in markers only;
 #'   `NA` if the chromosome is missing).
+#'   The counts behind the signal, one row per sample and marker, are
+#'   attached as the attribute `marker_counts` (see [predictSex()]).
 #'
 #' @examples
 #' # A pooled fragment file split into one pseudobulk per donor (needs
@@ -60,20 +66,20 @@
 #' if (nzchar(Sys.which("bedtools")) && nzchar(Sys.which("tabix"))) {
 #'   atac_dir <- system.file("extdata", "sample_data", "ATAC", package = "seq2sex")
 #'   cell_metadata <- read.delim(file.path(atac_dir, "ATAC_cell_metadata.tsv"))
-#'   markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+#'   markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 #'   extractATAC(file.path(atac_dir, "ATAC.fragments.tsv.bgz"), markers,
 #'               cell_metadata = cell_metadata)
 #' }
 #'
 #' @export
-extractATAC <- function(frag_file, 
-                        markers, 
-                        cell_metadata = NULL,
-                        barcode_labels = NULL,
+extractATAC <- function(input,
+                        markers,
                         sample_labels = NULL,
                         reported_sex = NULL,
-                        min_marker_reads_per_sample = 50,
-                        use_assay = NULL) {
+                        cell_metadata = NULL,
+                        barcode_labels = NULL,
+                        use_assay = NULL,
+                        min_marker_reads_per_sample = 50) {
   .checkMinMarkerReads(min_marker_reads_per_sample)
   # Organize cell metadata
   if (is.null(cell_metadata) && (!is.null(barcode_labels) || !is.null(sample_labels))) {
@@ -95,39 +101,41 @@ extractATAC <- function(frag_file,
     reported_sex <- if ("reported_sex" %in% names(cell_metadata)) "reported_sex" else NULL
   }
 
-  if (is.null(cell_metadata)) {
-    .warnIfUnused(reported_sex, "reported_sex",
-                  "in extractATAC() without cell_metadata; give it to predictSex() instead")
+  one_reported <- if (is.null(cell_metadata)) reported_sex else NULL
+  if (length(one_reported) > 1 && !.isATACMatrixPath(input)) {
+    stop("Without cell_metadata the file is one sample, so reported_sex must be one value (", length(one_reported),
+         " given). To split a pooled file by sample, give cell_metadata.", call. = FALSE)
   }
 
-  if (.isATACMatrixPath(frag_file)) {
+  if (.isATACMatrixPath(input)) {
     if (is.null(cell_metadata)) reported_sex <- NULL
-    return(extractATACMatrix(frag_file, markers, sample_labels = sample_labels, reported_sex = reported_sex,
+    .warnIfUnused(one_reported, "reported_sex", "for a count matrix without cell_metadata")
+    return(extractATACMatrix(input, markers, sample_labels = sample_labels, reported_sex = reported_sex,
                              cell_metadata = cell_metadata, barcode_labels = barcode_labels,
                              use_assay = use_assay, min_marker_reads_per_sample = min_marker_reads_per_sample))
   }
   .warnIfUnused(use_assay, "use_assay", "for a fragment, BAM or CRAM file (only for an .h5ad matrix file)")
 
-  if (.isBamPath(frag_file)) {
+  if (.isBamPath(input)) {
     if (!is.null(cell_metadata)) {
       stop("A BAM file is counted as one sample. To split a pooled file by donor, give its fragment ",
            "file with cell_metadata.", call. = FALSE)
     }
-    return(.extractATACBam(frag_file, markers, min_marker_reads_per_sample))
+    return(.withOneReportedSex(.extractATACBam(input, markers, min_marker_reads_per_sample), one_reported))
   }
 
   if (!is.null(cell_metadata)) {
-    return(.extractATACBySample(frag_file, markers, cell_metadata,
+    return(.extractATACBySample(input, markers, cell_metadata,
                                    barcode_labels, sample_labels, reported_sex,
                                    min_marker_reads_per_sample))
   }
 
-  name <- .sampleNameFromPath(frag_file)
+  name <- .sampleNameFromPath(input)
   read_markers <- .withFragmentReference(markers)
-  hits <- .fragmentRegionCounts(frag_file, read_markers)
+  hits <- .fragmentRegionCounts(input, read_markers)
   pb <- .regionCountsFromHits(hits$region, rep(name, nrow(hits)), name, nrow(read_markers), hits$n)
-  .summariseWithReference(pb, read_markers, name, min_marker_reads_per_sample,
-                          attr(hits, "reference_found"))
+  .withOneReportedSex(.summariseWithReference(pb, read_markers, name, min_marker_reads_per_sample,
+                                              attr(hits, "reference_found")), one_reported)
 }
 
 # Pooled multi-donor extraction path for extractATAC() ---------------------------
@@ -155,7 +163,8 @@ extractATAC <- function(frag_file,
   result <- .summariseWithReference(pb, read_markers, sample_levels, min_marker_reads_per_sample, attr(hits, "reference_found"))
 
   if ("reported_sex" %in% names(cells)) {
-    result$reported_sex <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
+    rs <- .collapsePerCellToSample(cells$reported_sex, cells$sample, result$sample)
+    result <- .keepMarkerCounts(dplyr::mutate(result, reported_sex = rs), result)
   }
   result
 }
@@ -184,7 +193,7 @@ extractATAC <- function(frag_file,
                                  sample_names, min_marker_reads_per_sample)
   if (!any(is_ref)) return(result)
   ref <- if (isTRUE(reference_found)) unname(pb[which(is_ref)[1], ]) else NA_real_
-  tibble::add_column(result, autosomal_reference_counts = ref, .before = "evidence_ok")
+  .keepMarkerCounts(tibble::add_column(result, autosomal_reference_counts = ref, .before = "evidence_ok"), result)
 }
 
 # Fragments per barcode and marker region ---------------------------
@@ -198,7 +207,7 @@ extractATAC <- function(frag_file,
 # "X").
 .fragmentRegionCounts <- function(frag_file, markers) {
   if (!file.exists(frag_file)) stop("File not found: ", frag_file, call. = FALSE)
-  has_index <- file.exists(paste0(frag_file, ".tbi"))
+  has_index <- file.exists(paste0(frag_file, ".tbi")) || file.exists(paste0(frag_file, ".csi"))
   .requireTools(c("bedtools", if (has_index) "tabix"), "to read an ATAC fragment file")
   # With an index the chromosomes are listed before reading; otherwise the
   # naming is taken from the first fragments and the chromosomes are checked
@@ -219,8 +228,17 @@ extractATAC <- function(frag_file,
 
   fetch <- if (has_index) {
     # tabix prints a fragment once for each region it overlaps; the unique
-    # lines are kept so that each fragment is counted once per region
-    sprintf("tabix %s -R %s | LC_ALL=C sort -u", shQuote(frag_file), shQuote(bed_file))
+    # lines are kept so that each fragment is counted once per region. The
+    # reference chromosome is one region, read on its own without that sort.
+    mk_file <- tempfile(fileext = ".bed")
+    on.exit(unlink(mk_file), add = TRUE)
+    writeLines(bed[!is_ref[ok]], mk_file)
+    ref_i <- which(ok & is_ref)
+    ref_cmd <- if (length(ref_i)) {
+      sprintf(" && tabix %s %s", shQuote(frag_file), shQuote(sprintf("%s:%.0f-%.0f", chrom[ref_i[1]],
+                                                                   markers$start[ref_i[1]] + 1, markers$end[ref_i[1]])))
+    } else ""
+    sprintf("( tabix %s -R %s | LC_ALL=C sort -u%s )", shQuote(frag_file), shQuote(mk_file), ref_cmd)
   } else {
     # The whole file is read once; the name of each new chromosome is written
     # to chrom_file on the way (created empty first, for a file without
@@ -257,8 +275,8 @@ extractATAC <- function(frag_file,
   out
 }
 
-# Stops when none of the marker chromosomes are in a fragment file, and
-# warns when none of the male ones are. chrom: the marker chromosomes as
+# Stops when none of the marker chromosomes are in a fragment file (or BAM
+# file, or ATAC object), and warns when none of the male ones are. chrom: the marker chromosomes as
 # named in the file, NA for those not in it.
 .checkFragmentChroms <- function(chrom, markers, frag_file) {
   ok <- !is.na(chrom)
@@ -325,7 +343,7 @@ extractATAC <- function(frag_file,
   "Check that the file exists and is a fragment file (tab-separated chrom, start, end, barcode; ",
   "plain text or gzip), and that bedtools (and, for an indexed file, tabix) is installed ",
   "(checkDependencies(\"ATAC\")). ",
-  "A large file without a tabix index (.tbi) can also run out of memory; index it with 'tabix -p bed'."
+  "A large file without a tabix index (.tbi or .csi) can also run out of memory; index it with 'tabix -p bed'."
 )
 
 # ATAC from a BAM file ---------------------------
@@ -342,10 +360,7 @@ extractATAC <- function(frag_file,
   sample_name <- .sampleNameFromPath(bam_file)
   idx <- .samtoolsIdxstats(bam_file)
   bam_chrom <- .matchChromNames(markers$chrom, idx$chrom)
-  if (all(is.na(bam_chrom))) {
-    stop("None of the marker chromosomes (", paste(unique(markers$chrom), collapse = ", "), ") were found in ",
-         bam_file, ". Check that genome_build matches the genome this file was aligned to.", call. = FALSE)
-  }
+  .checkFragmentChroms(bam_chrom, markers, bam_file)
   n_frags <- vapply(seq_len(nrow(markers)), function(i) {
     if (is.na(bam_chrom[i])) return(0)
     .samtoolsFragmentCount(bam_file, bam_chrom[i], markers$start[i], markers$end[i], .MIN_BAM_MAPPING_QUALITY)

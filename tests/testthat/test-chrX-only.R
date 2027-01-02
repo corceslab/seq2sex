@@ -1,7 +1,7 @@
 # Peak matrices without chrY features: sex is called from the female regions
 # alone, scaled to the counts on chr21.
 
-atac_markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+atac_markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 
 # Donors x 40 cells; females have ~20x the female-region signal of males.
 # tiles = TRUE lays the chr21 features on a 500 bp grid.

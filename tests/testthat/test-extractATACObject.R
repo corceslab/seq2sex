@@ -1,7 +1,7 @@
 # ATAC from Signac objects and ArchR projects.
 
 atac_dir <- system.file("extdata", "sample_data", "ATAC", package = "seq2sex")
-atac_markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+atac_markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 
 test_that("fragment overlaps are counted per region (ArchR fragment form)", {
   skip_if_not_installed("GenomicRanges")

@@ -3,7 +3,7 @@
 #' Checks the command-line tools needed for a modality's file input:
 #' \itemize{
 #'   \item `"ATAC"`: `bedtools` for fragment files, `tabix` for indexed
-#'   (`.tbi`) fragment files, `samtools` for BAM or CRAM files. Matrices and
+#'   (`.tbi` or `.csi`) fragment files, `samtools` for BAM or CRAM files. Matrices and
 #'   ATAC objects need none.
 #'   \item `"WGS"` and `"RNA"`: `samtools` for BAM or CRAM files. Other RNA
 #'   input needs none.

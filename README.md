@@ -43,6 +43,7 @@ res <- predictSex(input = seurat_object, modality = "RNA", species = "human",
                   sample_labels = "donor", reported_sex = "sex")
 res$results
 plotSexRatio(res)
+plotMarkers(res)    # the markers behind each call
 ```
 
 See the [tutorial](https://www.corceslab.com/seq2sex/articles/seq2sex.html) for RNA, ATAC and WGS examples. It runs in under 10 minutes on a laptop.

@@ -53,10 +53,11 @@ reference:
     contents:
       - classifySex
   - title: Plots
+    desc: The calls against the thresholds, male against female signal, and the markers behind each call.
     contents:
       - plotSexRatio
       - plotSexSignal
-      - plotMarkerGenes
+      - plotMarkers
       - getMarkerCPM
       - seq2sexTheme
       - seq2sexPalette

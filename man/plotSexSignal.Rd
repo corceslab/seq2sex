@@ -21,14 +21,16 @@ A \code{reported_sex} column adds mismatch coloring. With a \code{sample} column
 too, mismatches are listed and labeled.}
 
 \item{male_threshold, female_threshold}{the thresholds to draw. Default
-\code{NULL}: from \code{results$parameters} for the \code{\link[=predictSex]{predictSex()}} list, otherwise
-the modality defaults (RNA 2 and 0.1, ATAC 0.5 and 0.1, WGS 0.5 and
-0.2). The modality comes from a \code{modality} column or attribute, and is
+\code{NULL}: from \code{results$parameters} for the \code{\link[=predictSex]{predictSex()}} list, or those
+stored with a results table from \code{\link[=predictSex]{predictSex()}} (a table combined from
+several calls keeps those of the first, so give them here); otherwise
+the modality defaults (RNA 2 and 0.1, ATAC 0.5 and 0.1, WGS 0.5 and 0.2). The modality comes from a \code{modality} column or attribute, and is
 taken as RNA if unknown.}
 
 \item{pseudocount}{added to both signals on the log scale, so the axes
 match the classified ratio and zero signals stay on the plot. Default
-\code{NULL}: from \code{results$parameters} if available, otherwise 1.}
+\code{NULL}: from \code{results$parameters}, or the one stored with a results
+table from \code{\link[=predictSex]{predictSex()}}; otherwise 1 (0 for WGS).}
 
 \item{log_scale}{plot \code{log10(signal + pseudocount)} (default) or the
 signal.}

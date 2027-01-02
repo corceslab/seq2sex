@@ -248,10 +248,10 @@ test_that(".mismatchSubtitleLines returns NULL when nothing is flagged", {
 })
 
 # ---------------------------------------------------------------------------
-# plotMarkerGenes
+# plotMarkers
 # ---------------------------------------------------------------------------
 
-test_that("plotMarkerGenes colors by reported_sex alone when predicted_sex is absent", {
+test_that("plotMarkers colors by reported_sex alone when predicted_sex is absent", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
 
@@ -259,7 +259,7 @@ test_that("plotMarkerGenes colors by reported_sex alone when predicted_sex is ab
   markers <- makeTestMarkers()
   reported <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts), reported_sex = reported)
 
   expect_true("reported_sex" %in% names(p$data))
@@ -275,7 +275,7 @@ test_that("plotMarkerGenes colors by reported_sex alone when predicted_sex is ab
   expect_equal(p$labels$fill, "Reported sex")
 })
 
-test_that("plotMarkerGenes normalizes lenient reported_sex spellings (male/female)", {
+test_that("plotMarkers normalizes lenient reported_sex spellings (male/female)", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
 
@@ -283,13 +283,13 @@ test_that("plotMarkerGenes normalizes lenient reported_sex spellings (male/femal
   markers <- makeTestMarkers()
   reported <- c(s1 = "male", s2 = "male", s3 = "female", s4 = "female")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts), reported_sex = reported)
 
   expect_setequal(unique(p$data$reported_sex), c("M", "F"))
 })
 
-test_that("plotMarkerGenes subtitle is unset when nothing mismatches", {
+test_that("plotMarkers subtitle is unset when nothing mismatches", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
 
@@ -298,7 +298,7 @@ test_that("plotMarkerGenes subtitle is unset when nothing mismatches", {
   reported  <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted)
 
@@ -307,7 +307,7 @@ test_that("plotMarkerGenes subtitle is unset when nothing mismatches", {
   expect_null(p$labels$subtitle)
 })
 
-test_that("plotMarkerGenes respects an explicit subtitle override, skipping auto-generation", {
+test_that("plotMarkers respects an explicit subtitle override, skipping auto-generation", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
 
@@ -316,7 +316,7 @@ test_that("plotMarkerGenes respects an explicit subtitle override, skipping auto
   reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted,
                         title = "My title", subtitle = "My subtitle")
@@ -326,11 +326,11 @@ test_that("plotMarkerGenes respects an explicit subtitle override, skipping auto
 })
 
 # ---------------------------------------------------------------------------
-# plotMarkerGenes legend title: "Predicted sex", or "Reported sex" when only
+# plotMarkers legend title: "Predicted sex", or "Reported sex" when only
 # reported_sex is given
 # ---------------------------------------------------------------------------
 
-test_that("plotMarkerGenes fill label is 'Predicted sex' when predicted_sex is supplied, even alongside reported_sex", {
+test_that("plotMarkers fill label is 'Predicted sex' when predicted_sex is supplied, even alongside reported_sex", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
 
@@ -339,14 +339,14 @@ test_that("plotMarkerGenes fill label is 'Predicted sex' when predicted_sex is s
   reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted)
 
   expect_equal(p$labels$fill, "Predicted sex")
 })
 
-test_that("plotMarkerGenes fill label is 'Predicted sex' when only predicted_sex is supplied", {
+test_that("plotMarkers fill label is 'Predicted sex' when only predicted_sex is supplied", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
 
@@ -354,13 +354,13 @@ test_that("plotMarkerGenes fill label is 'Predicted sex' when only predicted_sex
   markers <- makeTestMarkers()
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts), predicted_sex = predicted)
 
   expect_equal(p$labels$fill, "Predicted sex")
 })
 
-test_that("plotMarkerGenes dotplot fill label is 'Reported sex' when only reported_sex is supplied", {
+test_that("plotMarkers dotplot fill label is 'Reported sex' when only reported_sex is supplied", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   testthat::skip_if_not_installed("ggbeeswarm")
@@ -369,14 +369,14 @@ test_that("plotMarkerGenes dotplot fill label is 'Reported sex' when only report
   markers <- makeTestMarkers()
   reported <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts), reported_sex = reported,
                         plot_type = "dotplot")
 
   expect_equal(p$labels$fill, "Reported sex")
 })
 
-test_that("plotMarkerGenes dotplot fill label is 'Predicted sex' when predicted_sex is supplied, even alongside reported_sex", {
+test_that("plotMarkers dotplot fill label is 'Predicted sex' when predicted_sex is supplied, even alongside reported_sex", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   testthat::skip_if_not_installed("ggbeeswarm")
@@ -386,7 +386,7 @@ test_that("plotMarkerGenes dotplot fill label is 'Predicted sex' when predicted_
   reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted,
                         plot_type = "dotplot")
@@ -394,22 +394,22 @@ test_that("plotMarkerGenes dotplot fill label is 'Predicted sex' when predicted_
   expect_equal(p$labels$fill, "Predicted sex")
 })
 
-test_that("plotMarkerGenes errors on an invalid plot_type", {
+test_that("plotMarkers errors on an invalid plot_type", {
   counts <- makeTestCounts()
   markers <- makeTestMarkers()
 
   expect_error(
-    plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+    plotMarkers(verbose = FALSE, object = counts, markers = markers,
                     sample_labels = colnames(counts), plot_type = "not_a_type"),
     "should be one of"
   )
 })
 
 # ---------------------------------------------------------------------------
-# plotMarkerGenes, plot_type = "dotplot"
+# plotMarkers, plot_type = "dotplot"
 # ---------------------------------------------------------------------------
 
-test_that("plotMarkerGenes dotplot adds no ggrepel layer when nothing mismatches", {
+test_that("plotMarkers dotplot adds no ggrepel layer when nothing mismatches", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   testthat::skip_if_not_installed("ggbeeswarm")
@@ -419,7 +419,7 @@ test_that("plotMarkerGenes dotplot adds no ggrepel layer when nothing mismatches
   reported  <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted,
                         plot_type = "dotplot")
@@ -427,7 +427,7 @@ test_that("plotMarkerGenes dotplot adds no ggrepel layer when nothing mismatches
   expect_length(p$layers, 1)
 })
 
-test_that("plotMarkerGenes dotplot draws mismatched points last (on top), per-gene", {
+test_that("plotMarkers dotplot draws mismatched points last (on top), per-gene", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   testthat::skip_if_not_installed("ggbeeswarm")
@@ -438,7 +438,7 @@ test_that("plotMarkerGenes dotplot draws mismatched points last (on top), per-ge
   reported  <- c(s1 = "M", s2 = "F", s3 = "F", s4 = "F")
   predicted <- c(s1 = "M", s2 = "M", s3 = "F", s4 = "F")
 
-  p <- plotMarkerGenes(verbose = FALSE, object = counts, markers = markers,
+  p <- plotMarkers(verbose = FALSE, object = counts, markers = markers,
                         sample_labels = colnames(counts),
                         reported_sex = reported, predicted_sex = predicted,
                         plot_type = "dotplot")
@@ -794,7 +794,7 @@ test_that("log-scale axis labels are plain numbers", {
 })
 
 # ---------------------------------------------------------------------------
-# plotMarkerGenes: shipped markers, predictSex() input, CPM scale, missing markers, input checks
+# plotMarkers: shipped markers, predictSex() input, CPM scale, missing markers, input checks
 # ---------------------------------------------------------------------------
 
 marker_results <- function(counts = makeTestCounts()) {
@@ -804,26 +804,26 @@ marker_results <- function(counts = makeTestCounts()) {
              male_threshold = 1, female_threshold = 0.1, verbose = FALSE)
 }
 
-test_that("plotMarkerGenes uses the shipped markers for the species when markers is NULL", {
+test_that("plotMarkers uses the shipped markers for the species when markers is NULL", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()
   captured <- NULL
   testthat::local_mocked_bindings(getSexMarkers = function(...) { captured <<- list(...); makeTestMarkers() },
                                   .package = "seq2sex")
-  p <- expect_warning(plotMarkerGenes(counts, sample_labels = colnames(counts), verbose = FALSE), NA)
+  p <- expect_warning(plotMarkers(counts, sample_labels = colnames(counts), verbose = FALSE), NA)
   expect_equal(captured$species, "human")
   expect_s3_class(p, "ggplot")
-  expect_warning(plotMarkerGenes(counts, markers = makeTestMarkers(), species = "human",
+  expect_warning(plotMarkers(counts, markers = makeTestMarkers(), species = "human",
                                  sample_labels = colnames(counts), verbose = FALSE), "species")
 })
 
-test_that("plotMarkerGenes takes the calls and reported sex from a predictSex() result", {
+test_that("plotMarkers takes the calls and reported sex from a predictSex() result", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()
   res <- marker_results(counts)
-  p <- plotMarkerGenes(counts, results = res, markers = makeTestMarkers(), sample_labels = colnames(counts),
+  p <- plotMarkers(counts, results = res, markers = makeTestMarkers(), sample_labels = colnames(counts),
                        verbose = FALSE)
   expect_equal(p$labels$fill, "Predicted sex")
   expect_equal(p$labels$subtitle, "Mismatch: s2 (reported F, predicted M)")
@@ -831,37 +831,37 @@ test_that("plotMarkerGenes takes the calls and reported sex from a predictSex() 
   expect_true(all(s2$plot_category == "mismatch"))
 })
 
-test_that("plotMarkerGenes plots log10(CPM + 1), or CPM", {
+test_that("plotMarkers plots log10(CPM + 1), or CPM", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()
-  p <- plotMarkerGenes(counts, markers = makeTestMarkers(), sample_labels = colnames(counts), verbose = FALSE)
-  expect_equal(p$data$plot_value, log10(p$data$cpm + 1))
+  p <- plotMarkers(counts, markers = makeTestMarkers(), sample_labels = colnames(counts), verbose = FALSE)
+  expect_equal(p$data$plot_value, log10(p$data$value + 1))
   expect_equal(p$labels$y, seq2sex:::.LOG10_CPM_LABEL)
-  lin <- plotMarkerGenes(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
+  lin <- plotMarkers(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
                          log_scale = FALSE, verbose = FALSE)
-  expect_equal(lin$data$plot_value, lin$data$cpm)
+  expect_equal(lin$data$plot_value, lin$data$value)
   expect_equal(lin$labels$y, "CPM")
 })
 
-test_that("plotMarkerGenes names markers that are not in the data in the caption", {
+test_that("plotMarkers names markers that are not in the data in the caption", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()
   mk <- rbind(makeTestMarkers(), tibble::tibble(gene = "geneMissing", class = "male"))
-  p <- plotMarkerGenes(counts, markers = mk, sample_labels = colnames(counts), verbose = FALSE)
+  p <- plotMarkers(counts, markers = mk, sample_labels = colnames(counts), verbose = FALSE)
   expect_equal(p$labels$caption, "Not in the data: geneMissing")
 })
 
-test_that("plotMarkerGenes refuses unnamed sex vectors of the wrong length and non-RNA results", {
+test_that("plotMarkers refuses unnamed sex vectors of the wrong length and non-RNA results", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()
-  expect_error(plotMarkerGenes(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
+  expect_error(plotMarkers(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
                                predicted_sex = c("M", "F"), verbose = FALSE), "one value per sample")
   atac <- list(results = tibble::tibble(sample = "a"), parameters = list(modality = "ATAC"))
-  expect_error(plotMarkerGenes(counts, results = atac, markers = makeTestMarkers(),
-                               sample_labels = colnames(counts), verbose = FALSE), "for RNA")
+  expect_error(plotMarkers(counts, results = atac, markers = makeTestMarkers(),
+                               sample_labels = colnames(counts), verbose = FALSE), "read as RNA")
 })
 
 # ---------------------------------------------------------------------------
@@ -931,28 +931,29 @@ test_that("samples that cannot be plotted are left out and listed after the mism
   expect_null(plotSexSignal(fine)$labels$subtitle)
 })
 
-test_that("plotMarkerGenes has one panel per gene, female markers first, split by reported sex", {
+test_that("plotMarkers has one panel per gene, female markers first, split by reported sex", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()
-  p <- plotMarkerGenes(counts, results = marker_results(counts), markers = makeTestMarkers(),
+  p <- plotMarkers(counts, results = marker_results(counts), markers = makeTestMarkers(),
                        sample_labels = colnames(counts), verbose = FALSE)
   expect_equal(levels(p$data$gene)[1], "geneX1")
   expect_true(inherits(p$facet, "FacetWrap"))
   expect_equal(p$labels$x, "Reported sex")
   expect_setequal(as.character(p$data$x_group), c("F", "M"))
   # without a reported sex there is one group per panel
-  q <- plotMarkerGenes(counts, markers = makeTestMarkers(), sample_labels = colnames(counts), verbose = FALSE)
-  expect_equal(levels(q$data$x_group), "Unknown")
+  q <- plotMarkers(counts, markers = makeTestMarkers(), sample_labels = colnames(counts), verbose = FALSE)
+  expect_equal(levels(q$data$x_group), "All samples")
+  expect_null(q$labels$x)
   expect_true(all(is.na(q$data$plot_category)))
 })
 
-test_that("plotMarkerGenes colors each gene's header by its class when ggh4x is installed", {
+test_that("plotMarkers colors each gene's header by its class when ggh4x is installed", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   testthat::skip_if_not_installed("ggh4x")
   counts <- makeTestCounts()
-  p <- plotMarkerGenes(counts, markers = makeTestMarkers(), sample_labels = colnames(counts), verbose = FALSE)
+  p <- plotMarkers(counts, markers = makeTestMarkers(), sample_labels = colnames(counts), verbose = FALSE)
   expect_true(inherits(p$facet, "FacetWrap2"))
   el <- p$facet$strip$given_elements
   fills <- vapply(el$background_x, function(e) e$fill, "")
@@ -962,12 +963,12 @@ test_that("plotMarkerGenes colors each gene's header by its class when ggh4x is 
   expect_equal(el$text_x[[1]]$face, "bold.italic")
 })
 
-test_that("plotMarkerGenes labels mismatches in every panel", {
+test_that("plotMarkers labels mismatches in every panel", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   testthat::skip_if_not_installed("ggrepel")
   counts <- makeTestCounts()
-  p <- plotMarkerGenes(counts, results = marker_results(counts), markers = makeTestMarkers(),
+  p <- plotMarkers(counts, results = marker_results(counts), markers = makeTestMarkers(),
                        sample_labels = colnames(counts), verbose = FALSE)
   label_layer <- p$layers[[which(vapply(p$layers, function(l) class(l$geom)[1], "") == "GeomTextRepel")]]
   labelled <- label_layer$data[label_layer$data$mismatch_label != "", ]
@@ -975,11 +976,11 @@ test_that("plotMarkerGenes labels mismatches in every panel", {
   expect_true(all(labelled$sample == "s2"))
 })
 
-test_that("plotMarkerGenes histogram has one panel per gene and counts samples", {
+test_that("plotMarkers histogram has one panel per gene and counts samples", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()
-  p <- plotMarkerGenes(counts, results = marker_results(counts), markers = makeTestMarkers(),
+  p <- plotMarkers(counts, results = marker_results(counts), markers = makeTestMarkers(),
                        sample_labels = colnames(counts), plot_type = "histogram", verbose = FALSE)
   expect_true(inherits(p$facet, "FacetWrap"))
   expect_equal(p$labels$y, "Number of samples")
@@ -1058,34 +1059,34 @@ test_that("sample_data has 12 donors whose calls all match the reported sex", {
   expect_setequal(res$results$predicted_sex, c("F", "M"))
 })
 
-test_that("plotMarkerGenes maps unnamed sex vectors to sorted sample names and warns on unmatched names", {
+test_that("plotMarkers maps unnamed sex vectors to the samples in the order they appear, and warns on unmatched names", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()[, c("s3", "s1", "s4", "s2")]
-  p <- plotMarkerGenes(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
+  p <- plotMarkers(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
                        predicted_sex = c("M", "M", "F", "F"), verbose = FALSE)
   got <- unique(p$data[, c("sample", "predicted_sex")])
-  expect_equal(got$predicted_sex[match(c("s1", "s2", "s3", "s4"), got$sample)], c("M", "M", "F", "F"))
-  expect_warning(plotMarkerGenes(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
+  expect_equal(got$predicted_sex[match(c("s3", "s1", "s4", "s2"), got$sample)], c("M", "M", "F", "F"))
+  expect_warning(plotMarkers(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
                                  predicted_sex = c(x1 = "M", s2 = "F"), verbose = FALSE),
                  "3 of 4 samples have no predicted_sex")
 })
 
-test_that("plotMarkerGenes adds no fill scale or legend title without any sex", {
+test_that("plotMarkers adds no fill scale or legend title without any sex", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()
-  p <- plotMarkerGenes(counts, markers = makeTestMarkers(), sample_labels = colnames(counts), verbose = FALSE)
+  p <- plotMarkers(counts, markers = makeTestMarkers(), sample_labels = colnames(counts), verbose = FALSE)
   expect_null(p$labels$fill)
   expect_false(any(vapply(p$scales$scales, function(s) "fill" %in% s$aesthetics, logical(1))))
   expect_silent(print(p))
 })
 
-test_that("plotMarkerGenes(verbose = FALSE) prints no messages", {
+test_that("plotMarkers(verbose = FALSE) prints no messages", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("tidyr")
   counts <- makeTestCounts()
-  expect_silent(plotMarkerGenes(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
+  expect_silent(plotMarkers(counts, markers = makeTestMarkers(), sample_labels = colnames(counts),
                                 verbose = FALSE))
 })
 
