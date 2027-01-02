@@ -1,5 +1,91 @@
 # Changelog
 
+## seq2sex 1.1.0
+
+### New
+
+- [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
+  returns `marker_counts`: the count of every marker gene (RNA), region
+  (ATAC) or chromosome (WGS) in every sample, with the library size,
+  reference-chromosome count or chromosome length it is compared with
+  (and, in batch mode, the file). The extractor functions attach the
+  counts (without the library size or reference count) as the attribute
+  `marker_counts`.
+- [`plotMarkers()`](https://www.corceslab.com/seq2sex/reference/plotMarkers.md)
+  plots the markers behind each call, one panel per marker, for RNA,
+  ATAC and WGS, from the
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
+  result. Given an RNA object, it computes marker CPM from it. It
+  replaces `plotMarkerGenes()`.
+- The ATAC marker files have a fifth column, `name` (such as `"DDX3Y"`
+  or `"FIRRE_3"`), returned by
+  [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md).
+  Your own ATAC regions can carry a `name` column too; regions without
+  one are labeled by their coordinates.
+- Fragment files given as paths and indexed with `.csi` are read through
+  their index, like `.tbi`.
+
+### Changes that can alter results
+
+- Reported sex is read as whole values: `"M"`, `"male"`, `"man"`,
+  `"boy"` and their plurals give male; `"F"`, `"female"`, `"woman"`,
+  `"girl"` and their plurals give female. Values that only start with M
+  or F, such as `"missing"` or `"multiple"`, now count as missing
+  instead of male.
+- Reported sex given per cell: each sample takes the reported sex of its
+  cells that have one (before, the first cell’s value, even when it was
+  missing). A warning names samples whose cells do not all agree.
+- RNA samples come out in the order they first appear in the data
+  (before, sorted by name), as ATAC and WGS samples do. Unnamed
+  `donor_labels` and unnamed `reported_sex` / `predicted_sex` in the
+  plots follow that order.
+- On normalized input, a call that rests on an absent marker class
+  (`"F"` without female markers, `"M"` without male markers) is
+  `"insufficient_evidence"`: its depth cannot be checked, because a
+  normalized library size is not a read count.
+- A WGS file without chrY in its header is not called
+  (`"insufficient_evidence"`), with a warning. ATAC BAM files and
+  Signac, ArchR and BPCells fragments without chrY now warn, as fragment
+  files did.
+
+### Changed arguments
+
+- [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md)
+  takes `modality` instead of `assay`, as the rest of the package does.
+- [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md):
+  the first argument is now `input` (it was `frag_file`; it also takes
+  BAM files and matrices), and the arguments are in the same order as in
+  [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md):
+  `input`, `markers`, `sample_labels`, `reported_sex`, `cell_metadata`,
+  `barcode_labels`, `use_assay`, `min_marker_reads_per_sample`. For a
+  file that is one sample, `reported_sex` is one value.
+- [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md),
+  [`extractRNABam()`](https://www.corceslab.com/seq2sex/reference/extractRNABam.md)
+  and
+  [`extractWGS()`](https://www.corceslab.com/seq2sex/reference/extractWGS.md)
+  take `reported_sex`, after `sample_labels` (or `markers`), as the ATAC
+  extractors do.
+
+### Other changes
+
+- Batch mode warns when files fail (it returned their error rows without
+  a warning).
+- A named `reported_sex` warns when its names match none, or only some,
+  of the samples.
+- [`plotSexRatio()`](https://www.corceslab.com/seq2sex/reference/plotSexRatio.md)
+  and
+  [`plotSexSignal()`](https://www.corceslab.com/seq2sex/reference/plotSexSignal.md)
+  given the results table alone draw the thresholds and pseudocount the
+  samples were called with (stored with the table), not the defaults.
+- Plot subtitles list ambiguous calls of samples with a reported sex
+  apart from mismatches, matching their color.
+- [`classifySex()`](https://www.corceslab.com/seq2sex/reference/classifySex.md)
+  checks that its thresholds and pseudocount are single numbers.
+- A count matrix given as a data frame of numbers is read as a matrix;
+  other data frames stop with a clear message.
+- Fragment files: the reference chromosome is read without sorting,
+  which is faster on large files.
+
 ## seq2sex 1.0.0
 
 First stable release. It includes the changes below, made after 0.4.2.
@@ -213,8 +299,7 @@ renames.
 
 ### Plots
 
-- [`plotMarkerGenes()`](https://www.corceslab.com/seq2sex/reference/plotMarkerGenes.md)
-  takes the
+- `plotMarkerGenes()` takes the
   [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
   result (`results =`) and is a dot plot by default, one panel per gene
   on log10(CPM + 1). `ggbeeswarm`, `ggrepel` and `ggh4x` are optional.
@@ -262,8 +347,7 @@ renames.
   sex’s markers. Only overlapping regions are refused.
 - Split Seurat v5 layers are joined. CRAM files are decoded correctly.
   Count tables find a gene ID column that is not first.
-- [`plotMarkerGenes()`](https://www.corceslab.com/seq2sex/reference/plotMarkerGenes.md)
-  and
+- `plotMarkerGenes()` and
   [`getMarkerCPM()`](https://www.corceslab.com/seq2sex/reference/getMarkerCPM.md)
   pseudobulk exactly as
   [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
@@ -483,7 +567,7 @@ renames.
   [`getMarkerCPM()`](https://www.corceslab.com/seq2sex/reference/getMarkerCPM.md),
   [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md),
   [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md),
-  [`plotMarkerGenes()`](https://www.corceslab.com/seq2sex/reference/plotMarkerGenes.md),
+  `plotMarkerGenes()`,
   [`plotSexRatio()`](https://www.corceslab.com/seq2sex/reference/plotSexRatio.md),
   [`plotSexSignal()`](https://www.corceslab.com/seq2sex/reference/plotSexSignal.md),
   [`seq2sexPalette()`](https://www.corceslab.com/seq2sex/reference/seq2sexPalette.md),

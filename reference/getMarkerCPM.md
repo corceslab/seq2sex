@@ -38,7 +38,7 @@ getMarkerCPM(
 
 - markers:
 
-  a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
+  a markers tibble from `getSexMarkers(modality = "RNA", ...)`.
 
 - sample_labels:
 
@@ -71,15 +71,15 @@ a long-format tibble with columns `gene`, `class`, `sample`, `cpm`.
 
 ``` r
 data(sample_data)
-markers <- getSexMarkers(species = "human", assay = "RNA")
+markers <- getSexMarkers(species = "human", modality = "RNA")
 head(getMarkerCPM(sample_data, markers, sample_labels = "sample"))
 #> # A tibble: 6 × 4
 #>   gene  class  sample   cpm
 #>   <chr> <chr>  <chr>  <dbl>
 #> 1 XIST  female S1     1218.
-#> 2 XIST  female S10    1136.
-#> 3 XIST  female S11       0 
-#> 4 XIST  female S12       0 
-#> 5 XIST  female S2        0 
-#> 6 XIST  female S3        0 
+#> 2 XIST  female S2        0 
+#> 3 XIST  female S3        0 
+#> 4 XIST  female S4      880.
+#> 5 XIST  female S5     1083.
+#> 6 XIST  female S6     1244.
 ```

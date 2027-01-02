@@ -91,7 +91,9 @@ predictSex(
 
   - `"WGS"`: chromosome names, such as `"chrX"`.
 
-  - `"ATAC"`: a data frame with `chrom`, `start` and `end`.
+  - `"ATAC"`: a data frame with `chrom`, `start`, `end` and optionally
+    `name` (a label for
+    [`plotMarkers()`](https://www.corceslab.com/seq2sex/reference/plotMarkers.md)).
 
   With both given, any species and build works (except RNA BAM with
   genes by name). With one given, the other class uses the shipped
@@ -134,6 +136,9 @@ predictSex(
     RNA objects, ATAC with `cell_metadata` or `barcode_labels`, Signac,
     ArchR or BPCells fragments.
 
+  For an RNA object, an unnamed vector is read as one value per cell;
+  give one value per sample as a vector named by sample.
+
 - sample_labels:
 
   how samples are named or grouped:
@@ -161,10 +166,11 @@ predictSex(
   optional donor of each sample (each sample from one donor). Adds a
   `donor` column and a `donors` table, and warns when one donor's
   samples are called both `"M"` and `"F"`. Give a vector named by
-  sample; a column name or per-cell vector for a signal table,
-  `cell_metadata`, or a Seurat or SingleCellExperiment `input` (with
-  `sample_labels` given the same way); or one donor per file in ATAC/WGS
-  batch mode. Default `NULL`.
+  sample, or one value per sample in the order the samples first appear;
+  a column name or per-cell vector for a signal table, `cell_metadata`,
+  or a Seurat or SingleCellExperiment `input` (with `sample_labels`
+  given the same way); or one donor per file in ATAC/WGS batch mode.
+  Default `NULL`.
 
 - barcode_labels:
 
@@ -222,8 +228,8 @@ predictSex(
 
 ## Value
 
-a list with `results`, `parameters`, `time` and, with `donor_labels`,
-`donors`:
+a list with `results`, `parameters`, `time`, `marker_counts` and, with
+`donor_labels`, `donors`:
 
 - results:
 
@@ -272,6 +278,19 @@ a list with `results`, `parameters`, `time` and, with `donor_labels`,
 
   a one-row data frame of seconds (`difftime`): `total`, `step1_setup`,
   `step2_extraction` (0 for a signal table) and `step3_classification`.
+
+- marker_counts:
+
+  the counts behind the signal: one row per sample and marker, with
+  `sample`, `feature` (the gene, region or chromosome), `class` and
+  `count` (reads; fragments for ATAC files; summed counts of the
+  overlapping peaks or tiles for an ATAC matrix), and what the count is
+  compared with: `library_size` (RNA), `autosomal_reference_counts`
+  (ATAC with the built-in human or mouse markers; `NA` if the file lacks
+  that chromosome) or `length` (WGS, the chromosome length in bases). In
+  batch mode, `file` names the input file. Drawn by
+  [`plotMarkers()`](https://www.corceslab.com/seq2sex/reference/plotMarkers.md).
+  Not returned for a signal table.
 
 ## Thresholds
 
@@ -328,8 +347,10 @@ missing:
   `female_signal` \>= 20 CPM and `"M"` if \< 2 CPM. A call based on
   missing signal (`"F"` without female markers, `"M"` without male
   markers) needs the measured markers to expect at least 10 reads at the
-  cutoff, or the sample is `"insufficient_evidence"`. Samples with and
-  without a marker class must be run in separate calls.
+  cutoff, or the sample is `"insufficient_evidence"`. On normalized
+  input (`counts_type = "normalized"`) the depth of such a call cannot
+  be checked, so it is always `"insufficient_evidence"`. Samples with
+  and without a marker class must be run in separate calls.
 
 - ATAC, `"female_only"`: a human or mouse peak matrix without chrY (see
   [`extractATACMatrix()`](https://www.corceslab.com/seq2sex/reference/extractATACMatrix.md)).
@@ -346,9 +367,10 @@ stay consistent.
 
 `reported_sex` never sets the thresholds. It is compared with the calls,
 with a warning when fewer than 75% of samples with a reported sex fall
-in the matching group. Values are read by first letter, ignoring case,
-so `"M"`, `"male"`, `"F"` and `"female"` all work. Other values, such as
-`"unknown"`, count as missing.
+in the matching group. Whole values are read, ignoring case: `"M"`,
+`"male"`, `"males"`, `"man"`, `"men"`, `"boy"` give male; `"F"`,
+`"female"`, `"females"`, `"woman"`, `"women"`, `"girl"` give female.
+Other values, such as `"unknown"` or `"missing"`, count as missing.
 
 A mixed value marks a sample known to hold cells of both sexes, such as
 a pool of donors. Accepted, ignoring case: `"mixed"`, `"mix"`, `"both"`,
@@ -356,8 +378,12 @@ a pool of donors. Accepted, ignoring case: `"mixed"`, `"mix"`, `"both"`,
 pairs joined by `/`, `+`, `&` or `and` (with or without spaces), such as
 `"M/F"`, `"F+M"`, `"male & female"` or `"males and females"`. Mixed
 samples are left out when setting thresholds. Their expected call is
-`"ambiguous"`, so an `"M"` or `"F"` call is a mismatch. A sample whose
-cells have different reported sexes becomes mixed, with a warning.
+`"ambiguous"`, so an `"M"` or `"F"` call is a mismatch.
+
+Given per cell, a sample takes the reported sex of its cells. A sample
+whose cells have different reported sexes becomes mixed; one whose cells
+give a sex for some cells and none for others takes that sex. Both give
+a warning.
 
 ## Signal-table input
 
@@ -391,17 +417,17 @@ res$results
 #>    sample male_signal female_signal n_cells library_size marker_reads
 #>    <chr>        <dbl>         <dbl>   <dbl>        <dbl>        <dbl>
 #>  1 S1           0.230       658.         50       543660          717
-#>  2 S10          0           592.         50       667431          790
-#>  3 S11        158.            1.42       50       703225          892
-#>  4 S12        132.            0          50       666842          706
-#>  5 S2         127.            0          50       761214          772
-#>  6 S3         126.            0          50       605732          609
-#>  7 S4           0           468.         50       936239          877
-#>  8 S5           0.272       555.         50       458806          510
-#>  9 S6           0.307       670.         50       406902          546
-#> 10 S7         136.            2.37       50       844123          923
-#> 11 S8           0.473       486.         50       792951          774
-#> 12 S9         152.            0.538      50       928560         1132
+#>  2 S2         127.            0          50       761214          772
+#>  3 S3         126.            0          50       605732          609
+#>  4 S4           0           468.         50       936239          877
+#>  5 S5           0.272       555.         50       458806          510
+#>  6 S6           0.307       670.         50       406902          546
+#>  7 S7         136.            2.37       50       844123          923
+#>  8 S8           0.473       486.         50       792951          774
+#>  9 S9         152.            0.538      50       928560         1132
+#> 10 S10          0           592.         50       667431          790
+#> 11 S11        158.            1.42       50       703225          892
+#> 12 S12        132.            0          50       666842          706
 #> # ℹ 12 more variables: n_male_genes_present <dbl>,
 #> #   n_female_genes_present <dbl>, n_total_genes_present <dbl>,
 #> #   n_male_genes_measured <int>, n_female_genes_measured <int>,

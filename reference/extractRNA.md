@@ -12,6 +12,7 @@ extractRNA(
   object,
   markers,
   sample_labels = NULL,
+  reported_sex = NULL,
   use_assay = NULL,
   use_layer = NULL,
   min_marker_reads_per_sample = 20
@@ -39,7 +40,7 @@ extractRNA(
 
 - markers:
 
-  a markers tibble from `getSexMarkers(assay = "RNA", ...)`.
+  a markers tibble from `getSexMarkers(modality = "RNA", ...)`.
 
 - sample_labels:
 
@@ -51,6 +52,14 @@ extractRNA(
   column names of a multi-sample table) for a path. For a path, one
   value renames the sample, and for Cell Ranger output one value per
   barcode splits it into samples.
+
+- reported_sex:
+
+  optional reported sex: a metadata column name or one value per cell
+  (combined per sample as in
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)),
+  or one value per sample (named by sample, or in the order the samples
+  first appear). Added as a `reported_sex` column.
 
 - use_assay:
 
@@ -80,7 +89,9 @@ counts), `marker_reads` (counts on all marker genes),
 `n_total_genes_present` (marker genes with nonzero counts),
 `n_male_genes_measured`, `n_female_genes_measured` (marker genes in the
 data), `evidence_ok` and `absent_marker_class` (`NA`, `"male"` or
-`"female"`).
+`"female"`). The counts behind the signal, one row per sample and
+marker, are attached as the attribute `marker_counts` (see
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)).
 
 ## Details
 
@@ -118,24 +129,24 @@ used. Salmon and kallisto transcript names must carry the gene symbol
 
 ``` r
 data(sample_data)
-markers <- getSexMarkers(species = "human", assay = "RNA")
+markers <- getSexMarkers(species = "human", modality = "RNA")
 extractRNA(sample_data, markers, sample_labels = "sample")
 #> Loading required namespace: SeuratObject
 #> # A tibble: 12 × 13
 #>    sample male_signal female_signal n_cells library_size marker_reads
 #>    <chr>        <dbl>         <dbl>   <dbl>        <dbl>        <dbl>
 #>  1 S1           0.230       658.         50       543660          717
-#>  2 S10          0           592.         50       667431          790
-#>  3 S11        158.            1.42       50       703225          892
-#>  4 S12        132.            0          50       666842          706
-#>  5 S2         127.            0          50       761214          772
-#>  6 S3         126.            0          50       605732          609
-#>  7 S4           0           468.         50       936239          877
-#>  8 S5           0.272       555.         50       458806          510
-#>  9 S6           0.307       670.         50       406902          546
-#> 10 S7         136.            2.37       50       844123          923
-#> 11 S8           0.473       486.         50       792951          774
-#> 12 S9         152.            0.538      50       928560         1132
+#>  2 S2         127.            0          50       761214          772
+#>  3 S3         126.            0          50       605732          609
+#>  4 S4           0           468.         50       936239          877
+#>  5 S5           0.272       555.         50       458806          510
+#>  6 S6           0.307       670.         50       406902          546
+#>  7 S7         136.            2.37       50       844123          923
+#>  8 S8           0.473       486.         50       792951          774
+#>  9 S9         152.            0.538      50       928560         1132
+#> 10 S10          0           592.         50       667431          790
+#> 11 S11        158.            1.42       50       703225          892
+#> 12 S12        132.            0          50       666842          706
 #> # ℹ 7 more variables: n_male_genes_present <dbl>, n_female_genes_present <dbl>,
 #> #   n_total_genes_present <dbl>, n_male_genes_measured <int>,
 #> #   n_female_genes_measured <int>, evidence_ok <lgl>, absent_marker_class <chr>

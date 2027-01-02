@@ -29,7 +29,7 @@ extractATACObject(
 
 - markers:
 
-  markers from `getSexMarkers(assay = "ATAC", ...)`.
+  markers from `getSexMarkers(modality = "ATAC", ...)`.
 
 - sample_labels:
 
@@ -59,6 +59,9 @@ extractATACObject(
 
 a tibble with the columns of
 [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md).
+The counts behind the signal, one row per sample and marker, are
+attached as the attribute `marker_counts` (see
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)).
 
 ## Details
 
@@ -72,7 +75,7 @@ and BPCells need BPCells (and MarchR).
 
 ``` r
 if (FALSE) { # \dontrun{
-markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 extractATACObject(signac_object, markers, sample_labels = "donor")
 extractATACObject(archr_project, markers)
 extractATACObject(marchr_project, markers, sample_labels = "donor")

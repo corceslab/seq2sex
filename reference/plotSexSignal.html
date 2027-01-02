@@ -13,7 +13,7 @@ if installed)."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,16 +71,18 @@ too, mismatches are listed and labeled.</p></dd>
 
 <dt id="arg-male-threshold-female-threshold">male_threshold, female_threshold<a class="anchor" aria-label="anchor" href="#arg-male-threshold-female-threshold"></a></dt>
 <dd><p>the thresholds to draw. Default
-<code>NULL</code>: from <code>results$parameters</code> for the <code><a href="predictSex.html">predictSex()</a></code> list, otherwise
-the modality defaults (RNA 2 and 0.1, ATAC 0.5 and 0.1, WGS 0.5 and
-0.2). The modality comes from a <code>modality</code> column or attribute, and is
+<code>NULL</code>: from <code>results$parameters</code> for the <code><a href="predictSex.html">predictSex()</a></code> list, or those
+stored with a results table from <code><a href="predictSex.html">predictSex()</a></code> (a table combined from
+several calls keeps those of the first, so give them here); otherwise
+the modality defaults (RNA 2 and 0.1, ATAC 0.5 and 0.1, WGS 0.5 and 0.2). The modality comes from a <code>modality</code> column or attribute, and is
 taken as RNA if unknown.</p></dd>
 
 
 <dt id="arg-pseudocount">pseudocount<a class="anchor" aria-label="anchor" href="#arg-pseudocount"></a></dt>
 <dd><p>added to both signals on the log scale, so the axes
 match the classified ratio and zero signals stay on the plot. Default
-<code>NULL</code>: from <code>results$parameters</code> if available, otherwise 1.</p></dd>
+<code>NULL</code>: from <code>results$parameters</code>, or the one stored with a results
+table from <code><a href="predictSex.html">predictSex()</a></code>; otherwise 1 (0 for WGS).</p></dd>
 
 
 <dt id="arg-log-scale">log_scale<a class="anchor" aria-label="anchor" href="#arg-log-scale"></a></dt>

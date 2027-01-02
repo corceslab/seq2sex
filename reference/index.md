@@ -12,7 +12,7 @@ Extract signal, choose thresholds and classify, in one call.
 Shipped male- and female-associated markers.
 
 - [`getSexMarkers()`](https://www.corceslab.com/seq2sex/reference/getSexMarkers.md)
-  : Get the shipped sex markers for a species, assay and genome build
+  : Get the shipped sex markers for a species, modality and genome build
 
 ## Extract signal
 
@@ -42,12 +42,15 @@ Classify signal with fixed thresholds.
 
 ## Plots
 
+The calls against the thresholds, male against female signal, and the
+markers behind each call.
+
 - [`plotSexRatio()`](https://www.corceslab.com/seq2sex/reference/plotSexRatio.md)
   : Plot the male/female signal ratio of each sample
 - [`plotSexSignal()`](https://www.corceslab.com/seq2sex/reference/plotSexSignal.md)
   : Plot male- against female-associated signal
-- [`plotMarkerGenes()`](https://www.corceslab.com/seq2sex/reference/plotMarkerGenes.md)
-  : Plot the CPM of each marker gene per sample (RNA)
+- [`plotMarkers()`](https://www.corceslab.com/seq2sex/reference/plotMarkers.md)
+  : Plot the marker signal behind each call
 - [`getMarkerCPM()`](https://www.corceslab.com/seq2sex/reference/getMarkerCPM.md)
   : Get the CPM of each marker gene per sample (RNA)
 - [`seq2sexTheme()`](https://www.corceslab.com/seq2sex/reference/seq2sexTheme.md)

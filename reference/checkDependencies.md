@@ -2,9 +2,9 @@
 
 Checks the command-line tools needed for a modality's file input:
 
-- `"ATAC"`: `bedtools` for fragment files, `tabix` for indexed (`.tbi`)
-  fragment files, `samtools` for BAM or CRAM files. Matrices and ATAC
-  objects need none.
+- `"ATAC"`: `bedtools` for fragment files, `tabix` for indexed (`.tbi`
+  or `.csi`) fragment files, `samtools` for BAM or CRAM files. Matrices
+  and ATAC objects need none.
 
 - `"WGS"` and `"RNA"`: `samtools` for BAM or CRAM files. Other RNA input
   needs none.

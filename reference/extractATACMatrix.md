@@ -40,8 +40,9 @@ extractATACMatrix(
 
 - markers:
 
-  markers from `getSexMarkers(assay = "ATAC", ...)`, for the genome
-  build the matrix uses.
+  markers from `getSexMarkers(modality = "ATAC", ...)`, for the genome
+  build the matrix uses (columns `chrom`, `start`, `end`, `class` and
+  optionally `name`).
 
 - sample_labels:
 
@@ -86,7 +87,10 @@ extractATACMatrix(
 
 a tibble with the columns of
 [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md).
-Matrices without chrY have extra columns (see Details).
+Matrices without chrY have extra columns (see Details). The counts
+behind the signal, one row per sample and marker, are attached as the
+attribute `marker_counts` (see
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)).
 
 ## Details
 
@@ -122,7 +126,7 @@ not possible.
 
 ``` r
 if (FALSE) { # \dontrun{
-markers <- getSexMarkers(species = "human", assay = "ATAC", genome_build = "hg38")
+markers <- getSexMarkers(species = "human", modality = "ATAC", genome_build = "hg38")
 extractATACMatrix("sample1/outs/filtered_peak_bc_matrix.h5", markers)
 extractATACMatrix(peak_matrix_se, markers, sample_labels = "donor")
 } # }

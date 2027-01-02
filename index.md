@@ -45,6 +45,7 @@ Installation takes under 2 minutes. R package dependencies are listed in
                       sample_labels = "donor", reported_sex = "sex")
     res$results
     plotSexRatio(res)
+    plotMarkers(res)    # the markers behind each call
 
 See the
 [tutorial](https://www.corceslab.com/seq2sex/articles/seq2sex.html) for

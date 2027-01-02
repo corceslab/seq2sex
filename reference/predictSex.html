@@ -11,7 +11,7 @@ is run as a batch, and all files are classified together."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -116,7 +116,8 @@ the shipped genes for <code>genome_build</code>. Give other genes as a data fram
 with <code>chrom</code>, <code>start</code> and <code>end</code> (BED coordinates) and optionally
 <code>gene</code>.</p></li>
 <li><p><code>"WGS"</code>: chromosome names, such as <code>"chrX"</code>.</p></li>
-<li><p><code>"ATAC"</code>: a data frame with <code>chrom</code>, <code>start</code> and <code>end</code>.</p></li>
+<li><p><code>"ATAC"</code>: a data frame with <code>chrom</code>, <code>start</code>, <code>end</code> and
+optionally <code>name</code> (a label for <code><a href="plotMarkers.html">plotMarkers()</a></code>).</p></li>
 </ul><p>With both given, any species and build works (except RNA BAM with genes
 by name). With one given, the other class uses the shipped markers. A
 marker cannot be in both. Your own markers have no default thresholds,
@@ -152,7 +153,8 @@ MarchR, ATAC <code>cell_metadata</code>, Signac, ArchR or MarchR.</p></li>
 <li><p>One value per cell, reduced to one per sample with
 <code>sample_labels</code>: RNA objects, ATAC with <code>cell_metadata</code> or
 <code>barcode_labels</code>, Signac, ArchR or BPCells fragments.</p></li>
-</ul></dd>
+</ul><p>For an RNA object, an unnamed vector is read as one value per cell; give
+one value per sample as a vector named by sample.</p></dd>
 
 
 <dt id="arg-sample-labels">sample_labels<a class="anchor" aria-label="anchor" href="#arg-sample-labels"></a></dt>
@@ -177,7 +179,8 @@ dataset (MarchR), or all cells together (BPCells).</p></li>
 <dd><p>optional donor of each sample (each sample from one
 donor). Adds a <code>donor</code> column and a <code>donors</code> table, and warns when one
 donor's samples are called both <code>"M"</code> and <code>"F"</code>. Give a vector named by
-sample; a column name or per-cell vector for a signal table,
+sample, or one value per sample in the order the samples first appear; a
+column name or per-cell vector for a signal table,
 <code>cell_metadata</code>, or a Seurat or SingleCellExperiment <code>input</code> (with
 <code>sample_labels</code> given the same way); or one donor per file in ATAC/WGS
 batch mode. Default <code>NULL</code>.</p></dd>
@@ -237,8 +240,8 @@ Warnings are always shown. Default <code>TRUE</code>.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>a list with <code>results</code>, <code>parameters</code>, <code>time</code> and, with
-<code>donor_labels</code>, <code>donors</code>:</p><dl><dt>results</dt>
+    <p>a list with <code>results</code>, <code>parameters</code>, <code>time</code>, <code>marker_counts</code>
+and, with <code>donor_labels</code>, <code>donors</code>:</p><dl><dt>results</dt>
 <dd><p>a tibble with one row per sample: the extractor's
 columns (see <code><a href="extractATAC.html">extractATAC()</a></code>, <code><a href="extractRNA.html">extractRNA()</a></code>, <code><a href="extractWGS.html">extractWGS()</a></code>), plus
 <code>ratio</code>, <code>predicted_sex</code> and, with <code>reported_sex</code>, <code>reported_sex</code> and
@@ -279,6 +282,17 @@ calls agree, <code>NA</code> otherwise).</p></dd>
 <dd><p>a one-row data frame of seconds (<code>difftime</code>): <code>total</code>,
 <code>step1_setup</code>, <code>step2_extraction</code> (0 for a signal table) and
 <code>step3_classification</code>.</p></dd>
+
+<dt>marker_counts</dt>
+<dd><p>the counts behind the signal: one row per sample
+and marker, with <code>sample</code>, <code>feature</code> (the gene, region or
+chromosome), <code>class</code> and <code>count</code> (reads; fragments for ATAC files;
+summed counts of the overlapping peaks or tiles for an ATAC matrix),
+and what the count is compared with: <code>library_size</code> (RNA),
+<code>autosomal_reference_counts</code> (ATAC with the built-in human or mouse
+markers; <code>NA</code> if the file lacks that chromosome) or <code>length</code> (WGS, the
+chromosome length in bases). In batch mode, <code>file</code> names the input
+file. Drawn by <code><a href="plotMarkers.html">plotMarkers()</a></code>. Not returned for a signal table.</p></dd>
 
 
 </dl></div>
@@ -328,7 +342,9 @@ data (see <code><a href="extractRNA.html">extractRNA()</a></code>). Default cuto
 markers, <code>"F"</code> if <code>female_signal</code> &gt;= 20 CPM and <code>"M"</code> if &lt; 2 CPM. A call
 based on missing signal (<code>"F"</code> without female markers, <code>"M"</code> without
 male markers) needs the measured markers to expect at least 10 reads at
-the cutoff, or the sample is <code>"insufficient_evidence"</code>. Samples with and
+the cutoff, or the sample is <code>"insufficient_evidence"</code>. On normalized
+input (<code>counts_type = "normalized"</code>) the depth of such a call cannot be
+checked, so it is always <code>"insufficient_evidence"</code>. Samples with and
 without a marker class must be run in separate calls.</p></li>
 <li><p>ATAC, <code>"female_only"</code>: a human or mouse peak matrix without chrY
 (see <code><a href="extractATACMatrix.html">extractATACMatrix()</a></code>). <code>female_signal</code> is about 20-30x higher in
@@ -345,17 +361,21 @@ stay consistent.</p>
 
 <p><code>reported_sex</code> never sets the thresholds. It is compared with the calls,
 with a warning when fewer than 75% of samples with a reported sex fall in
-the matching group. Values are read by first letter, ignoring case, so
-<code>"M"</code>, <code>"male"</code>, <code>"F"</code> and <code>"female"</code> all work. Other values, such as
-<code>"unknown"</code>, count as missing.</p>
+the matching group. Whole values are read, ignoring case: <code>"M"</code>, <code>"male"</code>,
+<code>"males"</code>, <code>"man"</code>, <code>"men"</code>, <code>"boy"</code> give male; <code>"F"</code>, <code>"female"</code>,
+<code>"females"</code>, <code>"woman"</code>, <code>"women"</code>, <code>"girl"</code> give female. Other values, such
+as <code>"unknown"</code> or <code>"missing"</code>, count as missing.</p>
 <p>A mixed value marks a sample known to hold cells of both sexes, such as a
 pool of donors. Accepted, ignoring case: <code>"mixed"</code>, <code>"mix"</code>, <code>"both"</code>,
 <code>"ambiguous"</code>, <code>"pooled mixed"</code>, <code>"mixed sex"</code>, <code>"mixed sexes"</code>, and pairs
 joined by <code>/</code>, <code>+</code>, <code>&amp;</code> or <code>and</code> (with or without spaces), such as
 <code>"M/F"</code>, <code>"F+M"</code>, <code>"male &amp; female"</code> or <code>"males and females"</code>. Mixed
 samples are left out when setting thresholds. Their expected call is
-<code>"ambiguous"</code>, so an <code>"M"</code> or <code>"F"</code> call is a mismatch. A sample whose
-cells have different reported sexes becomes mixed, with a warning.</p>
+<code>"ambiguous"</code>, so an <code>"M"</code> or <code>"F"</code> call is a mismatch.</p>
+<p>Given per cell, a sample takes the reported sex of its cells. A sample
+whose cells have different reported sexes becomes mixed; one whose cells
+give a sex for some cells and none for others takes that sex. Both give a
+warning.</p>
     </div>
     <div class="section level2">
     <h2 id="signal-table-input">Signal-table input<a class="anchor" aria-label="anchor" href="#signal-table-input"></a></h2>
@@ -387,17 +407,17 @@ are replaced. Extraction arguments (<code>female_markers</code>, <code>male_mark
 <span class="r-out co"><span class="r-pr">#&gt;</span>    sample male_signal female_signal n_cells library_size marker_reads</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 1</span> S1           0.230       658.         50       <span style="text-decoration: underline;">543</span>660          717</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 2</span> S10          0           592.         50       <span style="text-decoration: underline;">667</span>431          790</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 3</span> S11        158.            1.42       50       <span style="text-decoration: underline;">703</span>225          892</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span> S12        132.            0          50       <span style="text-decoration: underline;">666</span>842          706</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span> S2         127.            0          50       <span style="text-decoration: underline;">761</span>214          772</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span> S3         126.            0          50       <span style="text-decoration: underline;">605</span>732          609</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span> S4           0           468.         50       <span style="text-decoration: underline;">936</span>239          877</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span> S5           0.272       555.         50       <span style="text-decoration: underline;">458</span>806          510</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span> S6           0.307       670.         50       <span style="text-decoration: underline;">406</span>902          546</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span> S7         136.            2.37       50       <span style="text-decoration: underline;">844</span>123          923</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">11</span> S8           0.473       486.         50       <span style="text-decoration: underline;">792</span>951          774</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">12</span> S9         152.            0.538      50       <span style="text-decoration: underline;">928</span>560         <span style="text-decoration: underline;">1</span>132</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 2</span> S2         127.            0          50       <span style="text-decoration: underline;">761</span>214          772</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 3</span> S3         126.            0          50       <span style="text-decoration: underline;">605</span>732          609</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span> S4           0           468.         50       <span style="text-decoration: underline;">936</span>239          877</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span> S5           0.272       555.         50       <span style="text-decoration: underline;">458</span>806          510</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span> S6           0.307       670.         50       <span style="text-decoration: underline;">406</span>902          546</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span> S7         136.            2.37       50       <span style="text-decoration: underline;">844</span>123          923</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span> S8           0.473       486.         50       <span style="text-decoration: underline;">792</span>951          774</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span> S9         152.            0.538      50       <span style="text-decoration: underline;">928</span>560         <span style="text-decoration: underline;">1</span>132</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span> S10          0           592.         50       <span style="text-decoration: underline;">667</span>431          790</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">11</span> S11        158.            1.42       50       <span style="text-decoration: underline;">703</span>225          892</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">12</span> S12        132.            0          50       <span style="text-decoration: underline;">666</span>842          706</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 12 more variables: n_male_genes_present &lt;dbl&gt;,</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   n_female_genes_present &lt;dbl&gt;, n_total_genes_present &lt;dbl&gt;,</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;">#   n_male_genes_measured &lt;int&gt;, n_female_genes_measured &lt;int&gt;,</span></span>

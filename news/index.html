@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">seq2sex</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -31,6 +31,47 @@
       <small>Source: <a href="https://github.com/corceslab/seq2sex/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.1.0" id="seq2sex-110">seq2sex 1.1.0<a class="anchor" aria-label="anchor" href="#seq2sex-110"></a></h2>
+<div class="section level3">
+<h3 id="new-1-1-0">New<a class="anchor" aria-label="anchor" href="#new-1-1-0"></a></h3>
+<ul><li>
+<code><a href="../reference/predictSex.html">predictSex()</a></code> returns <code>marker_counts</code>: the count of every marker gene (RNA), region (ATAC) or chromosome (WGS) in every sample, with the library size, reference-chromosome count or chromosome length it is compared with (and, in batch mode, the file). The extractor functions attach the counts (without the library size or reference count) as the attribute <code>marker_counts</code>.</li>
+<li>
+<code><a href="../reference/plotMarkers.html">plotMarkers()</a></code> plots the markers behind each call, one panel per marker, for RNA, ATAC and WGS, from the <code><a href="../reference/predictSex.html">predictSex()</a></code> result. Given an RNA object, it computes marker CPM from it. It replaces <code>plotMarkerGenes()</code>.</li>
+<li>The ATAC marker files have a fifth column, <code>name</code> (such as <code>"DDX3Y"</code> or <code>"FIRRE_3"</code>), returned by <code><a href="../reference/getSexMarkers.html">getSexMarkers()</a></code>. Your own ATAC regions can carry a <code>name</code> column too; regions without one are labeled by their coordinates.</li>
+<li>Fragment files given as paths and indexed with <code>.csi</code> are read through their index, like <code>.tbi</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="changes-that-can-alter-results-1-1-0">Changes that can alter results<a class="anchor" aria-label="anchor" href="#changes-that-can-alter-results-1-1-0"></a></h3>
+<ul><li>Reported sex is read as whole values: <code>"M"</code>, <code>"male"</code>, <code>"man"</code>, <code>"boy"</code> and their plurals give male; <code>"F"</code>, <code>"female"</code>, <code>"woman"</code>, <code>"girl"</code> and their plurals give female. Values that only start with M or F, such as <code>"missing"</code> or <code>"multiple"</code>, now count as missing instead of male.</li>
+<li>Reported sex given per cell: each sample takes the reported sex of its cells that have one (before, the first cell’s value, even when it was missing). A warning names samples whose cells do not all agree.</li>
+<li>RNA samples come out in the order they first appear in the data (before, sorted by name), as ATAC and WGS samples do. Unnamed <code>donor_labels</code> and unnamed <code>reported_sex</code> / <code>predicted_sex</code> in the plots follow that order.</li>
+<li>On normalized input, a call that rests on an absent marker class (<code>"F"</code> without female markers, <code>"M"</code> without male markers) is <code>"insufficient_evidence"</code>: its depth cannot be checked, because a normalized library size is not a read count.</li>
+<li>A WGS file without chrY in its header is not called (<code>"insufficient_evidence"</code>), with a warning. ATAC BAM files and Signac, ArchR and BPCells fragments without chrY now warn, as fragment files did.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="changed-arguments-1-1-0">Changed arguments<a class="anchor" aria-label="anchor" href="#changed-arguments-1-1-0"></a></h3>
+<ul><li>
+<code><a href="../reference/getSexMarkers.html">getSexMarkers()</a></code> takes <code>modality</code> instead of <code>assay</code>, as the rest of the package does.</li>
+<li>
+<code><a href="../reference/extractATAC.html">extractATAC()</a></code>: the first argument is now <code>input</code> (it was <code>frag_file</code>; it also takes BAM files and matrices), and the arguments are in the same order as in <code><a href="../reference/extractATACMatrix.html">extractATACMatrix()</a></code>: <code>input</code>, <code>markers</code>, <code>sample_labels</code>, <code>reported_sex</code>, <code>cell_metadata</code>, <code>barcode_labels</code>, <code>use_assay</code>, <code>min_marker_reads_per_sample</code>. For a file that is one sample, <code>reported_sex</code> is one value.</li>
+<li>
+<code><a href="../reference/extractRNA.html">extractRNA()</a></code>, <code><a href="../reference/extractRNABam.html">extractRNABam()</a></code> and <code><a href="../reference/extractWGS.html">extractWGS()</a></code> take <code>reported_sex</code>, after <code>sample_labels</code> (or <code>markers</code>), as the ATAC extractors do.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="other-changes-1-1-0">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-1-1-0"></a></h3>
+<ul><li>Batch mode warns when files fail (it returned their error rows without a warning).</li>
+<li>A named <code>reported_sex</code> warns when its names match none, or only some, of the samples.</li>
+<li>
+<code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code> and <code><a href="../reference/plotSexSignal.html">plotSexSignal()</a></code> given the results table alone draw the thresholds and pseudocount the samples were called with (stored with the table), not the defaults.</li>
+<li>Plot subtitles list ambiguous calls of samples with a reported sex apart from mismatches, matching their color.</li>
+<li>
+<code><a href="../reference/classifySex.html">classifySex()</a></code> checks that its thresholds and pseudocount are single numbers.</li>
+<li>A count matrix given as a data frame of numbers is read as a matrix; other data frames stop with a clear message.</li>
+<li>Fragment files: the reference chromosome is read without sorting, which is faster on large files.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.0" id="seq2sex-100">seq2sex 1.0.0<a class="anchor" aria-label="anchor" href="#seq2sex-100"></a></h2>
 <p>First stable release. It includes the changes below, made after 0.4.2.</p>
@@ -161,7 +202,7 @@
 <div class="section level3">
 <h3 id="plots-0-4-0">Plots<a class="anchor" aria-label="anchor" href="#plots-0-4-0"></a></h3>
 <ul><li>
-<code><a href="../reference/plotMarkerGenes.html">plotMarkerGenes()</a></code> takes the <code><a href="../reference/predictSex.html">predictSex()</a></code> result (<code>results =</code>) and is a dot plot by default, one panel per gene on log10(CPM + 1). <code>ggbeeswarm</code>, <code>ggrepel</code> and <code>ggh4x</code> are optional. <code>log_transform</code> is renamed <code>log_scale</code>.</li>
+<code>plotMarkerGenes()</code> takes the <code><a href="../reference/predictSex.html">predictSex()</a></code> result (<code>results =</code>) and is a dot plot by default, one panel per gene on log10(CPM + 1). <code>ggbeeswarm</code>, <code>ggrepel</code> and <code>ggh4x</code> are optional. <code>log_transform</code> is renamed <code>log_scale</code>.</li>
 <li>
 <code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code> is a dot plot by default, one row per reported sex. <code>plot_type = "histogram"</code> gives a histogram.</li>
 <li>
@@ -188,7 +229,7 @@
 <li>Your own ATAC marker regions may share a chromosome with the other sex’s markers. Only overlapping regions are refused.</li>
 <li>Split Seurat v5 layers are joined. CRAM files are decoded correctly. Count tables find a gene ID column that is not first.</li>
 <li>
-<code><a href="../reference/plotMarkerGenes.html">plotMarkerGenes()</a></code> and <code><a href="../reference/getMarkerCPM.html">getMarkerCPM()</a></code> pseudobulk exactly as <code><a href="../reference/extractRNA.html">extractRNA()</a></code> does.</li>
+<code>plotMarkerGenes()</code> and <code><a href="../reference/getMarkerCPM.html">getMarkerCPM()</a></code> pseudobulk exactly as <code><a href="../reference/extractRNA.html">extractRNA()</a></code> does.</li>
 <li>Smaller fixes for Signac objects, Multiome files and linear-scale plots.</li>
 </ul></div>
 <div class="section level3">
@@ -299,7 +340,7 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="seq2sex-010">seq2sex 0.1.0<a class="anchor" aria-label="anchor" href="#seq2sex-010"></a></h2>
 <ul><li>First version.</li>
-<li>Functions: <code><a href="../reference/checkDependencies.html">checkDependencies()</a></code>, <code><a href="../reference/classifySex.html">classifySex()</a></code>, <code><a href="../reference/extractATAC.html">extractATAC()</a></code>, <code><a href="../reference/extractRNA.html">extractRNA()</a></code>, <code><a href="../reference/extractWGS.html">extractWGS()</a></code>, <code><a href="../reference/getMarkerCPM.html">getMarkerCPM()</a></code>, <code><a href="../reference/getSexMarkers.html">getSexMarkers()</a></code>, <code><a href="../reference/predictSex.html">predictSex()</a></code>, <code><a href="../reference/plotMarkerGenes.html">plotMarkerGenes()</a></code>, <code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code>, <code><a href="../reference/plotSexSignal.html">plotSexSignal()</a></code>, <code><a href="../reference/seq2sexPalette.html">seq2sexPalette()</a></code>, <code><a href="../reference/seq2sexTheme.html">seq2sexTheme()</a></code>.</li>
+<li>Functions: <code><a href="../reference/checkDependencies.html">checkDependencies()</a></code>, <code><a href="../reference/classifySex.html">classifySex()</a></code>, <code><a href="../reference/extractATAC.html">extractATAC()</a></code>, <code><a href="../reference/extractRNA.html">extractRNA()</a></code>, <code><a href="../reference/extractWGS.html">extractWGS()</a></code>, <code><a href="../reference/getMarkerCPM.html">getMarkerCPM()</a></code>, <code><a href="../reference/getSexMarkers.html">getSexMarkers()</a></code>, <code><a href="../reference/predictSex.html">predictSex()</a></code>, <code>plotMarkerGenes()</code>, <code><a href="../reference/plotSexRatio.html">plotSexRatio()</a></code>, <code><a href="../reference/plotSexSignal.html">plotSexSignal()</a></code>, <code><a href="../reference/seq2sexPalette.html">seq2sexPalette()</a></code>, <code><a href="../reference/seq2sexTheme.html">seq2sexTheme()</a></code>.</li>
 <li>Example data: RNA dataset <code>sample_data</code>, and ATAC and WGS files under <code>inst/extdata/sample_data</code>. Tutorial.</li>
 <li>Package website.</li>
 </ul></div>

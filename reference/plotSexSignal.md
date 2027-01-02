@@ -37,15 +37,20 @@ plotSexSignal(
   the thresholds to draw. Default `NULL`: from `results$parameters` for
   the
   [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
-  list, otherwise the modality defaults (RNA 2 and 0.1, ATAC 0.5 and
-  0.1, WGS 0.5 and 0.2). The modality comes from a `modality` column or
-  attribute, and is taken as RNA if unknown.
+  list, or those stored with a results table from
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
+  (a table combined from several calls keeps those of the first, so give
+  them here); otherwise the modality defaults (RNA 2 and 0.1, ATAC 0.5
+  and 0.1, WGS 0.5 and 0.2). The modality comes from a `modality` column
+  or attribute, and is taken as RNA if unknown.
 
 - pseudocount:
 
   added to both signals on the log scale, so the axes match the
   classified ratio and zero signals stay on the plot. Default `NULL`:
-  from `results$parameters` if available, otherwise 1.
+  from `results$parameters`, or the one stored with a results table from
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md);
+  otherwise 1 (0 for WGS).
 
 - log_scale:
 

@@ -129,27 +129,27 @@ RNA_results <- predictSex(
   sample_labels = "sample", 
   reported_sex = "reported_sex_demo"
 )
-#> 2027-01-02 10:14:17 : (Step 1/3) Checked inputs and resolved human RNA sex markers.
-#> 2027-01-02 10:14:17 : (Step 2/3) Extracting marker signal from a single RNA input.
-#> 2027-01-02 10:14:17 : (Step 3/3) Choosing thresholds and classifying.
-#> 2027-01-02 10:14:17 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 2.46, female if ratio <= 0.093.
-#> 2027-01-02 10:14:17 : Done in 0.0 s.
+#> 2027-01-02 12:36:05 : (Step 1/3) Checked inputs and resolved human RNA sex markers.
+#> 2027-01-02 12:36:05 : (Step 2/3) Extracting marker signal from a single RNA input.
+#> 2027-01-02 12:36:05 : (Step 3/3) Choosing thresholds and classifying.
+#> 2027-01-02 12:36:05 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 2.46, female if ratio <= 0.093.
+#> 2027-01-02 12:36:05 : Done in 0.0 s.
 RNA_results$results
 #> # A tibble: 12 × 18
 #>    sample male_signal female_signal n_cells library_size marker_reads
 #>    <chr>        <dbl>         <dbl>   <dbl>        <dbl>        <dbl>
 #>  1 S1           0.230       658.         50       543660          717
-#>  2 S10          0           592.         50       667431          790
-#>  3 S11        158.            1.42       50       703225          892
-#>  4 S12        132.            0          50       666842          706
-#>  5 S2         127.            0          50       761214          772
-#>  6 S3         126.            0          50       605732          609
-#>  7 S4           0           468.         50       936239          877
-#>  8 S5           0.272       555.         50       458806          510
-#>  9 S6           0.307       670.         50       406902          546
-#> 10 S7         136.            2.37       50       844123          923
-#> 11 S8           0.473       486.         50       792951          774
-#> 12 S9         152.            0.538      50       928560         1132
+#>  2 S2         127.            0          50       761214          772
+#>  3 S3         126.            0          50       605732          609
+#>  4 S4           0           468.         50       936239          877
+#>  5 S5           0.272       555.         50       458806          510
+#>  6 S6           0.307       670.         50       406902          546
+#>  7 S7         136.            2.37       50       844123          923
+#>  8 S8           0.473       486.         50       792951          774
+#>  9 S9         152.            0.538      50       928560         1132
+#> 10 S10          0           592.         50       667431          790
+#> 11 S11        158.            1.42       50       703225          892
+#> 12 S12        132.            0          50       666842          706
 #> # ℹ 12 more variables: n_male_genes_present <dbl>,
 #> #   n_female_genes_present <dbl>, n_total_genes_present <dbl>,
 #> #   n_male_genes_measured <int>, n_female_genes_measured <int>,
@@ -160,8 +160,12 @@ RNA_results$results
 
 [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
 returns a list with `results` (the table above), `parameters`
-(thresholds and other settings) and `time` (seconds per step). The
-plotting functions take the whole list.
+(thresholds and other settings), `time` (seconds per step) and
+`marker_counts` (the count of each marker in each sample, with the
+library size it is compared with; see
+[`?predictSex`](https://www.corceslab.com/seq2sex/reference/predictSex.md)).
+With `donor_labels` it also holds `donors`. The plotting functions take
+the whole list.
 
 The input type is detected automatically. A plain count matrix works the
 same way:
@@ -209,25 +213,33 @@ plotSexSignal(RNA_results)
 
 ![](seq2sex_files/figure-html/unnamed-chunk-10-1.png)
 
-[`plotMarkerGenes()`](https://www.corceslab.com/seq2sex/reference/plotMarkerGenes.md)
+[`plotMarkers()`](https://www.corceslab.com/seq2sex/reference/plotMarkers.md)
 shows the CPM of each marker gene per sample, so you can see which genes
-drove a call. It reads the RNA object again, so give it the same
-`sample_labels` as
-[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
+drove a call. It works from the results alone, for RNA, ATAC and WGS.
 Markers missing from the data are listed below the plot.
 
 ``` r
 
-plotMarkerGenes(sample_data, results = RNA_results, sample_labels = "sample")
-#> 2027-01-02 10:14:18 : Resolving human RNA sex markers.
-#> 2027-01-02 10:14:18 : Computing marker gene CPM.
-#> 2027-01-02 10:14:18 : Building plot.
+plotMarkers(RNA_results)
 ```
 
 ![](seq2sex_files/figure-html/unnamed-chunk-11-1.png)
 
-`plot_type = "histogram"` draws a histogram per gene. `ggbeeswarm` and
+To look at other genes than those used for the calls, give the RNA
+object and your own markers:
+`plotMarkers(RNA_results, object = sample_data, sample_labels = "sample", markers = my_markers)`,
+with the same `sample_labels` as in
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md).
+`plot_type = "histogram"` draws a histogram per marker. `ggbeeswarm` and
 `ggrepel`, if installed, improve point and label placement.
+
+Which plot to use:
+[`plotSexRatio()`](https://www.corceslab.com/seq2sex/reference/plotSexRatio.md)
+for the call of each sample against the thresholds,
+[`plotSexSignal()`](https://www.corceslab.com/seq2sex/reference/plotSexSignal.md)
+for male against female signal, and
+[`plotMarkers()`](https://www.corceslab.com/seq2sex/reference/plotMarkers.md)
+for the markers behind each call.
 
 ------------------------------------------------------------------------
 
@@ -261,11 +273,11 @@ ATAC_results <- predictSex(
   sample_labels = "sample",
   barcode_labels = "barcode",
 )
-#> 2027-01-02 10:14:19 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.
-#> 2027-01-02 10:14:19 : (Step 2/3) Extracting marker signal from a single ATAC input.
-#> 2027-01-02 10:14:19 : (Step 3/3) Choosing thresholds and classifying.
-#> 2027-01-02 10:14:19 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.88 (36,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.124, female if ratio <= 0.00535.
-#> 2027-01-02 10:14:19 : Done in 0.1 s.
+#> 2027-01-02 12:36:09 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.
+#> 2027-01-02 12:36:09 : (Step 2/3) Extracting marker signal from a single ATAC input.
+#> 2027-01-02 12:36:09 : (Step 3/3) Choosing thresholds and classifying.
+#> 2027-01-02 12:36:09 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.88 (36,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.124, female if ratio <= 0.00535.
+#> 2027-01-02 12:36:09 : Done in 0.2 s.
 ATAC_results$results
 #> # A tibble: 8 × 14
 #>   sample male_signal female_signal marker_reads n_female_regions_detected
@@ -355,11 +367,11 @@ WGS_results <- predictSex(
   sample_labels = WGS_metadata$sample, 
   reported_sex = WGS_reported_sex_demo
 )
-#> 2027-01-02 10:14:20 : (Step 1/3) Checked inputs and resolved human WGS sex markers.
-#> 2027-01-02 10:14:20 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.
-#> 2027-01-02 10:14:20 : (Step 3/3) Choosing thresholds and classifying.
-#> 2027-01-02 10:14:20 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.405, female if ratio <= 0.209.
-#> 2027-01-02 10:14:20 : Done in 0.1 s.
+#> 2027-01-02 12:36:10 : (Step 1/3) Checked inputs and resolved human WGS sex markers.
+#> 2027-01-02 12:36:10 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.
+#> 2027-01-02 12:36:11 : (Step 3/3) Choosing thresholds and classifying.
+#> 2027-01-02 12:36:11 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.405, female if ratio <= 0.209.
+#> 2027-01-02 12:36:11 : Done in 0.2 s.
 WGS_results$results
 #> # A tibble: 8 × 9
 #>   sample male_signal female_signal marker_reads evidence_ok  ratio predicted_sex
@@ -523,7 +535,12 @@ plotSexSignal(WGS_results)
   `male_signal` and `female_signal` (optional `evidence_ok` and
   `reported_sex`). Use it to classify several
   [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md)
-  runs together under one set of thresholds.
+  runs together under one set of thresholds. The result then has no
+  `marker_counts`, so
+  [`plotMarkers()`](https://www.corceslab.com/seq2sex/reference/plotMarkers.md)
+  cannot draw it; giving
+  [`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)
+  the files as a vector keeps them.
 - **Plot styling**:
   [`seq2sexTheme()`](https://www.corceslab.com/seq2sex/reference/seq2sexTheme.md)
   and

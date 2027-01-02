@@ -10,7 +10,12 @@ Most users call it through
 ## Usage
 
 ``` r
-extractRNABam(bam_file, markers, min_marker_reads_per_sample = 20)
+extractRNABam(
+  bam_file,
+  markers,
+  reported_sex = NULL,
+  min_marker_reads_per_sample = 20
+)
 ```
 
 ## Arguments
@@ -23,8 +28,13 @@ extractRNABam(bam_file, markers, min_marker_reads_per_sample = 20)
 - markers:
 
   a markers tibble from
-  `getSexMarkers(assay = "RNA", genome_build = ...)`, with columns
+  `getSexMarkers(modality = "RNA", genome_build = ...)`, with columns
   `chrom`, `start`, `end`, `class` and `gene`.
+
+- reported_sex:
+
+  optional: the file's reported sex (one value), added as a
+  `reported_sex` column.
 
 - min_marker_reads_per_sample:
 
@@ -38,7 +48,10 @@ a one-row tibble with the columns of
 [`extractRNA()`](https://www.corceslab.com/seq2sex/reference/extractRNA.md)
 except `n_cells`. `sample` is the file name, or the folder name for a
 standard aligner name such as `possorted_genome_bam.bam`. `library_size`
-counts the reads that pass the filters below.
+counts the reads that pass the filters below. The counts behind the
+signal, one row per sample and marker, are attached as the attribute
+`marker_counts` (see
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)).
 
 ## Details
 
@@ -70,7 +83,7 @@ on a cell x gene matrix.
 ``` r
 if (FALSE) { # \dontrun{
 # needs samtools and an indexed BAM file of RNA-seq reads
-markers <- getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
+markers <- getSexMarkers(species = "human", modality = "RNA", genome_build = "hg38")
 extractRNABam("sample1.bam", markers)
 } # }
 ```

@@ -10,7 +10,12 @@ Most users call it through
 ## Usage
 
 ``` r
-extractWGS(bam_file, markers, min_marker_reads_per_sample = 500)
+extractWGS(
+  bam_file,
+  markers,
+  reported_sex = NULL,
+  min_marker_reads_per_sample = 500
+)
 ```
 
 ## Arguments
@@ -21,8 +26,13 @@ extractWGS(bam_file, markers, min_marker_reads_per_sample = 500)
 
 - markers:
 
-  a markers tibble from `getSexMarkers(assay = "WGS", ...)`, with
+  a markers tibble from `getSexMarkers(modality = "WGS", ...)`, with
   columns `chrom` and `class` (`"female"` or `"male"`).
+
+- reported_sex:
+
+  optional: the file's reported sex (one value), added as a
+  `reported_sex` column.
 
 - min_marker_reads_per_sample:
 
@@ -44,7 +54,12 @@ a one-row tibble:
 - `marker_reads`: mapped reads on the marker chromosomes;
 
 - `evidence_ok`: `FALSE` if `female_signal` is 0 (chrX should never be
-  empty) or `marker_reads` is below `min_marker_reads_per_sample`.
+  empty), if chrY is not in the file's header (with a warning), or if
+  `marker_reads` is below `min_marker_reads_per_sample`.
+
+The counts behind the signal, one row per sample and marker, are
+attached as the attribute `marker_counts` (see
+[`predictSex()`](https://www.corceslab.com/seq2sex/reference/predictSex.md)).
 
 ## Details
 
@@ -58,7 +73,7 @@ round.
 if (nzchar(Sys.which("samtools"))) {
   bam <- system.file("extdata", "sample_data", "WGS", "HG00096.chrXY.subset.bam",
                      package = "seq2sex")
-  extractWGS(bam, getSexMarkers(species = "human", assay = "WGS"))
+  extractWGS(bam, getSexMarkers(species = "human", modality = "WGS"))
 }
 #> # A tibble: 1 × 5
 #>   sample               male_signal female_signal marker_reads evidence_ok

@@ -1,6 +1,6 @@
-# Get the shipped sex markers for a species, assay and genome build
+# Get the shipped sex markers for a species, modality and genome build
 
-Reads the marker file for `species` and `assay` from
+Reads the marker file for `species` and `modality` from
 `system.file("extdata", "markers", package = "seq2sex")`. Stops, listing
 the available files, if there is none for the combination. For other
 genes, regions, species or builds, give both `female_markers` and
@@ -12,7 +12,7 @@ genes, regions, species or builds, give both `female_markers` and
 ``` r
 getSexMarkers(
   species = c("human", "mouse", "chimp", "macaque", "marmoset", "rat"),
-  assay = c("RNA", "ATAC", "WGS"),
+  modality = c("RNA", "ATAC", "WGS"),
   genome_build = NULL
 )
 ```
@@ -29,7 +29,7 @@ getSexMarkers(
   (`"Xist"` is not `"XIST"`). A marker found only in another letter case
   usually means the wrong species, and the message says so.
 
-- assay:
+- modality:
 
   one of `"RNA"`, `"ATAC"`, `"WGS"`.
 
@@ -42,7 +42,7 @@ getSexMarkers(
 
 ## Value
 
-a tibble of markers. The columns depend on `assay`:
+a tibble of markers. The columns depend on `modality`:
 
 - `RNA` without `genome_build`: `gene`, `class` (`"female"` or `"male"`)
   and `aliases`, other names of the gene separated by `";"` (Ensembl
@@ -56,14 +56,19 @@ a tibble of markers. The columns depend on `assay`:
   mouse mm10, mm39; chimp panTro6; macaque rheMac10; marmoset calJac4;
   rat rn7, rn6.
 
-- `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`).
+- `ATAC`: `chrom`, `start`, `end`, `class` (`"female"` or `"male"`) and
+  `name`, a short label for the region (the promoter's gene, such as
+  `"DDX3Y"`, or `"FIRRE_3"`), used by
+  [`plotMarkers()`](https://www.corceslab.com/seq2sex/reference/plotMarkers.md).
+  Your own regions without a name are labeled by their coordinates
+  (`chrX:73850473-73852983`).
 
 - `WGS`: `chrom`, `class` (`"female"` or `"male"`).
 
 ## Examples
 
 ``` r
-getSexMarkers(species = "human", assay = "RNA")
+getSexMarkers(species = "human", modality = "RNA")
 #> # A tibble: 10 × 3
 #>    gene   class  aliases        
 #>    <chr>  <chr>  <chr>          
@@ -77,18 +82,18 @@ getSexMarkers(species = "human", assay = "RNA")
 #>  8 UTY    male   ENSG00000183878
 #>  9 ZFY    male   ENSG00000067646
 #> 10 EIF1AY male   ENSG00000198692
-getSexMarkers(species = "mouse", assay = "ATAC", genome_build = "mm39")
-#> # A tibble: 7 × 4
-#>   chrom     start       end class 
-#>   <chr>     <int>     <int> <chr> 
-#> 1 chrX  102525859 102527860 female
-#> 2 chrX   49688000  49690000 female
-#> 3 chrX   49700000  49702000 female
-#> 4 chrY     896787    898788 male  
-#> 5 chrY    1009542   1011543 male  
-#> 6 chrY    1244717   1246718 male  
-#> 7 chrY    1285662   1287663 male  
-getSexMarkers(species = "human", assay = "RNA", genome_build = "hg38")
+getSexMarkers(species = "mouse", modality = "ATAC", genome_build = "mm39")
+#> # A tibble: 7 × 5
+#>   chrom     start       end class  name   
+#>   <chr>     <int>     <int> <chr>  <chr>  
+#> 1 chrX  102525859 102527860 female Xist   
+#> 2 chrX   49688000  49690000 female Firre_1
+#> 3 chrX   49700000  49702000 female Firre_2
+#> 4 chrY     896787    898788 male   Kdm5d  
+#> 5 chrY    1009542   1011543 male   Eif2s3y
+#> 6 chrY    1244717   1246718 male   Uty    
+#> 7 chrY    1285662   1287663 male   Ddx3y  
+getSexMarkers(species = "human", modality = "RNA", genome_build = "hg38")
 #> # A tibble: 10 × 5
 #>    chrom    start      end class  gene  
 #>    <chr>    <dbl>    <dbl> <chr>  <chr> 
