@@ -90,7 +90,8 @@ test_that("human hg38 ATAC regions: XIST promoter + 12 FIRRE, 8 Y-gene promoters
   expect_true(all(m$chrom[m$class == "male"] == "chrY"))
   expect_true(all(m$chrom[m$class == "female"] == "chrX"))
   expect_true(73850472 %in% m$start)            # XIST promoter
-  expect_true(12904391 %in% m$start)            # DDX3Y promoter
+  expect_true(12903867 %in% m$start)            # DDX3Y promoter (TSS +/- 1 kb)
+  expect_false(12904391 %in% m$start)           # earlier, off-centre DDX3Y region
   expect_false(any(c(131802821, 131816843) %in% m$start))  # FIRRE_12 / FIRRE_13 not included
   expect_false(any(c(2802764, 7139993, 15590107, 21728796, 22736758) %in% m$start))  # non-promoter chrY regions not included
 })

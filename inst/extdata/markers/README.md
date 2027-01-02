@@ -29,7 +29,7 @@ RNA gene coordinates span each gene, introns included, from the UCSC NCBI RefSeq
 ### Human
 
 - RNA: female XIST, TSIX. Male DDX3Y, KDM5D, NLGN4Y, RPS4Y1, USP9Y, UTY, ZFY, EIF1AY. Aliases are Ensembl IDs.
-- ATAC: 21 regions. Female regions are the XIST promoter and 12 regions in the FIRRE locus. Male regions are the promoters (about 2 kb around the TSS of the Ensembl canonical transcript) of the 8 male RNA genes. The hg19 file holds the same regions, mapped from hg38 with Ensembl's assembly mapping, each in one piece.
+- ATAC: 21 regions. Female regions are the XIST promoter and 12 regions in the FIRRE locus. Male regions are the promoters (TSS +/- 1 kb of the Ensembl canonical transcript, GRCh38) of the 8 male RNA genes. The hg19 file holds the same regions, mapped from hg38 with Ensembl's assembly mapping, each in one piece.
 
 ### Mouse
 
