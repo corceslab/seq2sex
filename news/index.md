@@ -33,6 +33,10 @@ First stable release. It includes the changes below, made after 0.4.2.
   [`extractATAC()`](https://www.corceslab.com/seq2sex/reference/extractATAC.md).
 - ArchR projects with chromosomes named without `chr` now match the
   markers.
+- Human ATAC markers: the DDX3Y promoter region is TSS +/- 1 kb of the
+  Ensembl canonical transcript, like the other seven male promoters
+  (hg38 chrY:12,903,868-12,905,868; hg19 chrY:15,015,779-15,017,779). It
+  was 1,768 bp and about 400 bp off centre.
 
 ### Documentation
 

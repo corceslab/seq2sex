@@ -115,12 +115,12 @@ if (nzchar(Sys.which("bedtools")) && nzchar(Sys.which("tabix"))) {
 #>   <chr>        <dbl>         <dbl>        <dbl>                     <int>
 #> 1 S8               0         12053        12053                        13
 #> 2 S3               0         13551        13551                        13
-#> 3 S2             959           143         1102                        12
-#> 4 S1            1219           165         1384                        12
-#> 5 S4             961           257         1218                        13
+#> 3 S2             927           143         1070                        12
+#> 4 S1            1181           165         1346                        12
+#> 5 S4             954           257         1211                        13
 #> 6 S5               0          4466         4466                        13
 #> 7 S6               0           455          455                        13
-#> 8 S7             151            56          207                         8
+#> 8 S7             147            56          203                         8
 #> # ℹ 5 more variables: n_male_regions_detected <int>,
 #> #   n_total_regions_detected <int>, autosomal_reference_counts <dbl>,
 #> #   evidence_ok <lgl>, reported_sex <chr>

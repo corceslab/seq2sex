@@ -129,11 +129,11 @@ RNA_results <- predictSex(
   sample_labels = "sample", 
   reported_sex = "reported_sex_demo"
 )
-#> 2026-12-29 18:05:16 : (Step 1/3) Checked inputs and resolved human RNA sex markers.
-#> 2026-12-29 18:05:16 : (Step 2/3) Extracting marker signal from a single RNA input.
-#> 2026-12-29 18:05:16 : (Step 3/3) Choosing thresholds and classifying.
-#> 2026-12-29 18:05:16 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 2.46, female if ratio <= 0.093.
-#> 2026-12-29 18:05:16 : Done in 0.0 s.
+#> 2027-01-02 10:14:17 : (Step 1/3) Checked inputs and resolved human RNA sex markers.
+#> 2027-01-02 10:14:17 : (Step 2/3) Extracting marker signal from a single RNA input.
+#> 2027-01-02 10:14:17 : (Step 3/3) Choosing thresholds and classifying.
+#> 2027-01-02 10:14:17 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 6 sample(s) around ratio 0.00204 and 6 around ratio 112 (55,000-fold apart; usually 3,200-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 2.46, female if ratio <= 0.093.
+#> 2027-01-02 10:14:17 : Done in 0.0 s.
 RNA_results$results
 #> # A tibble: 12 × 18
 #>    sample male_signal female_signal n_cells library_size marker_reads
@@ -219,9 +219,9 @@ Markers missing from the data are listed below the plot.
 ``` r
 
 plotMarkerGenes(sample_data, results = RNA_results, sample_labels = "sample")
-#> 2026-12-29 18:05:18 : Resolving human RNA sex markers.
-#> 2026-12-29 18:05:18 : Computing marker gene CPM.
-#> 2026-12-29 18:05:18 : Building plot.
+#> 2027-01-02 10:14:18 : Resolving human RNA sex markers.
+#> 2027-01-02 10:14:18 : Computing marker gene CPM.
+#> 2027-01-02 10:14:18 : Building plot.
 ```
 
 ![](seq2sex_files/figure-html/unnamed-chunk-11-1.png)
@@ -261,23 +261,23 @@ ATAC_results <- predictSex(
   sample_labels = "sample",
   barcode_labels = "barcode",
 )
-#> 2026-12-29 18:05:19 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.
-#> 2026-12-29 18:05:19 : (Step 2/3) Extracting marker signal from a single ATAC input.
-#> 2026-12-29 18:05:19 : (Step 3/3) Choosing thresholds and classifying.
-#> 2026-12-29 18:05:19 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.99 (37,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.126, female if ratio <= 0.00539.
-#> 2026-12-29 18:05:19 : Done in 0.2 s.
+#> 2027-01-02 10:14:19 : (Step 1/3) Checked inputs and resolved human ATAC sex markers.
+#> 2027-01-02 10:14:19 : (Step 2/3) Extracting marker signal from a single ATAC input.
+#> 2027-01-02 10:14:19 : (Step 3/3) Choosing thresholds and classifying.
+#> 2027-01-02 10:14:19 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.000136 and 4 around ratio 4.88 (36,000-fold apart; usually 6,300-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.124, female if ratio <= 0.00535.
+#> 2027-01-02 10:14:19 : Done in 0.1 s.
 ATAC_results$results
 #> # A tibble: 8 × 14
 #>   sample male_signal female_signal marker_reads n_female_regions_detected
 #>   <chr>        <dbl>         <dbl>        <dbl>                     <int>
 #> 1 S8               0         12053        12053                        13
 #> 2 S3               0         13551        13551                        13
-#> 3 S2             959           143         1102                        12
-#> 4 S1            1219           165         1384                        12
-#> 5 S4             961           257         1218                        13
+#> 3 S2             927           143         1070                        12
+#> 4 S1            1181           165         1346                        12
+#> 5 S4             954           257         1211                        13
 #> 6 S5               0          4466         4466                        13
 #> 7 S6               0           455          455                        13
-#> 8 S7             151            56          207                         8
+#> 8 S7             147            56          203                         8
 #> # ℹ 9 more variables: n_male_regions_detected <int>,
 #> #   n_total_regions_detected <int>, autosomal_reference_counts <dbl>,
 #> #   evidence_ok <lgl>, ratio <dbl>, predicted_sex <chr>, reported_sex <chr>,
@@ -355,11 +355,11 @@ WGS_results <- predictSex(
   sample_labels = WGS_metadata$sample, 
   reported_sex = WGS_reported_sex_demo
 )
-#> 2026-12-29 18:05:21 : (Step 1/3) Checked inputs and resolved human WGS sex markers.
-#> 2026-12-29 18:05:21 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.
-#> 2026-12-29 18:05:21 : (Step 3/3) Choosing thresholds and classifying.
-#> 2026-12-29 18:05:21 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.405, female if ratio <= 0.209.
-#> 2026-12-29 18:05:21 : Done in 0.1 s.
+#> 2027-01-02 10:14:20 : (Step 1/3) Checked inputs and resolved human WGS sex markers.
+#> 2027-01-02 10:14:20 : (Step 2/3) Extracting marker signal from a batch of 8 WGS files.
+#> 2027-01-02 10:14:20 : (Step 3/3) Choosing thresholds and classifying.
+#> 2027-01-02 10:14:20 : Thresholds (auto_detected): Thresholds auto-detected from the data: two groups, 4 sample(s) around ratio 0.0969 and 4 around ratio 0.874 (9-fold apart; usually 10-fold). The thresholds sit in the middle of the gap, with the middle 30% ambiguous: male if ratio > 0.405, female if ratio <= 0.209.
+#> 2027-01-02 10:14:20 : Done in 0.1 s.
 WGS_results$results
 #> # A tibble: 8 × 9
 #>   sample male_signal female_signal marker_reads evidence_ok  ratio predicted_sex
